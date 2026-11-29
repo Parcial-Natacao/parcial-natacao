@@ -696,8 +696,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.25"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.25"></script>
+<script src="./persistencia-segura.js?v=v2.19.26"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.26"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -718,7 +718,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.25';
+const VER='v2.19.26';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -7625,6 +7625,36 @@ teste('balizamento','o formato SGE é lido inteiro: prova, série, raia e índic
   a.eq(p.inscritos[1].nome,'ATLETA DOIS','espaço duplo do pdf.js some do nome');
   a.eq(r.provas[1].data,'2026-05-30','a prova do segundo dia carrega a data dele');
 });
+teste('balizamento','o ATLETA também lê o SGE, com série, raia e dia',a=>{
+  /* ⚠️ O DEFEITO QUE CHEGOU DA MÃO DO USUÁRIO. O leitor do SGE estava ligado só
+     no caminho do TÉCNICO; quem importou foi o atleta, e o app respondeu “não
+     reconheci o formato (nem ABMN nem HY-TEK)” sobre um arquivo que ele lia
+     inteiro. O técnico filtra pelo clube, o atleta pelo próprio nome — mesma
+     leitura, recortes diferentes. */
+  const minhas=minhasProvasDoBalizamento({linhas:_BAL_SGE,colunas:_BAL_SGE},'Atleta Tres de Teste');
+  a.eq(minhas.length,2,'as duas provas dele, e só as dele');
+  a.eq(minhas[0].dist,50,'50 livre'); a.eq(minhas[0].serie,2,'2ª série');
+  a.eq(minhas[0].raia,6,'raia 6');
+  a.eq(minhas[0].inscricao,parseTempo('31.58'),'o índice, sem o número de balizamento grudado');
+  /* ⚠️ O DIA É O QUE NENHUM DOS OUTROS LEITORES TRAZIA. Sem ele, as seis provas
+     de um estadual de três dias caem todas no mesmo lugar. */
+  a.eq(minhas[0].data,'2026-05-29','a prova carrega o dia dela');
+  a.eq(minhas[1].data,'2026-05-30','e a do dia seguinte, o seu');
+  a.eq(minhasProvasDoBalizamento({linhas:_BAL_SGE,colunas:_BAL_SGE},'Quem Nao Nadou').length,0,
+    'quem não está no arquivo não ganha prova nenhuma');
+});
+teste('balizamento','quando o nome do clube não casa, o app pergunta em vez de desistir',a=>{
+  /* ⚠️ O NOME NO ARQUIVO É O QUE A FEDERAÇÃO REGISTROU — sigla do patrocinador,
+     barra, abreviação — e quase nunca é o nome que a equipe usa no app. */
+  const r=parseBalizamentoSGE(_BAL_SGE);
+  a.eq(parseBalizamentoSGEEquipe(_BAL_SGE,['Equipe Que Não Existe']).length,0,
+    'nome que não casa não traz nada — e é aí que o seletor entra');
+  const cl=clubesDoBalizamento(r.provas);
+  a.ok(cl.length>=2,'mas os clubes do arquivo estão todos à mão');
+  a.ok(cl[0].n>=cl[cl.length-1].n,'ordenados pelo tamanho, para o dele vir primeiro');
+  /* e casando, traz */
+  a.ok(parseBalizamentoSGEEquipe(_BAL_SGE,['CLUBE ALFA']).length>0,'nome que casa traz as provas');
+});
 teste('balizamento','o técnico filtra pelo clube, e leva quem não usa o app',a=>{
   const r=parseBalizamentoSGE(_BAL_SGE);
   const cl=clubesDoBalizamento(r.provas);
@@ -10643,11 +10673,17 @@ async function criarComp(){
   await DB.set(kCIdx(S.u.equipe),idx); S.cidx=idx; S.comp=c;
   /* import opcional do balizamento em PDF na própria criação */
   if(window._ccPdf){
+    let perguntou=false;
     try{ const txt=await pdfTexto(window._ccPdf); const provas=parseBalizTec(txt);
       if(provas.length){ await incorporar(provas); toast(`${provas.length} prova(s) importada(s) do PDF`); }
-      else toast('Competição criada. Não achei provas da sua equipe no PDF.');
+      /* ⚠️ A FOLHA DE ESCOLHA NÃO PODE SER FECHADA LOGO DEPOIS DE ABRIR. O
+         `fecharSheet()` no fim desta função mataria o seletor de clube no mesmo
+         instante em que ele aparecesse. */
+      else perguntou=escolherClubeSGE(txt,null);
+      if(!provas.length&&!perguntou)toast('Competição criada. Não achei provas da sua equipe no PDF.');
     }catch(e){ toast('Competição criada. Não li o PDF: '+e.message); }
     window._ccPdf=null;
+    if(perguntou){ render(); return; }
   }
   fecharSheet(); render();
 }
@@ -10890,6 +10926,50 @@ function blocoBalizamento(){
     <button class="full" onclick="colarBalizamento()">Ler texto colado</button>
   </div>`;
 }
+/* ⚠️ O NOME DO CLUBE NO ARQUIVO QUASE NUNCA É O NOME DA EQUIPE NO APP. No
+   balizamento ele vem como a federação manda: sigla do patrocinador, barra,
+   abreviação — “SEST SENAT/A3” para uma equipe que no app se chama outra coisa.
+   Casar por nome funciona quando funciona, e quando não, o app dizia “não achei
+   provas da sua equipe” num arquivo que ele tinha lido inteiro.
+
+   Em vez de adivinhar ou pedir que o técnico digite a sigla certa, o app lista
+   os clubes QUE ESTÃO no arquivo, com quantos atletas cada um. Ele reconhece o
+   dele de relance. */
+function escolherClubeSGE(txt,ondeStatus){
+  const r=parseBalizamentoSGE(txt);
+  if(!r.provas.length)return false;
+  const cl=clubesDoBalizamento(r.provas);
+  if(!cl.length)return false;
+  window._sgeTxt=txt; window._sgeClubes=cl; window._sgeStatus=ondeStatus||null;
+  const tot=cl.reduce((s,c)=>s+c.n,0);
+  sheet(`<h2>Qual é a sua equipe?</h2>
+    <div class="small muted">O balizamento tem <b>${r.provas.length}</b> provas e <b>${tot}</b> inscrições,
+      de <b>${cl.length}</b> clubes. Escolha o seu — o app importa só as provas dele.${info('Por que escolher',
+      `O nome do clube no balizamento é o que a federação registrou: pode vir com a sigla do patrocinador, com barra, ou abreviado. Raramente é igual ao nome que a equipe usa no app.`
+      +`<br><br>Em vez de adivinhar, o app mostra o que está no arquivo. Você reconhece o seu de relance — e os números ao lado confirmam.`
+      +`<br><br>Os atletas importados entram mesmo que ainda não usem o app: quem usa é casado pelo nome com o Elenco, e os outros ficam como inscritos do balizamento, que é o que você cronometra igual.`)}</div>
+    ${cl.map((c,k)=>`<button class="lst" onclick="importarClubeSGE(${k})">
+      <span class="av" style="font-size:13px">${c.atletas}</span>
+      <span class="grow"><b>${esc(c.clube)}</b><span class="xs muted" style="display:block">${c.n} inscrição(ões) · ${c.atletas} atleta(s)</span></span>
+      <span class="tag o">importar</span></button>`).join('')}
+    <button class="ghost full" style="margin-top:12px" onclick="window._sgeTxt=null;fecharSheet()">Cancelar</button>`);
+  return true;
+}
+async function importarClubeSGE(k){
+  const cl=(window._sgeClubes||[])[k], txt=window._sgeTxt;
+  if(!cl||!txt)return;
+  const r=parseBalizamentoSGE(txt);
+  const lista=sgeParaIncorporar(filtrarPorClube(r.provas,cl.clube));
+  const st=window._sgeStatus;
+  window._sgeTxt=null; window._sgeClubes=null; window._sgeStatus=null;
+  fecharSheet();
+  if(!lista.length)return toast('Nada a importar desse clube');
+  await incorporar(lista);
+  const n=lista.reduce((s,p)=>s+p.inscritos.length,0);
+  const msg=`${lista.length} prova(s) e ${n} inscrição(ões) de ${cl.clube} importadas.`;
+  const el=st&&document.getElementById(st); if(el)el.textContent=msg;
+  toast('Balizamento carregado');
+}
 async function lerBalizamento(inp){
   const f=inp.files[0]; if(!f)return;
   const st=document.getElementById('balStatus');
@@ -10898,6 +10978,10 @@ async function lerBalizamento(inp){
   try{
     const t=await pdfTextos(f);
     const provas=parseBalizTec(t);
+    /* leu o arquivo e não achou a equipe? antes de desistir, pergunta qual é */
+    if(!provas.length&&escolherClubeSGE(t.linhas,'balStatus')){
+      if(st)st.textContent='Escolha a sua equipe na lista.'; return;
+    }
     if(!provas.length){ if(st)st.innerHTML=diagBalizTec(t); return; }
     await incorporar(provas);
     const n=provas.reduce((s,p)=>s+p.inscritos.length,0);
@@ -12012,6 +12096,26 @@ function ordemDaSerie(lista){
    séries "Nª SÉRIE ...", e linhas "raia matrícula faixa + NOME  EQUIPE  TEMPO".
    Casa a linha do atleta exigindo todos os nomes dele (>=3 letras) na linha. */
 /* as minhas provas num psych sheet HY-TEK, pelo nome */
+/* ⚠️ O LEITOR DO SGE ESTAVA LIGADO SÓ NO LADO DO TÉCNICO, e quem importou foi
+   o atleta. O app leu o arquivo certo, não reconheceu o formato em nenhum dos
+   três leitores que o caminho do atleta conhecia, e respondeu “nem ABMN nem
+   HY-TEK” — verdade pela metáde, e inútil.
+
+   O técnico filtra pelo CLUBE porque quer a equipe inteira; o atleta filtra
+   pelo próprio NOME, porque quer as provas dele. Mesma leitura, recortes
+   diferentes — e o recorte do atleta leva a série, a raia e o dia, que o psych
+   sheet nunca teve. */
+function sgeMinhasProvas(txt,nome){
+  const toks=tokensNome(nome); if(!toks.length)return[];
+  const r=parseBalizamentoSGE(txt); const out=[];
+  for(const p of r.provas)for(const i of (p.inscritos||[])){
+    const n=normNome(i.nome);
+    if(!toks.every(t=>n.includes(t)))continue;
+    out.push({id:uid(),dist:p.dist,estilo:p.estilo,serie:i.serie||null,raia:i.raia||null,
+      inscricao:i.inscricao,codigo:p.codigo,data:p.data||null});
+  }
+  return out;
+}
 function hytekMinhasProvas(txt,nome){
   const toks=tokensNome(nome); if(!toks.length)return[];
   const out=[];
@@ -12058,6 +12162,10 @@ function minhasProvasDoBalizamento(t,nome){
      empatava e ficava. Cada formato tem UM layout certo, e é esse que vale:
      ABMN é de uma coluna, HY-TEK é de três. */
   const tentativas=[
+    /* ⚠️ O SGE VEM PRIMEIRO: ele reconhece a própria assinatura (“50M LIVRE
+       FEM.ª PROVA1”) sem ambiguidade e devolve vazio para qualquer outro
+       formato. E é o único destes que traz série, raia E o dia da prova. */
+    ()=>sgeMinhasProvas(t.linhas,nome),        /* SGE/“Piscina”, dos estaduais */
     ()=>parseBalizamento(t.linhas,nome),       /* ABMN (pt-BR), uma coluna */
     /* O Meet Program vem ANTES do psych sheet de propósito: os dois têm o
        atleta, mas só este tem série e raia. Deixar o psych sheet ganhar era o
@@ -12075,9 +12183,22 @@ function minhasProvasDoBalizamento(t,nome){
    mais nada deixa o atleta sem saber se o PDF é ilegível, se o nome está
    diferente ou se ele não está inscrito. */
 function diagBalizamento(t,nome){
+  /* ⚠️ O DIAGNÓSTICO TEM DE OLHAR OS MESMOS LEITORES QUE A IMPORTAÇÃO. Ele
+     consultava só o HY-TEK: num arquivo SGE lido sem problema nenhum, dizia
+     “não reconheci o formato” — e mandava o atleta lançar à mão 6 provas que o
+     app tinha acabado de ler. */
+  const sge=parseBalizamentoSGE(t.linhas);
+  if(sge.provas.length){
+    const n=sge.provas.reduce((s,p)=>s+p.inscritos.length,0);
+    const clubes=clubesDoBalizamento(sge.provas);
+    return`Li <b>${sge.provas.length}</b> prova(s) e <b>${n}</b> inscrito(s), de `
+      +`${clubes.length} clube(s) — mas nenhum com o nome “${esc(nome||'')}”.`
+      +`<div class="xs" style="margin-top:6px">O balizamento escreve o nome em CAIXA ALTA e sem acento. `
+      +`Confira se o seu cadastro está com o nome completo, do jeito que aparece na inscrição.</div>`;
+  }
   const provas=parseHytek(t.colunas).length?parseHytek(t.colunas):parseHytek(t.linhas);
   const nIns=provas.reduce((s,p)=>s+p.inscritos.length,0);
-  if(!provas.length)return'Não reconheci o formato deste PDF (nem ABMN nem HY-TEK). Lance as provas à mão, ou me mande o arquivo.';
+  if(!provas.length)return'Não reconheci o formato deste PDF (nem ABMN, nem HY-TEK, nem o SGE dos estaduais). Lance as provas à mão, ou me mande o arquivo.';
   const toks=tokensNome(nome);
   const cand=[];
   for(const p of provas)for(const i of p.inscritos){
