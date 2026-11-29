@@ -146,3 +146,36 @@ declara — mas qual manda numa competição oficial é decisão sua.
 se sobrepõem e ele corre entre duas pontas da piscina. Se for comum, a tela
 precisa de um jeito de ir para "a próxima prova do meu clube" sem voltar para a
 lista — e isso muda o desenho de E3.
+
+---
+
+## 6. O erro que custou duas tentativas suas
+
+O leitor do formato SGE foi escrito e validado contra a extração do **`pypdf`**,
+que junta a linha inteira do inscrito:
+
+```
+6 BRUNO  BARBATO 040167 1983 SEST SENAT/A3 00:31.5823
+```
+
+O app não usa `pypdf`. Usa **pdf.js** (`pdfTextos`), que agrupa os pedaços de
+texto por coordenada Y e reparte o mesmo inscrito em até quatro linhas:
+
+```
+ 6
+040167   1983
+BRUNO   BARBATO   SEST SENAT/A3   00:31.58
+```
+
+E o cabeçalho da prova sai em outra ordem: `2 ª PROVA    50M LIVRE MASC.` em
+vez de `50M LIVRE MASC.ª PROVA2`. O leitor passava nos testes e devolvia "não
+reconheci o formato" na sua mão, duas vezes.
+
+Então não há mais "regex da linha do atleta". Há uma **máquina de estados sobre
+os pedaços** (separados por dois ou mais espaços, que é o que sobra da largura
+da coluna): número curto é raia, cinco a sete dígitos é registro, `19xx/20xx` é
+nascimento, `mm:ss.cc` fecha o registro, e o último pedaço de texto do grupo é
+o clube — o que vem antes é o nome, que o pdf.js pode ter partido em dois.
+
+E o fixture do teste passou a ter **a forma que o pdf.js entrega**. Teste que
+exercita um formato que a produção não produz não testa nada.

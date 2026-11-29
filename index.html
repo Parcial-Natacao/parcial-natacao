@@ -696,8 +696,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.26"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.26"></script>
+<script src="./persistencia-segura.js?v=v2.19.27"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.27"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -718,7 +718,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.26';
+const VER='v2.19.27';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -7580,24 +7580,42 @@ teste('competição','a prova só está completa com TODAS as passagens',a=>{
    originou este leitor traz 334 inscrições de seis clubes — gente que não usa o
    app e nunca consentiu com nada. Reproduzir o FORMATO é o que o teste precisa;
    reproduzir as PESSOAS seria publicar dado alheio num repositório público. */
+/* ⚠️ ESTE FIXTURE TEM A FORMA QUE O pdf.js ENTREGA, e não a de outro extrator.
+   A primeira versão deste leitor foi validada contra a saída do `pypdf`, que
+   junta a linha inteira do atleta e cola o tempo no número de balizamento. O
+   app usa pdf.js, que agrupa por coordenada Y e reparte o mesmo inscrito em até
+   QUATRO linhas: raia, registro+nascimento, nome+clube, e por vezes o tempo
+   sozinho. O leitor passava nos testes e não lia nada na mão do usuário.
+   Teste que exercita um formato que a produção não produz não testa nada. */
 const _BAL_SGE=[
 'CAMPEONATO ESTADUAL DE INVERNO - MASTER',
 'BALIZAMENTO',
 'Data: 29/05/2026 à 31/05/2026  Piscina de 25 metros - 8 raias',
 'Local: CLUBE DE TESTE',
-'50M LIVRE MASC.ª PROVA2 ABSOLUTO 29/05/2026 Final',
-'Raia Nome Nasc. ClubePatrocínio Tempo BalizamentoReg.',
-'1 ª SÉRIE',
-'3 ATLETA UM DE TESTE 036588 1983 CLUBE ALFA 99:99.991',
-'4 ATLETA  DOIS 245380 2006 CLUBE BETA 00:29.202',
-'2 ª SÉRIE',
-'6 ATLETA TRES DE TESTE 040167 1983 CLUBE ALFA 00:31.5823',
-'100M PEITO MASC.ª PROVA4 ABSOLUTO 30/05/2026 Final',
-'1 ª SÉRIE',
-'4 ATLETA TRES DE TESTE 040167 1983 CLUBE ALFA 01:09.514',
-'4X50M LIVRE MASC.ª PROVA9 ABSOLUTO 31/05/2026 Final',
-'1 ª SÉRIE',
-'4 CLUBE ALFA (A) 60005a 1800 CLUBE ALFA 02:15.212'
+'Etapa:   1 Data:  29/05/2026',
+'2 ª PROVA    50M LIVRE MASC. ABSOLUTO   29/05/2026   Final',
+' Raia   Nome   Reg. Nasc.   Patrocínio   Clube Tempo   Balizamento',
+' 1 ª SÉRIE',
+' 3   036588   1983  ',
+'ATLETA UM DE TESTE   CLUBE ALFA  ',
+'99:99.99',
+' 4  ',
+'245380   2006  ',
+'ATLETA DOIS   CLUBE BETA   00:29.20',
+' 2 ª SÉRIE',
+' 6  ',
+'040167   1983  ',
+'ATLETA   TRES DE TESTE   CLUBE ALFA   00:31.58',
+'4 ª PROVA    100M PEITO MASC. ABSOLUTO   30/05/2026   Final',
+' 1 ª SÉRIE',
+' 4  ',
+'040167   1983  ',
+'ATLETA TRES DE TESTE   CLUBE ALFA   01:09.51',
+'9 ª PROVA    4X50M LIVRE MASC. ABSOLUTO   31/05/2026   Final',
+' 1 ª SÉRIE',
+' 4  ',
+'60005a   1800  ',
+'CLUBE ALFA (A)   CLUBE ALFA   02:15.21'
 ].join('\n');
 teste('balizamento','o formato SGE é lido inteiro: prova, série, raia e índice',a=>{
   const r=parseBalizamentoSGE(_BAL_SGE);
@@ -7610,19 +7628,25 @@ teste('balizamento','o formato SGE é lido inteiro: prova, série, raia e índic
      pessoa chamada “CLUBE ALFA (A)” no elenco. */
   a.eq(r.provas.length,2,'duas provas individuais — o revezamento não entra');
   const p=r.provas[0];
-  a.eq(p.dist,50,'distância colada no M'); a.eq(p.estilo,'livre','estilo');
-  a.eq(p.sexo,'M','sexo'); a.eq(p.codigo,'2','número da prova colado em PROVA');
+  a.eq(p.dist,50,'a distância'); a.eq(p.estilo,'livre','estilo');
+  a.eq(p.sexo,'M','sexo'); a.eq(p.codigo,'2','o número da prova');
   a.eq(p.data,'2026-05-29','a data da prova, que é o dia da competição');
   a.eq(p.inscritos.length,3,'três inscritos');
   a.eq(p.inscritos[0].serie,1,'série 1'); a.eq(p.inscritos[0].raia,3,'raia 3');
   /* ⚠️ “99:99.99” NÃO É TEMPO, É A AUSÊNCIA DELE. Guardar 99 minutos estragaria
      qualquer ordenação e comparação depois. */
   a.eq(p.inscritos[0].inscricao,null,'quem entrou sem índice não ganha um tempo falso');
-  /* ⚠️ O TEMPO E O NÚMERO DE BALIZAMENTO VÊM GRUDADOS: “00:31.5823” é
-     00:31.58 mais o 23º lugar da lista. */
-  a.eq(p.inscritos[2].inscricao,parseTempo('31.58'),'31.58 — e não 31.5823');
+  a.eq(p.inscritos[2].inscricao,parseTempo('31.58'),'o índice de inscrição');
   a.eq(p.inscritos[2].serie,2,'a segunda série entra como 2');
-  a.eq(p.inscritos[1].nome,'ATLETA DOIS','espaço duplo do pdf.js some do nome');
+  a.eq(p.inscritos[1].nome,'ATLETA DOIS','nome e clube na mesma linha, separados');
+  /* ⚠️ O pdf.js PARTE O NOME onde o PDF tinha espaço de coluna: “ATLETA” e
+     “TRES DE TESTE” chegam como pedaços separados, e o ÚLTIMO pedaço de texto
+     da linha é o clube. Sem remontar, o atleta entraria com meio nome. */
+  a.eq(p.inscritos[2].nome,'ATLETA TRES DE TESTE','o nome partido pelo pdf.js volta junto');
+  a.eq(p.inscritos[2].clube,'CLUBE ALFA','e o último pedaço é o clube, não parte do nome');
+  /* ⚠️ O TEMPO CAI SOZINHO NUMA LINHA quando a coluna do PDF o empurra: o
+     primeiro inscrito tem “99:99.99” numa linha só dele, depois do nome. */
+  a.eq(p.inscritos[0].nome,'ATLETA UM DE TESTE','e o registro fecha no tempo da linha seguinte');
   a.eq(r.provas[1].data,'2026-05-30','a prova do segundo dia carrega a data dele');
 });
 teste('balizamento','o ATLETA também lê o SGE, com série, raia e dia',a=>{
@@ -11041,42 +11065,70 @@ function parseResultadosEquipe(txt,alvos){
 const BAL_ESTILOS=[[/livre|crawl/i,'livre'],[/costas/i,'costas'],[/peito/i,'peito'],
   [/borbol/i,'borboleta'],[/medley/i,'medley']];
 function parseBalizamentoSGE(txt){
-  const linhas=String(txt||'').split(/\r?\n/);
   const comp={nome:null,local:null,piscina:null,raias:null,de:null,ate:null};
-  const provas=[]; let cur=null, serie=0;
-  const RE_PROVA=/^(\d{2,4})\s*M\s+([A-Za-z\u00c0-\u00fa]+)\s+(FEM|MASC)/i;
-  const RE_SERIE=/^(\d+)\s*[\u00aaa]\s*S[\u00c9E]RIE/i;
-  /* raia · nome · registro · nascimento · clube · tempo+balizamento */
-  const RE_ATL=/^(\d{1,2})\s+(.+?)\s+(\d{5,7})\s+(\d{4})\s+(.+?)(\d{2}:\d{2}\.\d{2})(\d+)\s*$/;
-  for(const raw of linhas){
-    const l=String(raw).trim(); if(!l)continue;
+  /* “2 ª PROVA    50M LIVRE MASC. ABSOLUTO   29/05/2026   Final” */
+  const RE_PROVA=/^\s*(\d+)\s*\u00aa\s*PROVA\s+(\d{2,4})\s*M\s+([A-Za-z\u00c0-\u00fa]+)\s+(FEM|MASC)/i;
+  const RE_QQPROVA=/\u00aa\s*PROVA/i;
+  const RE_SERIE=/^\s*(\d+)\s*\u00aa\s*S[\u00c9E]RIE/i;
+  const RE_T=/^\d{1,2}:\d{2}\.\d{2}$/;
+  const provas=[]; let cur=null, serie=0, rec=null;
+  const novoRec=()=>({serie:serie,raia:null,reg:null,nasc:null,nome:null,clube:null,inscricao:null});
+  const fechar=()=>{ if(cur&&rec&&rec.nome&&rec.reg)cur.inscritos.push(rec); rec=null; };
+  for(const raw of String(txt||'').split(/\r?\n/)){
+    const l=String(raw).replace(/\s+$/,'');
+    if(!l.trim())continue;
     if(comp.piscina==null){ const mp=l.match(/piscina\s+de\s+(\d{2})\s*metros/i);
       if(mp){ comp.piscina=(+mp[1]===50)?'LC50':'SC25';
         const mr=l.match(/(\d+)\s*raias/i); if(mr)comp.raias=+mr[1];
         const md=l.match(/(\d{2}\/\d{2}\/\d{4})\s*[\u00e0a]\s*(\d{2}\/\d{2}\/\d{4})/);
         if(md){comp.de=brParaISO(md[1]); comp.ate=brParaISO(md[2]);} } }
-    if(comp.local==null){ const ml=l.match(/^local:\s*(.+)$/i); if(ml)comp.local=ml[1].trim(); }
-    if(comp.nome==null&&/campeonato|torneio|copa|trof[e\u00e9]u|meeting/i.test(l)&&l.length>12)
+    if(comp.local==null){ const ml=l.match(/^\s*local:\s*(.+)$/i); if(ml)comp.local=ml[1].trim(); }
+    if(comp.nome==null&&/campeonato|torneio|copa|trof[e\u00e9]u|meeting/i.test(l)&&l.trim().length>12)
       comp.nome=l.replace(/\s{2,}/g,' ').trim();
-    const mp=l.match(RE_PROVA);
-    if(mp){
-      if(/\d\s*X\s*\d/i.test(l)){ cur=null; serie=0; continue; }   /* revezamento */
-      let estilo=null; for(const r of BAL_ESTILOS)if(r[0].test(mp[2])){estilo=r[1];break;}
-      if(!estilo){ cur=null; continue; }
-      const mn=l.match(/PROVA\s*(\d+)/i), mdt=l.match(/(\d{2}\/\d{2}\/\d{4})/);
-      cur={codigo:mn?mn[1]:null,dist:+mp[1],estilo:estilo,
-        sexo:mp[3].toUpperCase().slice(0,4)==='MASC'?'M':'F',
-        data:mdt?brParaISO(mdt[1]):null,inscritos:[]};
-      provas.push(cur); serie=0; continue;
-    }
-    const ms=l.match(RE_SERIE); if(ms){ serie=+ms[1]; continue; }
+    const mp2=l.match(RE_PROVA);
+    if(mp2){ fechar();
+      const md=l.match(/(\d{2}\/\d{2}\/\d{4})/);
+      cur={codigo:mp2[1],dist:+mp2[2],estilo:(BAL_ESTILOS.find(r=>r[0].test(mp2[3]))||[0,null])[1],
+        sexo:mp2[4].toUpperCase().slice(0,4)==='MASC'?'M':'F',
+        data:md?brParaISO(md[1]):null,inscritos:[]};
+      if(!cur.estilo)cur=null; else provas.push(cur);
+      serie=0; continue; }
+    /* ⚠️ CABEÇALHO DE PROVA QUE NÃO CASOU TEM DE ZERAR O ATUAL. É o caso do
+       revezamento (“4X50M LIVRE”), que não bate com o padrão; sem zerar, as
+       equipes do revezamento entrariam como inscritos da prova ANTERIOR. */
+    if(RE_QQPROVA.test(l)){ fechar(); cur=null; serie=0; continue; }
+    const ms=l.match(RE_SERIE); if(ms){ fechar(); serie=+ms[1]; continue; }
     if(!cur)continue;
-    const ma=l.match(RE_ATL); if(!ma)continue;
-    const t=ma[6];
-    cur.inscritos.push({serie:serie,raia:+ma[1],nome:limparNomeBal(ma[2]),
-      reg:ma[3],nasc:+ma[4],clube:ma[5].trim(),
-      inscricao:/^99:99/.test(t)?null:parseTempo(t)});
+    /* ⚠️ O pdf.js NÃO ENTREGA UMA LINHA POR ATLETA. Ele agrupa por coordenada Y,
+       e o mesmo inscrito sai repartido em até três linhas:
+           “ 6 ”  → raia
+           “040167   1983 ”  → registro e nascimento
+           “BRUNO   BARBATO   SEST SENAT/A3   00:31.58”
+       Às vezes o tempo cai sozinho numa quarta linha. Por isso aqui não há
+       “regex da linha do atleta”: há uma máquina de estados sobre os PEDAÇOS, que
+       fecha o registro quando encontra o tempo ou quando começa outro.
+
+       Os pedaços são separados por DOIS OU MAIS espaços, que é o que sobra da
+       largura da coluna no PDF — e é também o que separa o nome do clube. */
+    const toks=l.split(/\s{2,}/).map(x=>x.trim()).filter(Boolean);
+    for(let k=0;k<toks.length;k++){
+      const t=toks[k];
+      if(RE_T.test(t)){ if(rec){ rec.inscricao=/^99:99/.test(t)?null:parseTempo(t); fechar(); } continue; }
+      if(/^\d{1,2}$/.test(t)){ if(rec&&rec.reg)fechar(); rec=rec||novoRec(); rec.raia=+t; continue; }
+      if(/^\d{5,7}$/.test(t)){ if(rec&&rec.reg)fechar(); rec=rec||novoRec(); rec.reg=t; continue; }
+      if(/^(19|20)\d{2}$/.test(t)&&rec){ rec.nasc=+t; continue; }
+      if(/[A-Za-z\u00c0-\u00fa]/.test(t)){
+        rec=rec||novoRec();
+        /* o ÚLTIMO pedaço de texto do grupo é o clube; o que vem antes é o nome,
+           que o pdf.js pode ter partido em dois (“BRUNO” + “BARBATO”) */
+        const resto=toks.slice(k).filter(x=>/[A-Za-z\u00c0-\u00fa]/.test(x)&&!RE_T.test(x));
+        if(resto.length>=2){ rec.clube=resto[resto.length-1]; rec.nome=resto.slice(0,-1).join(' '); }
+        else if(rec.nome)rec.clube=t; else rec.nome=t;
+        k+=resto.length-1; continue;
+      }
+    }
   }
+  fechar();
   return {comp:comp,provas:provas.filter(p=>p.inscritos.length)};
 }
 /* o pdf.js devolve espaço duplo onde a coluna era larga: “BRUNO  BARBATO” */
