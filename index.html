@@ -696,8 +696,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.23"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.23"></script>
+<script src="./persistencia-segura.js?v=v2.19.25"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.25"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -718,7 +718,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.23';
+const VER='v2.19.25';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -7539,6 +7539,106 @@ teste('saúde','remover as medidas do dia leva também a procedência da metrage
   a.ok(CAMPOS_RELOGIO.indexOf('nadoF')>=0,'nadoF sai junto');
   a.ok(CAMPOS_RELOGIO.indexOf('nado')>=0,'ao lado do próprio número');
 });
+teste('competição','as parciais da prova seguem a regra da competição, não a do treino',a=>{
+  /* ⚠️ `passoDe` divide o 100m em quatro de 25 porque num TREINO há alguém
+     parado em cada parede. Numa prova oficial quem pega os 25 intermediários
+     não existe: o técnico pega a virada dos 50 e o final. */
+  a.eq(passoComp(50),25,'no 50m, a virada dos 25');
+  a.eq(passoComp(100),50,'de 100m em diante, de 50 em 50');
+  a.eq(passoComp(200),50,'também no 200');
+  /* acima de 400 o passo abre, senão um 800 teria dezesseis campos numa linha */
+  a.eq(passoComp(800),100,'no 800 o passo abre para 100');
+  a.eq(nPassComp(50),2,'duas colunas no 50: 25 e o final');
+  a.eq(nPassComp(100),2,'duas no 100: 50 e o final');
+  a.eq(nPassComp(400),8,'oito no 400');
+});
+teste('competição','os dias viram abas, e prova sem data não some',a=>{
+  const c={data:'2026-05-29',provas:[
+    {id:'p1',dist:50,estilo:'livre',data:'2026-05-29',inscritos:[]},
+    {id:'p2',dist:100,estilo:'peito',data:'2026-05-31',inscritos:[]},
+    {id:'p3',dist:50,estilo:'costas',data:'2026-05-30',inscritos:[]}]};
+  a.eq(diasDaComp(c).join(','),'2026-05-29,2026-05-30,2026-05-31','os três dias, em ordem');
+  /* ⚠️ COMPETIÇÃO ANTIGA NÃO TEM DATA POR PROVA. Sem este caso, a tela abriria
+     sem aba nenhuma e as provas sumiriam — o técnico acharia que o app as
+     apagou. */
+  a.eq(diasDaComp({data:'2026-05-29',provas:[{id:'x',dist:50,inscritos:[]}]}).join(','),
+    '2026-05-29','sem data na prova, vale a da competição');
+  a.eq(diasDaComp({provas:[]}).length,0,'competição vazia não inventa dia');
+});
+teste('competição','a prova só está completa com TODAS as passagens',a=>{
+  const p={dist:50,inscritos:[
+    {nome:'A',parciais:[1490,3142]},
+    {nome:'B',parciais:[1520]},
+    {nome:'C',parciais:[]}]};
+  /* meia prova lançada não é prova lançada: o contador da sanfona existe para
+     o técnico saber de quem ainda falta, e contar pela metade mentiria */
+  a.eq(provaCompleta(p),1,'só quem tem as duas passagens conta');
+  p.inscritos[1].parciais=[1520,3267];
+  a.eq(provaCompleta(p),2,'completou, conta');
+});
+/* ⚠️ OS NOMES AQUI SÃO INVENTADOS, E ISSO NÃO É PREGUIÇA. O balizamento real que
+   originou este leitor traz 334 inscrições de seis clubes — gente que não usa o
+   app e nunca consentiu com nada. Reproduzir o FORMATO é o que o teste precisa;
+   reproduzir as PESSOAS seria publicar dado alheio num repositório público. */
+const _BAL_SGE=[
+'CAMPEONATO ESTADUAL DE INVERNO - MASTER',
+'BALIZAMENTO',
+'Data: 29/05/2026 à 31/05/2026  Piscina de 25 metros - 8 raias',
+'Local: CLUBE DE TESTE',
+'50M LIVRE MASC.ª PROVA2 ABSOLUTO 29/05/2026 Final',
+'Raia Nome Nasc. ClubePatrocínio Tempo BalizamentoReg.',
+'1 ª SÉRIE',
+'3 ATLETA UM DE TESTE 036588 1983 CLUBE ALFA 99:99.991',
+'4 ATLETA  DOIS 245380 2006 CLUBE BETA 00:29.202',
+'2 ª SÉRIE',
+'6 ATLETA TRES DE TESTE 040167 1983 CLUBE ALFA 00:31.5823',
+'100M PEITO MASC.ª PROVA4 ABSOLUTO 30/05/2026 Final',
+'1 ª SÉRIE',
+'4 ATLETA TRES DE TESTE 040167 1983 CLUBE ALFA 01:09.514',
+'4X50M LIVRE MASC.ª PROVA9 ABSOLUTO 31/05/2026 Final',
+'1 ª SÉRIE',
+'4 CLUBE ALFA (A) 60005a 1800 CLUBE ALFA 02:15.212'
+].join('\n');
+teste('balizamento','o formato SGE é lido inteiro: prova, série, raia e índice',a=>{
+  const r=parseBalizamentoSGE(_BAL_SGE);
+  a.eq(r.comp.piscina,'SC25','a piscina sai do cabeçalho');
+  a.eq(r.comp.raias,8,'e o número de raias');
+  a.eq(r.comp.de,'2026-05-29','primeiro dia');
+  a.eq(r.comp.ate,'2026-05-31','último dia');
+  a.eq(r.comp.local,'CLUBE DE TESTE','o local');
+  /* ⚠️ REVEZAMENTO FICA DE FORA: o “nome” é o do clube, e importá-lo criaria uma
+     pessoa chamada “CLUBE ALFA (A)” no elenco. */
+  a.eq(r.provas.length,2,'duas provas individuais — o revezamento não entra');
+  const p=r.provas[0];
+  a.eq(p.dist,50,'distância colada no M'); a.eq(p.estilo,'livre','estilo');
+  a.eq(p.sexo,'M','sexo'); a.eq(p.codigo,'2','número da prova colado em PROVA');
+  a.eq(p.data,'2026-05-29','a data da prova, que é o dia da competição');
+  a.eq(p.inscritos.length,3,'três inscritos');
+  a.eq(p.inscritos[0].serie,1,'série 1'); a.eq(p.inscritos[0].raia,3,'raia 3');
+  /* ⚠️ “99:99.99” NÃO É TEMPO, É A AUSÊNCIA DELE. Guardar 99 minutos estragaria
+     qualquer ordenação e comparação depois. */
+  a.eq(p.inscritos[0].inscricao,null,'quem entrou sem índice não ganha um tempo falso');
+  /* ⚠️ O TEMPO E O NÚMERO DE BALIZAMENTO VÊM GRUDADOS: “00:31.5823” é
+     00:31.58 mais o 23º lugar da lista. */
+  a.eq(p.inscritos[2].inscricao,parseTempo('31.58'),'31.58 — e não 31.5823');
+  a.eq(p.inscritos[2].serie,2,'a segunda série entra como 2');
+  a.eq(p.inscritos[1].nome,'ATLETA DOIS','espaço duplo do pdf.js some do nome');
+  a.eq(r.provas[1].data,'2026-05-30','a prova do segundo dia carrega a data dele');
+});
+teste('balizamento','o técnico filtra pelo clube, e leva quem não usa o app',a=>{
+  const r=parseBalizamentoSGE(_BAL_SGE);
+  const cl=clubesDoBalizamento(r.provas);
+  a.eq(cl.length,2,'os dois clubes do arquivo aparecem');
+  a.eq(cl[0].clube,'CLUBE ALFA','o de mais inscrições primeiro');
+  a.eq(cl[0].n,3,'três inscrições'); a.eq(cl[0].atletas,2,'de dois atletas');
+  /* ⚠️ FILTRAR PELO CLUBE, NÃO PELO ELENCO: num estadual a maioria dos atletas
+     do técnico ainda não usa o app, e ele cronometra todos igual. */
+  const meu=filtrarPorClube(r.provas,'clube alfa');
+  a.eq(meu.length,2,'as duas provas em que o clube tem gente');
+  a.eq(meu[0].inscritos.length,2,'e só os inscritos dele');
+  a.ok(!meu[0].inscritos.some(i=>/BETA/.test(i.clube)),'ninguém de outro clube entra');
+  a.eq(filtrarPorClube(r.provas,'').length,0,'sem termo, nada — não devolve tudo por engano');
+});
 teste('extrato','o veredito do mês cobre o caso mais comum de todos',a=>{
   /* ⚠️ FALTAVA O RAMO DE “MAIS FAVORÁVEIS QUE CONTRÁRIOS, SEM SER UNÂNIME”, e
      o mês caía no fundo do poço: “dados insuficientes para uma leitura de
@@ -10501,15 +10601,32 @@ function telaCompeticao(){
     <div class="kpi"><div class="v">${c.provas.reduce((t,p)=>t+p.inscritos.filter(i=>i.parciais?.length).length,0)}</div><div class="l">com tempo</div></div>
   </div>
   ${rosterCard(c)}
-  ${c.provas.length?`<div class="eyebrow" style="margin-top:14px">provas</div>`:''}
-  ${c.provas.length?c.provas.map((p,ip)=>{
-    const done=p.inscritos.filter(i=>(i.parciais||[]).length>=nPassagens(p,c.piscina)).length;
-    return`<button class="card tight lst" style="border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);margin:9px 0" onclick="push();S.provaSel=${ip};render();window.scrollTo(0,0)">
-      <div class="av" style="font-size:13px">${p.codigo||ip+1}</div>
-      <div class="grow"><b>${nomeProva(p)}</b>
-        <div class="xs muted">${esc(p.categoria||'')} · ${p.inscritos.length} inscrito(s)</div></div>
-      <span class="tag ${done===p.inscritos.length&&done>0?'':'o'}">${done}/${p.inscritos.length}</span></button>`}).join(''):
-    `<div class="empty"><div class="big">Sem provas</div><p class="small">Carregue o balizamento ou inclua as provas à mão.</p></div>`}
+  ${(()=>{
+    if(!c.provas.length)return`<div class="empty"><div class="big">Sem provas</div><p class="small">Carregue o balizamento ou inclua as provas à mão.</p></div>`;
+    const dias=diasDaComp(c);
+    const ativo=(S.compDia&&dias.indexOf(S.compDia)>=0)?S.compDia:dias[0];
+    /* ⚠️ PROVA SEM DATA NÃO PODE SUMIR. Competição criada à mão, ou importada
+       antes de a data por prova existir, não tem `p.data` — e escondê-la numa
+       aba de dia faria o técnico achar que o app apagou as provas dele. Com um
+       dia só, nem há abas: tudo aparece. */
+    const doDia=dias.length>1?c.provas.filter(p=>!p.data||p.data===ativo):c.provas;
+    const conta={}; for(const d of dias)conta[d]=c.provas.filter(p=>p.data===d).length;
+    const abas=dias.length>1?`<div class="row wrap noprint" style="gap:6px;margin:14px 0 2px">${dias.map(d=>
+      `<button class="sm ${d===ativo?'primary':'ghost'}" onclick="S.compDia='${d}';render()">${brCurta(d)}${
+        conta[d]?` <span class="xs" style="opacity:.7">${conta[d]}</span>`:''}</button>`).join('')}</div>`:'';
+    const cartoes=doDia.map(p=>{
+      const ip=c.provas.indexOf(p);
+      const done=provaCompleta(p), tot=(p.inscritos||[]).length;
+      const sub=`${p.inscritos.length} inscrito(s) · <span id="cpn-${p.id}">${done}/${tot}</span> com tempo`;
+      return acc('cp_'+p.id,`${p.codigo?p.codigo+'ª prova · ':''}${nomeProva(p)}${p.genero?' '+p.genero+'.':''}`,sub,gradeProva(c,ip));
+    }).join('');
+    return`<div class="eyebrow" style="margin-top:14px">provas${info('Lançar os tempos',
+      `Toque na prova para abrir a grade: séries, raias e uma coluna por passagem.`
+      +`<br><br>As passagens são <b>acumuladas</b> — cada campo é o cronômetro naquele ponto, e o último é o tempo final da prova. Num 50m são os 25m e o final; de 100m em diante, de 50 em 50.`
+      +`<br><br>Grava ao sair do campo, sem botão. A tela não é redesenhada enquanto você digita, para não perder o foco no meio da série.`
+      +`<br><br>Campo com borda vermelha é passagem menor que a anterior — em tempo acumulado isso não acontece. O número é guardado mesmo assim: quem decide é você.`)}</div>
+      ${abas}${cartoes}`;
+  })()}
   ${blocoBalizamento()}
   ${blocoResultados()}
   <div class="card"><div class="eyebrow">incluir prova</div>
@@ -10615,6 +10732,100 @@ async function apagarCompeticao(id,nome){
 }
 /* Mesma lógica dos treinos: o atleta lança os próprios tempos na competição da
    equipe, e vários podem fazer isso ao mesmo tempo. `fn` precisa ser pura. */
+/* ⚠️ O DIA É DA PROVA, NÃO DA COMPETIÇÃO. Um estadual dura três dias; sem a
+   data de cada prova não haveria como separar as abas. Competição antiga, sem
+   data por prova, cai no dia único dela — e aí a barra de abas nem aparece. */
+function diasDaComp(c){
+  const d=new Set();
+  for(const p of ((c&&c.provas)||[]))if(p&&p.data)d.add(p.data);
+  if(!d.size&&c&&c.data)d.add(c.data);
+  return [...d].sort();
+}
+/* ⚠️ A PARCIAL DA COMPETIÇÃO NÃO É A DO TREINO. `passoDe` divide o 100m em
+   quatro de 25 porque num treino há alguém parado em cada parede. Numa prova
+   oficial quem pega os 25 intermediários não existe: o técnico pega a virada
+   dos 50 e o final. Acima de 400m o passo abre para 100, senão um 800 teria
+   dezesseis campos numa linha de celular. */
+function passoComp(dist){ return dist<=50?25:(dist<=400?50:100); }
+function nPassComp(dist){ return Math.max(1,Math.round((+dist||50)/passoComp(+dist||50))); }
+function provaCompleta(p){
+  const np=nPassComp(p.dist);
+  return (p.inscritos||[]).filter(i=>((i.parciais||[]).filter(x=>x!=null).length)>=np).length;
+}
+/* ⚠️ GRAVAR SEM REDESENHAR. `mutarComp` chama `render()` duas vezes, e isso
+   apagaria o foco e a rolagem no meio da digitação — com oito campos numa
+   linha e a próxima série saindo, é a diferença entre usar e não usar. O valor
+   já está no campo; redesenhar não acrescenta nada. */
+async function mutarCompQuieto(fn){
+  const cid=S.comp.id;
+  const aplicar=base=>{ const f=base||S.comp; fn(f); f.atualizado=Date.now(); return f; };
+  S.comp=aplicar(JSON.parse(JSON.stringify(S.comp)));
+  const salvo=await transacao(kCmp(S.u.equipe,cid),serv=>aplicar(serv||null));
+  if(salvo)S.comp=salvo;
+}
+async function setParcialComp(ip,ii,k,txt){
+  const bruto=String(txt==null?'':txt).trim();
+  const v=bruto?parseTempo(bruto):null;
+  if(bruto&&v==null)return toast('Não entendi “'+bruto+'”. Use 31.58 ou 1:09.51.');
+  await mutarCompQuieto(c=>{
+    const p=(c.provas||[])[ip]; const i=p&&(p.inscritos||[])[ii]; if(!i)return;
+    i.parciais=(i.parciais||[]).slice();
+    while(i.parciais.length<=k)i.parciais.push(null);
+    i.parciais[k]=v;
+    while(i.parciais.length&&i.parciais[i.parciais.length-1]==null)i.parciais.pop();
+  });
+  /* o contador do cabeçalho é atualizado à mão, justamente porque não houve
+     render — senão a sanfona diria 2/8 com 3 lançados */
+  const p=(S.comp.provas||[])[ip];
+  const el=p&&document.getElementById('cpn-'+p.id);
+  if(el)el.textContent=provaCompleta(p)+'/'+(p.inscritos||[]).length;
+  /* parcial que anda para trás é quase sempre erro de digitação, mas não se
+     recusa o número do técnico: marca-se e segue */
+  marcarParciaisTortas(ip,ii);
+}
+function marcarParciaisTortas(ip,ii){
+  const p=(S.comp.provas||[])[ip]; const i=p&&(p.inscritos||[])[ii]; if(!i)return;
+  const ar=i.parciais||[]; let ant=null;
+  for(let k=0;k<ar.length;k++){
+    const el=document.getElementById(`cp-${ip}-${ii}-${k}`);
+    if(!el)continue;
+    const torto=ar[k]!=null&&ant!=null&&ar[k]<=ant;
+    el.style.borderColor=torto?'var(--clock)':'';
+    el.title=torto?'As passagens são acumuladas: cada uma deve ser maior que a anterior.':'';
+    if(ar[k]!=null)ant=ar[k];
+  }
+}
+/* A grade de uma prova: séries, raias e uma coluna por passagem. É a planilha
+   que o técnico já desenhava à mão na beira da piscina. */
+function gradeProva(c,ip){
+  const p=(c.provas||[])[ip]; if(!p)return '';
+  if(!(p.inscritos||[]).length)return '<div class="small muted">Sem inscritos nesta prova.</div>';
+  const np=nPassComp(p.dist), passo=passoComp(p.dist);
+  const porSerie={};
+  (p.inscritos||[]).forEach((i,ii)=>{ const sn=+i.serie||1; (porSerie[sn]=porSerie[sn]||[]).push({i:i,ii:ii}); });
+  const series=Object.keys(porSerie).map(Number).sort((a,b)=>a-b);
+  const cols=Array.from({length:np},(_,k)=>(k+1)*passo);
+  const cab=`<div class="row xs muted" style="gap:5px;padding-bottom:3px">
+    <span style="width:30px;text-align:center">raia</span><span class="grow" style="min-width:120px">atleta</span>
+    ${cols.map(m=>`<span style="width:64px;text-align:center">${m}m</span>`).join('')}</div>`;
+  const linha=(o)=>{
+    const i=o.i, ii=o.ii;
+    return`<div class="row" style="gap:5px;align-items:center;padding:4px 0;border-top:1px solid var(--line)">
+      <span class="t" style="width:30px;text-align:center">${i.raia||'—'}</span>
+      <span class="grow" style="min-width:120px"><b style="font-size:var(--t-small)">${esc(i.nome||'')}</b>
+        ${i.inscricao?`<span class="xs muted" style="display:block">índice ${fmt(i.inscricao,true)}</span>`
+          :'<span class="xs muted" style="display:block">sem índice</span>'}</span>
+      ${cols.map((m,k)=>`<input id="cp-${ip}-${ii}-${k}" inputmode="decimal" placeholder="—"
+        style="width:64px;text-align:center;padding:7px 2px;font-family:var(--mono);min-height:40px"
+        value="${(i.parciais||[])[k]!=null?fmt(i.parciais[k],true):''}"
+        onchange="setParcialComp(${ip},${ii},${k},this.value)">`).join('')}
+    </div>`;};
+  return`<div style="overflow-x:auto"><div style="min-width:max-content">
+    ${series.map(sn=>`<div class="eyebrow" style="margin:10px 0 3px">${sn}ª série</div>${cab}
+      ${porSerie[sn].sort((a,b)=>(a.i.raia||0)-(b.i.raia||0)).map(linha).join('')}`).join('')}
+  </div></div>
+  <div class="xs muted" style="margin-top:8px">Tempos <b>acumulados</b>: cada passagem é o cronômetro naquele ponto, e a última é o tempo final. Grava ao sair do campo.</div>`;
+}
 async function mutarComp(fn){
   const cid=S.comp.id;
   const aplicar=base=>{ const f=base||S.comp; fn(f); f.atualizado=Date.now(); return f; };
@@ -10726,6 +10937,112 @@ function parseResultadosEquipe(txt,alvos){
   return provas.filter(p=>p.inscritos.length);
 }
 /* casa cada linha do balizamento (formato ABMN Competição) com os nomes do Elenco */
+/* ── BALIZAMENTO NO FORMATO SGE / “Piscina” ──────────────────────────
+   É o software de apuração usado nos estaduais brasileiros, e o formato não tem
+   nada a ver com o HY-TEK que os outros leitores conhecem. A linha da prova diz
+   “50M LIVRE FEM.ª PROVA1 ABSOLUTO 29/05/2026 Final” — distância colada no M,
+   número colado em PROVA, e a ordem das palavras embaralhada pela extração.
+
+   ⚠️ O TEMPO E O NÚMERO DE BALIZAMENTO VÊM GRUDADOS. “00:29.2021” é o tempo
+   00:29.20 seguido do 21º lugar na lista. O tempo tem largura fixa (dd:dd.dd),
+   e é isso que permite separar os dois sem adivinhar.
+
+   ⚠️ “99:99.99” NÃO É UM TEMPO, É A AUSÊNCIA DELE. O software escreve isso para
+   quem se inscreveu sem índice. Guardar 99 minutos como tempo de inscrição
+   estragaria a ordenação das séries e qualquer comparação depois.
+
+   ⚠️ REVEZAMENTO FICA DE FORA. A linha tem a mesma forma, mas o “nome” é o do
+   clube e o registro leva letra (“60005a”). Importar como atleta criaria uma
+   pessoa chamada “RADIO CLUBE/MS (A)” no elenco de alguém. */
+const BAL_ESTILOS=[[/livre|crawl/i,'livre'],[/costas/i,'costas'],[/peito/i,'peito'],
+  [/borbol/i,'borboleta'],[/medley/i,'medley']];
+function parseBalizamentoSGE(txt){
+  const linhas=String(txt||'').split(/\r?\n/);
+  const comp={nome:null,local:null,piscina:null,raias:null,de:null,ate:null};
+  const provas=[]; let cur=null, serie=0;
+  const RE_PROVA=/^(\d{2,4})\s*M\s+([A-Za-z\u00c0-\u00fa]+)\s+(FEM|MASC)/i;
+  const RE_SERIE=/^(\d+)\s*[\u00aaa]\s*S[\u00c9E]RIE/i;
+  /* raia · nome · registro · nascimento · clube · tempo+balizamento */
+  const RE_ATL=/^(\d{1,2})\s+(.+?)\s+(\d{5,7})\s+(\d{4})\s+(.+?)(\d{2}:\d{2}\.\d{2})(\d+)\s*$/;
+  for(const raw of linhas){
+    const l=String(raw).trim(); if(!l)continue;
+    if(comp.piscina==null){ const mp=l.match(/piscina\s+de\s+(\d{2})\s*metros/i);
+      if(mp){ comp.piscina=(+mp[1]===50)?'LC50':'SC25';
+        const mr=l.match(/(\d+)\s*raias/i); if(mr)comp.raias=+mr[1];
+        const md=l.match(/(\d{2}\/\d{2}\/\d{4})\s*[\u00e0a]\s*(\d{2}\/\d{2}\/\d{4})/);
+        if(md){comp.de=brParaISO(md[1]); comp.ate=brParaISO(md[2]);} } }
+    if(comp.local==null){ const ml=l.match(/^local:\s*(.+)$/i); if(ml)comp.local=ml[1].trim(); }
+    if(comp.nome==null&&/campeonato|torneio|copa|trof[e\u00e9]u|meeting/i.test(l)&&l.length>12)
+      comp.nome=l.replace(/\s{2,}/g,' ').trim();
+    const mp=l.match(RE_PROVA);
+    if(mp){
+      if(/\d\s*X\s*\d/i.test(l)){ cur=null; serie=0; continue; }   /* revezamento */
+      let estilo=null; for(const r of BAL_ESTILOS)if(r[0].test(mp[2])){estilo=r[1];break;}
+      if(!estilo){ cur=null; continue; }
+      const mn=l.match(/PROVA\s*(\d+)/i), mdt=l.match(/(\d{2}\/\d{2}\/\d{4})/);
+      cur={codigo:mn?mn[1]:null,dist:+mp[1],estilo:estilo,
+        sexo:mp[3].toUpperCase().slice(0,4)==='MASC'?'M':'F',
+        data:mdt?brParaISO(mdt[1]):null,inscritos:[]};
+      provas.push(cur); serie=0; continue;
+    }
+    const ms=l.match(RE_SERIE); if(ms){ serie=+ms[1]; continue; }
+    if(!cur)continue;
+    const ma=l.match(RE_ATL); if(!ma)continue;
+    const t=ma[6];
+    cur.inscritos.push({serie:serie,raia:+ma[1],nome:limparNomeBal(ma[2]),
+      reg:ma[3],nasc:+ma[4],clube:ma[5].trim(),
+      inscricao:/^99:99/.test(t)?null:parseTempo(t)});
+  }
+  return {comp:comp,provas:provas.filter(p=>p.inscritos.length)};
+}
+/* o pdf.js devolve espaço duplo onde a coluna era larga: “BRUNO  BARBATO” */
+function limparNomeBal(n){ return String(n||'').replace(/\s{2,}/g,' ').trim(); }
+const brParaISO=d=>{const m=String(d||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m?`${m[3]}-${m[2]}-${m[1]}`:null;};
+/* ⚠️ O BALIZAMENTO TRAZ A COMPETIÇÃO INTEIRA, E O TÉCNICO QUER A EQUIPE DELE.
+   334 inscrições de seis clubes num estadual; as do técnico eram 150. Filtrar
+   pelo CLUBE, e não pelo elenco cadastrado, é o que traz também o atleta que
+   ainda não usa o app — que é a maioria, e que o técnico cronometra igual. */
+function filtrarPorClube(provas,termo){
+  const alvo=String(termo||'').toUpperCase().replace(/\s+/g,' ').trim();
+  if(!alvo)return [];
+  return provas.map(p=>Object.assign({},p,{
+    inscritos:p.inscritos.filter(i=>String(i.clube||'').toUpperCase().indexOf(alvo)>=0)
+  })).filter(p=>p.inscritos.length);
+}
+/* os clubes que aparecem no arquivo, com quantas inscrições cada um — é por
+   aqui que o técnico escolhe o dele, em vez de digitar a sigla e errar */
+function clubesDoBalizamento(provas){
+  const m={};
+  for(const p of (provas||[]))for(const i of (p.inscritos||[])){
+    const c=String(i.clube||'').trim(); if(!c)continue;
+    m[c]=m[c]||{clube:c,n:0,atletas:new Set()};
+    m[c].n++; m[c].atletas.add(i.nome);
+  }
+  return Object.values(m).map(x=>({clube:x.clube,n:x.n,atletas:x.atletas.size}))
+    .sort((a,b)=>b.n-a.n);
+}
+/* ⚠️ O SGE TRAZ A COMPETIÇÃO INTEIRA, E `incorporar` espera SÓ A EQUIPE. Este
+   adaptador fica entre os dois: lê o arquivo, filtra pelo clube e traduz os
+   nomes de campo (`reg`→`matr`, `clube`→`equipe`, `sexo`→`genero`). Sem ele o
+   técnico importaria 334 inscrições de seis clubes para dentro da equipe dele. */
+function sgeParaIncorporar(provas){
+  return (provas||[]).map(p=>({codigo:p.codigo,dist:p.dist,estilo:p.estilo,
+    genero:p.sexo==='F'?'fem':'masc', data:p.data||null, categoria:'',
+    inscritos:(p.inscritos||[]).map(i=>({serie:i.serie,raia:i.raia,nome:i.nome,
+      matr:i.reg||null, equipe:i.clube||'', inscricao:i.inscricao}))}));
+}
+/* O clube do técnico pelo nome e pela sigla do catálogo — os mesmos alvos que
+   os outros leitores já usam. Quando nenhum casa, quem escolhe é ele, numa
+   lista do que existe no arquivo: digitar sigla à mão erra. */
+function parseBalizamentoSGEEquipe(txt,alvos){
+  const r=parseBalizamentoSGE(txt);
+  if(!r.provas.length)return [];
+  for(const alvo of (alvos||[])){
+    const f=filtrarPorClube(r.provas,alvo);
+    if(f.length)return sgeParaIncorporar(f);
+  }
+  return [];
+}
 function parseBalizamentoTecnico(txt){
   const ESTIL=[[/livre|crawl/i,'livre'],[/costas?/i,'costas'],[/peito/i,'peito'],[/borbol/i,'borboleta'],[/medley/i,'medley']];
   const atletas=(S.elenco||[]).map(a=>({a,toks:a.nome.toLowerCase().split(/\s+/).filter(t=>t.length>=3)})).filter(x=>x.toks.length);
@@ -10871,6 +11188,11 @@ function parseHytekProgramaEquipe(txt,alvos){
 function parseBalizTec(t){
   const linhas=typeof t==='string'?t:t.linhas;
   const colunas=typeof t==='string'?t:(t.colunas||t.linhas);
+  /* ⚠️ O SGE VEM PRIMEIRO porque é o único que reconhece a própria assinatura
+     (“50M LIVRE FEM.ª PROVA1”) sem ambiguidade: para qualquer outro formato ele
+     devolve lista vazia e a cadeia segue. Deixá-lo por último faria um leitor
+     de HY-TEK pescar linhas soltas de um arquivo brasileiro. */
+  const sge=parseBalizamentoSGEEquipe(linhas,alvosEquipe()); if(sge.length)return sge;
   const porEq=parseBalizamentoEquipe(linhas,alvosEquipe()); if(porEq.length)return porEq;
   const porNome=parseBalizamentoTecnico(linhas); if(porNome.length)return porNome;
   /* Meet Program antes do psych sheet, pela mesma razão do lado do atleta: os
@@ -10923,7 +11245,11 @@ async function incorporar(lista){
       const dist=+p.dist||50, estilo=p.estilo||'livre', genero=p.genero||'';
       /* NÃO duplica: casa por CÓDIGO da prova, senão por dist+estilo+gênero */
       let ex=c.provas.find(q=>(p.codigo&&q.codigo&&String(q.codigo)===String(p.codigo))||(q.dist===dist&&q.estilo===estilo&&(q.genero||'')===genero));
-      if(!ex){ ex={id:uid(),tipo:'ind',codigo:p.codigo||null,dist,estilo,genero,categoria:p.categoria||'',inscritos:[]}; c.provas.push(ex); }
+      if(!ex){ ex={id:uid(),tipo:'ind',codigo:p.codigo||null,dist,estilo,genero,categoria:p.categoria||'',data:p.data||null,inscritos:[]}; c.provas.push(ex); }
+      /* ⚠️ O DIA É DA PROVA, NÃO DA COMPETIÇÃO. Um estadual dura três dias e o
+         balizamento diz a data de cada prova; sem guardar isso, as abas por dia
+         não teriam como existir. Reimportar completa o que faltava, sem apagar. */
+      else if(p.data&&!ex.data)ex.data=p.data;
       const jaMatr=new Set((ex.inscritos||[]).map(i=>i.matr).filter(Boolean));
       const jaNome=new Set((ex.inscritos||[]).map(i=>(i.nome||'').toLowerCase()));
       for(const i of (p.inscritos||[])){

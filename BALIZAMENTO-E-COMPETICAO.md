@@ -1,0 +1,148 @@
+# Desenho — o balizamento e a competição do técnico
+
+**Status: o leitor está feito e testado (v2.19.24). A tela, não.** Escrito em
+29/11/2026, a partir de um balizamento real do Estadual Master de Inverno e de
+uma planilha com a estrutura pedida.
+
+> O técnico lança o balizamento em PDF na aba Competição, o app puxa todos os
+> atletas da equipe — **mesmo os que não estão no app** —, ele anota as parciais
+> e os tempos finais durante a prova, e compartilha no WhatsApp. Para os que
+> estão no app, o balizamento vai para a aba Competições de cada um.
+
+---
+
+## 1. O que já está provado
+
+O leitor do formato **SGE / "Piscina"** — o software de apuração dos estaduais
+brasileiros — foi escrito e rodado contra o arquivo real. Resultado:
+
+| | |
+|---|---|
+| provas lidas | **20** |
+| inscrições | **334** |
+| dias | **29, 30 e 31/05** |
+| inscrições do clube do técnico | **150**, de **31 atletas** |
+
+E as seis provas de um atleta saíram com série, raia, dia e tempo de inscrição
+corretos, conferidos linha a linha contra o PDF.
+
+Três armadilhas do formato que o leitor já trata, e que não são óbvias:
+
+**O tempo e o número de balizamento vêm grudados.** `00:29.2021` é o tempo
+`00:29.20` seguido do `21`. O tempo tem largura fixa, e é só isso que permite
+separar sem adivinhar.
+
+**`99:99.99` não é um tempo, é a ausência dele** — quem se inscreveu sem índice.
+Guardar 99 minutos estragaria a ordenação das séries e qualquer comparação.
+
+**Revezamento tem a mesma forma de linha**, mas o "nome" é o do clube e o
+registro leva letra (`60005a`). Importar criaria uma pessoa chamada
+"RADIO CLUBE/MS (A)" no elenco.
+
+E o filtro é **pelo clube, não pelo elenco cadastrado** — é isso que traz o
+atleta que ainda não usa o app, que num estadual é a maioria e que o técnico
+cronometra igual.
+
+---
+
+## 2. A decisão que precisa ser tomada antes da tela
+
+**As parciais que você pediu divergem das que o app usa hoje, e elas têm de
+convergir — senão os dois lados gravam formatos diferentes no mesmo campo.**
+
+Você pediu:
+
+| prova | parciais |
+|---|---|
+| 50m | 25m + final |
+| 100m ou mais | de 50 em 50 + final |
+
+O app hoje (`passoDe`), em piscina de 25m:
+
+| prova | passo | passagens |
+|---|---|---|
+| até 100m | 25m | **4 no 100m** |
+| 101 a 400m | 50m | 4 no 200m |
+| acima de 400m | 100m | 8 no 800m |
+
+No 50m os dois concordam. **No 100m não:** o app quer 25/50/75/100, você quer
+50/100.
+
+Isto não é detalhe de tela. O mesmo array `parciais` é escrito pelo técnico
+aqui e pelo atleta em `abrirTempoCompEquipe`; se um grava 2 valores e o outro
+espera 4, a prova fica com parciais que ninguém sabe ler.
+
+**Recomendo adotar a sua regra, em todo lugar.** O passo de 25m no 100m foi
+pensado para treino, onde alguém está parado com cronômetro em cada parede. Numa
+competição, quem pega os 25m intermediários não existe. Mudar `passoDe` para
+`dist===50 ? 25 : 50` em prova de competição alinha os dois lados e simplifica
+a tela.
+
+⚠️ Mas isso **muda a leitura de provas já gravadas** com 4 parciais. Elas
+continuam legíveis (o app desenha o que existe), mas o passo inferido mudaria.
+É a decisão que eu não tomo sozinho.
+
+---
+
+## 3. Como fica a estrutura
+
+```
+Competição  (c)
+├─ nome · local · piscina · raias · de/até
+├─ dias[]                      ← ABAS, como planilha
+└─ provas[]
+   ├─ codigo (1ª, 2ª…) · dist · estilo · sexo · data
+   └─ inscritos[]
+      ├─ serie · raia
+      ├─ nome · reg · nasc · clube
+      ├─ atletaId                ← só quando casou com alguém do app
+      ├─ inscricao               ← o índice, ou null
+      └─ parciais[]              ← o que o técnico anota
+```
+
+A prova **recolhe e abre**, com a seta que o app já usa nas sanfonas. Fechada,
+mostra `1ª Prova · 50m livre fem. · 3 do seu clube`. Aberta, mostra as séries e,
+dentro delas, as linhas de atleta com as colunas de parcial certas para a
+distância — exatamente a planilha que você mandou.
+
+---
+
+## 4. O que ainda não existe, em ordem
+
+**E1 — importar e ver.** O PDF entra, o técnico escolhe o clube numa lista
+(`clubesDoBalizamento` já devolve os clubes do arquivo com a contagem, para ele
+não digitar sigla e errar), e a competição nasce com dias, provas, séries e
+raias. Só leitura. É o que dá para usar nesta semana se for construído primeiro.
+
+**E2 — as abas por dia e a prova recolhível.** Forma, não dado.
+
+**E3 — lançar os tempos.** As colunas de parcial por distância, gravando em
+`inscritos[].parciais`. Depende da decisão da seção 2.
+
+**E4 — casar com o elenco e empurrar.** Para cada inscrito, procurar um atleta
+do app pelo nome; quando casar, gravar `atletaId` e fazer a competição aparecer
+na aba Competições dele. Fica por último porque é o único ponto que **escreve
+no documento de outra pessoa**, e isso merece ser construído com a cabeça fria.
+
+**E5 — compartilhar no WhatsApp.** O app já tem `compartilharMinhasProvas` para
+o atleta; a do técnico é a mesma ideia com a lista inteira.
+
+---
+
+## 5. O que ainda não sabemos
+
+**Como casar nome do balizamento com atleta do app.** O balizamento traz
+"BRUNO  BARBATO" em caixa alta, sem acento e com espaço duplo; o cadastro traz
+"Bruno Barbato". Dá para normalizar, mas homônimo existe, e casar errado põe a
+prova de um atleta na tela de outro. Provavelmente precisa de confirmação do
+técnico na primeira vez, e aí fica guardado pelo **registro CBDA**, que é único
+e está no arquivo.
+
+**Se o atleta pode editar o que o técnico lançou.** Dois cronômetros, dois
+números. Vale a mesma regra do relógio: um manda, o outro fica ao lado e se
+declara — mas qual manda numa competição oficial é decisão sua.
+
+**Quantas provas o técnico acompanha ao mesmo tempo.** Num estadual as provas
+se sobrepõem e ele corre entre duas pontas da piscina. Se for comum, a tela
+precisa de um jeito de ir para "a próxima prova do meu clube" sem voltar para a
+lista — e isso muda o desenho de E3.
