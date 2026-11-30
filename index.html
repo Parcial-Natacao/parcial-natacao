@@ -724,8 +724,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.32"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.32"></script>
+<script src="./persistencia-segura.js?v=v2.19.34"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.34"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -746,7 +746,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.32';
+const VER='v2.19.34';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -7979,7 +7979,7 @@ teste('competição','no revezamento o nome de quem nadou tem ✓ e ✕ próprio
     a.ok(!/limparPercursoRev/.test(meu),'o atleta não apaga o percurso dos outros');
   } finally { S.comp=bk[0]; S.u=bk[1]; S.acc=bk[2]; S.elenco=bk[3]; }
 });
-teste('competição','o WhatsApp leva os tempos da prova, individual e revezamento',async a=>{
+teste('competição','o WhatsApp é do atleta, no nome dele, e leva o revezamento junto',async a=>{
   const bk=[S.comp,S.u,S.elenco,window.enviar];
   let cap=null;
   try{
@@ -7995,23 +7995,27 @@ teste('competição','o WhatsApp leva os tempos da prova, individual e revezamen
              {nome:'Tres',t:[14500,30000]},{nome:'Quatro',t:[13500,28000]}]}]};
     recalcRev(p2,p2.inscritos[0]);
     S.comp={id:'c1',nome:'Estadual',data:'2026-05-29',dataFim:'2026-05-31',piscina:'SC25',provas:[p1,p2]};
-    compartilharProvaIp(0);
-    a.ok(/Atleta Um/.test(cap.txt),'o nome vai');
+    /* ⚠️ O ENVIO É POR ATLETA, NÃO POR PROVA. Mandar a prova inteira era uma
+       mensagem com oito nomes que nenhum dos oito queria inteira — e o técnico
+       teria de reencaminhar oito vezes de qualquer jeito. */
+    compartilharAtletaComp('1');
+    a.ok(/Atleta Um/.test(cap.txt),'o nome dele encabeça a mensagem');
     a.ok(/31\.42/.test(cap.txt),'o tempo final vai');
-    a.ok(/25m 15\.20/.test(cap.txt),'as passagens vão');
-    a.ok(!/Sem Tempo/.test(cap.txt),'quem não nadou ainda não entra na mensagem');
+    a.ok(/25m 15\.20/.test(cap.txt),'e os trechos');
+    a.ok(!/Sem Tempo/.test(cap.txt),'ninguém mais entra na mensagem dele');
     /* ⚠️ QUEM ESTÁ NO APP TEM TELEFONE, e aí o link abre a conversa dele */
     a.eq(cap.dest.length,1,'o atleta do app entra como destino direto');
     a.eq(cap.dest[0].tel,'67999990000','com o telefone do cadastro');
-    compartilharProvaIp(1);
-    a.ok(/EQUIPE A/.test(cap.txt),'a equipe do revezamento vai');
-    a.ok(/1º Atleta Um 27\.00/.test(cap.txt),'cada percurso com quem nadou e o tempo dele');
-    a.ok(/1:54\.00/.test(cap.txt),'e a soma da equipe');
-    /* o pacote de um atleta só */
-    compartilharAtletaComp('1');
-    a.ok(/Estadual/.test(cap.txt)&&/31\.42/.test(cap.txt),'o pacote individual sai');
-    a.ok(!/EQUIPE A/.test(cap.txt),'sem revezamento: ali a marca não é dele sozinho');
-    a.eq(cap.dest[0].tel,'67999990000','direto para a conversa dele');
+    /* ⚠️ O REVEZAMENTO DELE É DELE. A marca da equipe não vai para o Marcas de
+       ninguém, mas o percurso que ele nadou é um tempo que ele quer saber — e
+       sem isto, tirado o botão da prova, o revezamento não teria envio nenhum. */
+    a.ok(/1º percurso: \*27\.00\*/.test(cap.txt),'o percurso que ele nadou vai');
+    a.ok(/25m 13\.00/.test(cap.txt),'com a passagem dele dentro do percurso');
+    a.ok(/EQUIPE A — equipe 1:54\.00/.test(cap.txt),'e a equipe com a soma dos quatro');
+    /* quem ainda não nadou não abre folha nenhuma: abrir uma mensagem vazia
+       é pior que dizer que não há o que mandar */
+    cap=null; compartilharAtletaComp('2');
+    a.eq(cap,null,'sem tempo lançado, nada é compartilhado');
   } finally { S.comp=bk[0]; S.u=bk[1]; S.elenco=bk[2]; window.enviar=bk[3]; }
 });
 teste('competição','o técnico empurra os tempos e quem grava no Marcas é o dono',async a=>{
@@ -8084,6 +8088,108 @@ teste('competição','o técnico empurra os tempos e quem grava no Marcas é o d
     S.comp=bk[0]; S.u=bk[1]; S.elenco=bk[2]; S.pro=bk[3];
     DB.get=bk[4]; DB.set=bk[5]; window.salvarPro=bk[6]; window._envMarcas=null;
   }
+});
+/* ⚠️ NOMES INVENTADOS, como nos outros fixtures: o arquivo real traz 309
+   resultados de gente que nunca consentiu com nada. */
+const _RES_SGE=[
+'CAMPEONATO ESTADUAL DE INVERNO - MASTER',
+'PISCINA 25 M',
+' 29/05/2026 à 31/05/2026',
+' Resultados da Final',
+'1 ª PROVA    50 METROS LIVRE FEMININO - PRÉ MASTER 29/05/2026',
+'Tempo',
+' Col.   S   R   Nome   Patrocínio   Reg.   C. Nasc.   Entidade Pts. IT',
+'Obtido',
+'1º  3   7   436213  ',
+'2004   35,00 202',
+'ATLETA UMA   CLUBE BETA   00:38.85',
+' RT:  ',
+'0',
+'1ª PROVA    50 METROS LIVRE FEMININO - 30+ 29/05/2026',
+'Obtido',
+'2º 3   2   375217  ',
+'ATLETA DUAS   1993   CLUBE ALFA   00:34.18 25,00 297',
+' RT:  ',
+'3ª PROVA    100 METROS PEITO FEMININO - 25+ 29/05/2026',
+'Obtido',
+'1º  1   5   127662  ',
+'1998   35,00 279',
+'ATLETA TRES   CLUBE ALFA 01:35.42',
+' RT:  ',
+' 50M: 00:45.72 (00.00)   100M: 01:35.42 (49.70)',
+'Software de Apuração Oficial de Natação CBDA Vida Atleta de Vantagens',
+'SGE - Maior plataforma de Gestão Esportiva do país',
+'Piscina - Versão: 3.15.0.0   01/06/2026 15:20:29 15 qrlTotal',
+'CAMPEONATO ESTADUAL MASTER DE INVERNO',
+' RADIO CLUBE',
+'PISCINA 25 M',
+' Resultados da Final',
+'Etapa:   1 Data:  29/05/2026',
+'Tempo',
+'Obtido',
+'2º  2   7   441523  ',
+'1998   25,00 273',
+'ATLETA QUATRO   CLUBE ALFA   01:36.07',
+' 50M: 01:36.07 (00.00)   100M:   150M: 01:36.07',
+'11ª PROVA    400 METROS LIVRE FEMININO - 30+ 30/05/2026',
+'Obtido',
+'N/C  1   1   375217',
+'1993  ',
+'ATLETA DUAS   CLUBE ALFA'
+].join('\n');
+teste('resultados','o PDF de resultados do SGE é outro documento, e agora é lido',a=>{
+  /* ⚠️ O QUE CHEGOU DA MÃO DO USUÁRIO: “Não achei resultados da sua equipe no
+     PDF”. O leitor que existia é de outro formato — o de resultados do SGE
+     escreve “50 METROS LIVRE FEMININO”, não “50M LIVRE FEM.”, e põe a faixa
+     etária depois do traço, repetindo o MESMO número de prova para cada uma. */
+  const r=parseResultadosSGE(_RES_SGE);
+  a.eq(r.comp.piscina,'SC25','a piscina sai do cabeçalho');
+  a.eq(r.comp.de,'2026-05-29','primeiro dia'); a.eq(r.comp.ate,'2026-05-31','último dia');
+  a.eq(r.provas.length,4,'quatro blocos de prova, dois deles da mesma prova 1');
+  const p1=r.provas[0];
+  a.eq(p1.codigo,'1','número da prova'); a.eq(p1.dist,50,'distância');
+  a.eq(p1.estilo,'livre','estilo'); a.eq(p1.sexo,'F','sexo');
+  a.eq(p1.categoria,'PRÉ MASTER','e a faixa etária, que é o que divide os blocos');
+  a.eq(r.provas[1].categoria,'30+','faixa que começa com dígito também é faixa');
+  a.eq(p1.inscritos[0].nome,'ATLETA UMA','nome');
+  a.eq(p1.inscritos[0].col,'1','colocação');
+  a.eq(p1.inscritos[0].tempo,parseTempo('38.85'),'tempo obtido');
+  /* ⚠️ O TEMPO PODE VIR COLADO NOS PONTOS: “00:34.18 25,00 297”. Exigir o
+     pedaço inteiro igual a um tempo deixava 28 atletas sem resultado. */
+  const p2=r.provas[1];
+  a.eq(p2.inscritos[0].nome,'ATLETA DUAS','nome, com o nascimento no meio da linha');
+  a.eq(p2.inscritos[0].clube,'CLUBE ALFA','e o clube sem os pontos grudados');
+  a.eq(p2.inscritos[0].tempo,parseTempo('34.18'),'o tempo colado nos pontos é lido');
+  /* clube e tempo colados com UM espaço */
+  const p3=r.provas[2];
+  a.eq(p3.inscritos[0].clube,'CLUBE ALFA','o clube não leva o tempo junto');
+  a.eq(p3.inscritos[0].tempo,parseTempo('1:35.42'),'e o tempo é dele');
+  a.eq(p3.inscritos[0].splits.map(s=>s.m).join(','),'50,100','as passagens, em pares certos');
+  a.eq(p3.inscritos[0].splits[0].t,parseTempo('45.72'),'a dos 50m');
+  /* ⚠️ O RODAPÉ DE PÁGINA CAI NO MEIO DA TABELA. Sem pular o bloco,
+     “Piscina - Versão: 3.15.0.0” virava NOME de atleta e “Resultados da Final”
+     virava CLUBE — e apareciam na lista de clubes do técnico. */
+  a.eq(p3.inscritos.length,2,'o segundo atleta, depois da quebra de página, entra');
+  a.eq(p3.inscritos[1].nome,'ATLETA QUATRO','e com o nome dele, não o do rodapé');
+  const cl=clubesDoBalizamento(r.provas);
+  a.eq(cl.length,2,'só os dois clubes de verdade');
+  a.ok(!cl.some(c=>/vers|resultados|piscina/i.test(c.clube)),'nada de rodapé virando clube');
+  /* ⚠️ PASSAGEM QUE NÃO CRESCE NÃO É PASSAGEM: quando não houve cronometragem
+     intermediária, o arquivo repete o tempo final no primeiro campo. */
+  a.eq(p3.inscritos[1].splits.length,0,'série inconsistente é descartada inteira');
+  /* N/C não é tempo */
+  const p4=r.provas[3];
+  a.eq(p4.inscritos[0].col,'N/C','quem não competiu fica marcado');
+  a.eq(p4.inscritos[0].tempo,null,'e não ganha um tempo inventado');
+  /* o adaptador para a incorporação */
+  const inc=resSgeParaIncorporar(filtrarPorClube(r.provas,'clube alfa'));
+  a.eq(inc.length,3,'as três provas em que o clube aparece');
+  a.eq(inc[0].inscritos[0].matr,'375217','matrícula, que é como o inscrito é casado');
+  a.eq(inc[0].inscritos[0].colocacao,'2º','a colocação com o grau');
+  a.eq(inc[0].genero,'fem','o gênero traduzido');
+  a.eq(parseResultadosSGEEquipe(_RES_SGE,['Equipe Que Não Existe']).length,0,
+    'nome que não casa não traz nada — e é aí que o seletor de clube entra');
+  a.ok(parseResultadosSGEEquipe(_RES_SGE,['CLUBE ALFA']).length>0,'nome que casa traz');
 });
 teste('extrato','o veredito do mês cobre o caso mais comum de todos',a=>{
   /* ⚠️ FALTAVA O RAMO DE “MAIS FAVORÁVEIS QUE CONTRÁRIOS, SEM SER UNÂNIME”, e
@@ -11209,16 +11315,24 @@ function rosterCard(c){
       const feitas=a.provas.filter(({i})=>i.oficialTempo!=null||(i.parciais||[]).some(x=>x!=null)).length;
       return`<details class="ficha" id="rc-${esc(a.matr||a.nome)}" ${S.acc&&S.acc['rc-'+(a.matr||a.nome)]?'open':''} ontoggle="lembraDetails(this)">
       <summary><span class="ficha-linha">
-        <span class="ficha-nome" style="font-size:var(--t-small)"><b>${esc(a.nome)}</b>${a.atletaId?' <span class="tag" style="border-color:var(--rope);color:var(--rope)">no app</span>':''}
+        <span class="ficha-nome" style="font-size:var(--t-small);min-width:0"><b>${esc(a.nome)}</b>${a.atletaId?' <span class="tag" style="border-color:var(--rope);color:var(--rope)">no app</span>':''}
           <span class="xs muted" style="display:block">${a.provas.length} prova(s)${feitas?` · <b style="color:var(--ok)">${feitas} com tempo</b>`:''}</span></span>
+        ${/* ⚠️ O BOTÃO VIVE NA LINHA DO NOME, e dentro de um <summary>: sem
+             `preventDefault` o toque nele abriria a ficha em vez de abrir o
+             WhatsApp, porque qualquer clique num summary alterna o details. */''}
+        ${feitas?`<button class="tag" title="mandar os tempos de ${esc(prim(a.nome))}"
+          style="background:#25D366;color:#062B14;border-color:#25D366;font-weight:800;cursor:pointer;flex:0 0 auto"
+          ${/* ⚠️ AS ASPAS DO JSON.stringify FECHAM O ATRIBUTO. Sem virarem
+               &quot;, o navegador lê onclick="…compartilharAtletaComp(" e o
+               botão fica sem handler: o toque não fazia absolutamente nada.
+               O resto do app já escapava assim; este botão é que não. */''}
+          onclick="event.preventDefault();event.stopPropagation();compartilharAtletaComp(${JSON.stringify(String(a.matr||a.nome)).replace(/&/g,'&amp;').replace(/"/g,'&quot;')})">WhatsApp</button>`:''}
         <span class="ficha-seta">›</span></span></summary>
       <div class="chips" style="margin:6px 0 2px">${a.provas.sort((x,y)=>x.ip-y.ip).map(({p,ip,i})=>{
         const fin=(i.oficialTempo!=null)?i.oficialTempo:((i.parciais||[]).filter(x=>x!=null).slice(-1)[0]);
         const txt=fin!=null?fmt(fin,true)+(i.colocacao?' · '+i.colocacao:''):(i.inscricao?fmt(i.inscricao,true):'');
         return`<button class="chip${fin!=null?' best':''}" style="font-size:var(--t-xs)" onclick="push();S.provaSel=${ip};render();window.scrollTo(0,0)">${p.dist} ${p.estilo}${txt?' · '+txt:''}</button>`;}).join('')}</div>
-      ${feitas?`<button class="sm full" style="background:#25D366;color:#062B14;font-weight:800;margin:4px 0 6px"
-        onclick="compartilharAtletaComp(${JSON.stringify(String(a.matr||a.nome))})">Mandar os tempos de ${esc(prim(a.nome))} no WhatsApp</button>`
-        :'<div class="xs muted" style="margin:2px 0 6px">Sem tempo lançado ainda.</div>'}
+      ${feitas?'':'<div class="xs muted" style="margin:2px 0 6px">Sem tempo lançado ainda.</div>'}
     </details>`}).join('')}`;
   return acc('cmp_elenco','Elenco na competição',`${ats.length} atleta(s) da equipe neste balizamento`,corpoRoster);
 }
@@ -11467,8 +11581,7 @@ function rodapeProva(ip){
   return`<div class="noprint" style="margin-top:12px">
     <div class="xs muted" style="margin-bottom:7px">${cf} de ${tot} ${p.tipo==='rev'?'equipe(s)':'atleta(s)'} com o ✓ de conferido.</div>
     <div class="row" style="gap:8px">
-      <button class="sm grow" style="background:#25D366;color:#062B14;font-weight:800" onclick="compartilharProvaIp(${ip})">WhatsApp</button>
-      <button class="sm ghost" style="width:auto;padding:0 12px;color:var(--clock)" onclick="apagarTemposProva(${ip})">apagar tudo</button>
+      <button class="sm ghost grow" style="color:var(--clock)" onclick="apagarTemposProva(${ip})">apagar os tempos desta prova</button>
     </div>
   </div>`;
 }
@@ -11628,39 +11741,15 @@ async function limparPercursoRev(ip,ii,k){
   pintarPercursoRev(ip,ii,k); pintarLinhaComp(ip,ii);
   toast('Percurso apagado');
 }
-/* ⚠️ O TEMPO SÓ SERVE SE CHEGAR EM QUEM NADOU. O técnico sai da borda com a
-   planilha cheia e o atleta continua sem saber o que fez. Quem está no app tem
-   telefone no cadastro e recebe o link direto da conversa; para quem não está,
-   o botão abre o WhatsApp com o texto pronto e ele escolhe o contato. */
-function compartilharProvaIp(ip){
-  const c=S.comp, p=c&&c.provas[ip]; if(!p)return;
-  const passo=passoComp(p.dist);
-  let t=`*${c.nome}* — ${periodoComp(c)}\n${p.codigo?p.codigo+'ª prova · ':''}${nomeProva(p)}${p.categoria?' · '+esc(p.categoria):''}\n`;
-  let n=0;
-  (p.inscritos||[]).forEach(i=>{
-    if(p.tipo==='rev'){
-      const rev=revNorm(p,i), tot=revTotal(i);
-      if(!rev.some(L=>L.t[1]!=null))return;
-      n++;
-      t+=`\n${i.raia?'Raia '+i.raia+' — ':''}${i.nome}${tot!=null?` — *${fmt(tot,true)}*`:''}`;
-      rev.forEach((L,k)=>{ if(L.t[1]==null&&!L.nome)return;
-        t+=`\n  ${k+1}º ${L.nome||'—'}${L.t[1]!=null?' '+fmt(L.t[1],true):''}${L.t[0]!=null?` (${fmt(L.t[0],true)})`:''}`; });
-      if(i.inscricao!=null&&tot!=null){const d=tot-i.inscricao; t+=`\n  ${d<0?'−':'+'}${fmt(Math.abs(d),true)} vs inscrição`;}
-      return;
-    }
-    const pz=(i.parciais||[]).filter(x=>x!=null); if(!pz.length)return;
-    n++;
-    const tr=pz.map((v,k)=>k===0?v:v-pz[k-1]);
-    t+=`\n${i.raia?'Raia '+i.raia+' — ':''}${i.nome} — *${fmt(pz[pz.length-1],true)}*`;
-    if(pz.length>1)t+=`\n  ${pz.map((v,k)=>`${(k+1)*passo}m ${fmt(v,true)}`).join(' | ')}`;
-    if(tr.length>1)t+=`\n  trechos: ${tr.map(x=>fmt(x,true)).join(' · ')}`;
-    if(i.inscricao!=null){const d=pz[pz.length-1]-i.inscricao; t+=`\n  ${d<0?'−':'+'}${fmt(Math.abs(d),true)} vs inscrição`;}
-  });
-  if(!n)return toast('Nenhum tempo lançado nesta prova ainda.');
-  enviar(t+`\n\n${APP_NOME} ${VER}`,destinosProva(p));
-}
-/* o pacote de UM atleta: todas as provas dele nesta competição, para a conversa
-   dele. É o que o técnico manda no fim do dia, atleta por atleta. */
+/* ⚠️ O TEMPO SÓ SERVE SE CHEGAR EM QUEM NADOU, E QUEM NADOU É UMA PESSOA. A
+   primeira versão mandava a PROVA inteira num botão só — oito nomes numa
+   mensagem que nenhum dos oito queria inteira, e que o técnico teria de
+   reencaminhar oito vezes de qualquer jeito. O envio é por ATLETA, no nome
+   dele: todas as provas dele nesta competição, na conversa dele.
+
+   Quem está no app tem telefone no cadastro e o link abre a conversa certa;
+   para quem não está, abre o WhatsApp com o texto pronto e o técnico escolhe
+   o contato. É a mesma folha de compartilhamento do resto do app. */
 function compartilharAtletaComp(chave){
   const c=S.comp; if(!c)return;
   const alvo=String(chave||'');
@@ -11678,6 +11767,23 @@ function compartilharAtletaComp(chave){
       t+=`\n${p.codigo?p.codigo+'ª · ':''}${nomeProva(p)} — *${fmt(pz[pz.length-1],true)}*`;
       if(tr.length>1)t+=`\n  ${tr.map((x,k)=>`${(k+1)*passo}m ${fmt(x,true)}`).join(' · ')}`;
       if(i.inscricao!=null){const d=pz[pz.length-1]-i.inscricao; t+=`\n  ${d<0?'−':'+'}${fmt(Math.abs(d),true)} vs inscrição`;}
+    });
+  });
+  /* ⚠️ O REVEZAMENTO DELE TAMBÉM É DELE. A marca não vai para o Marcas (lá a
+     marca é da equipe), mas o percurso que ele nadou é um tempo que ele quer
+     saber — e sem isto o revezamento não teria envio nenhum. */
+  const meu=normNome(nome);
+  if(meu)(c.provas||[]).forEach(p=>{
+    if(p.tipo!=='rev')return;
+    (p.inscritos||[]).forEach(i=>{
+      const rev=revNorm(p,i);
+      const k=rev.findIndex(L=>L.nome&&normNome(L.nome)===meu);
+      if(k<0||rev[k].t[1]==null)return;
+      n++;
+      const tot=revTotal(i);
+      t+=`\n${p.codigo?p.codigo+'ª · ':''}${nomeProva(p)} — ${k+1}º percurso: *${fmt(rev[k].t[1],true)}*`;
+      if(rev[k].t[0]!=null)t+=` (${revPassos(p)[0]}m ${fmt(rev[k].t[0],true)})`;
+      t+=`\n  ${i.nome}${tot!=null?` — equipe ${fmt(tot,true)}`:''}`;
     });
   });
   if(!n)return toast('Esse atleta ainda não tem tempo lançado nesta competição.');
@@ -12408,14 +12514,183 @@ async function consolidarMinhasMarcas(c){
   if(n){await salvarPro(); toast(`${n} resultado(s) no seu Marcas`); render();}
   else toast('Não achei suas provas nesta competição (confira se você está vinculado).');
 }
+/* ⚠️ O PDF DE RESULTADOS DO SGE NÃO É O BALIZAMENTO COM TEMPOS. É outro
+   documento, com outro cabeçalho e outra ordem de colunas:
+
+       1 ª PROVA    50 METROS LIVRE FEMININO - PRÉ MASTER 29/05/2026
+        Col.   S   R   Nome   Patrocínio   Reg.   C. Nasc.   Entidade Pts. IT
+       1º  3   7   436213
+       2004   35,00 202
+       KAREN CARDOSO RODRIGUES   SESC CAMILLO BONI   00:38.85
+        RT:   0
+        50M: 00:45.72 (00.00)   100M: 01:36.07 (50.35)
+
+   “METROS” por extenso, FEMININO em vez de FEM., a faixa etária depois do
+   traço — e o MESMO número de prova repetido para cada faixa, o que é certo:
+   a 1ª prova é uma só, nadada por várias categorias.
+
+   O leitor antigo (`parseResultadosEquipe`) é de outro formato e devolvia
+   vazio: o app dizia “Não achei resultados da sua equipe no PDF”. */
+function parseResultadosSGE(txt){
+  const comp={nome:null,local:null,piscina:null,de:null,ate:null};
+  const RE_PROVA=/^\s*(\d+)\s*\u00aa\s*PROVA\s+(\d{2,4})\s*METROS\s+([A-Za-z\u00c0-\u00fa]+)\.?\s+(FEMININO|MASCULINO|MISTO)(?:\s*-\s*(.*?))?(?:\s+\d{2}\/\d{2}\/\d{4})?\s*$/i;
+  const RE_QQ=/\u00aa\s*PROVA/i;
+  const RE_COL=/^(?:(\d+)[\u00bao\u00b0]|(N\/C|NC|DQ\w*|DNS|DNF))(?:\s+(\d+))?$/i;
+  /* ⚠️ O RODAPÉ E O CABEÇALHO DE PÁGINA CAEM NO MEIO DO REGISTRO. Numa quebra
+     de página entre o registro e o nome, “Piscina - Versão: 3.15.0.0” virava o
+     NOME do atleta e “Resultados da Final” virava o CLUBE dele — e apareciam na
+     lista de clubes do técnico como se fossem equipes. O bloco começa sempre na
+     mesma linha e termina no “Obtido” do cabeçalho da tabela. */
+  const RE_RODAPE=/^\s*software de apura/i;
+  const RE_FIMCAB=/^\s*obtido\s*$/i;
+  const provas=[]; let cur=null, rec=null, pulando=false;
+  const novo=()=>({col:null,serie:null,raia:null,reg:null,nasc:null,nome:null,clube:null,tempo:null,splits:[]});
+  const fechar=()=>{ if(cur&&rec&&rec.nome&&rec.reg)cur.inscritos.push(limparSplits(rec)); rec=null; };
+  for(const raw of String(txt||'').split(/\r?\n/)){
+    const l=String(raw).replace(/\s+$/,'');
+    if(!l.trim())continue;
+    if(comp.piscina==null){ const mp=l.match(/piscina\s+(\d{2})\s*m\b/i);
+      if(mp)comp.piscina=(+mp[1]===50)?'LC50':'SC25'; }
+    if(comp.de==null){ const md=l.match(/(\d{2}\/\d{2}\/\d{4})\s*[\u00e0a]\s*(\d{2}\/\d{2}\/\d{4})/);
+      if(md){comp.de=brParaISO(md[1]); comp.ate=brParaISO(md[2]);} }
+    const mp2=l.match(RE_PROVA);
+    if(mp2){ pulando=false; fechar();
+      const est=(BAL_ESTILOS.find(r=>r[0].test(mp2[3]))||[0,null])[1];
+      const md=l.match(/(\d{2}\/\d{2}\/\d{4})/);
+      cur=est?{codigo:mp2[1],dist:+mp2[2],estilo:est,
+        sexo:/^F/i.test(mp2[4])?'F':(/^MASC/i.test(mp2[4])?'M':'X'),
+        categoria:(mp2[5]||'').trim(),data:md?brParaISO(md[1]):null,inscritos:[]}:null;
+      if(cur)provas.push(cur);
+      continue; }
+    if(RE_RODAPE.test(l)){ fechar(); pulando=true; continue; }
+    if(pulando){ if(RE_FIMCAB.test(l))pulando=false; continue; }
+    if(RE_QQ.test(l)){ fechar(); cur=null; continue; }
+    if(!cur)continue;
+    if(/^\s*RT:/.test(l)||RE_FIMCAB.test(l))continue;
+    /* ⚠️ AS PASSAGENS VÊM EM PARES “<metros>M: <tempo>”, E ALGUMAS VÊM VAZIAS.
+       Casar com uma regex corrida fazia o 50M vazio pegar o tempo do 100M. Daí
+       o corte NA FRONTEIRA de cada “<n>M:”: cada pedaço responde por si. Num
+       400 a lista ainda quebra em duas linhas (50..350 numa, 400 na outra) —
+       as duas caem no mesmo registro, que só fecha na colocação seguinte. */
+    if(/\d{2,4}M:/.test(l)){
+      /* o corte pede o ESPACO antes do numero: sem ele, “(00.00)   100M:”
+         tambem casa comecando no segundo digito e a passagem sai como 0M */
+      if(rec)for(const parte of l.split(/(?=\s\d{2,4}M:)/)){
+        const mm=parte.match(/^\s*(\d{2,4})M:\s*(\d{1,2}:\d{2}\.\d{2})/);
+        if(mm)rec.splits.push({m:+mm[1],t:parseTempo(mm[2])});
+      }
+      continue; }
+    const toks=l.split(/\s{2,}/).map(x=>x.trim()).filter(Boolean);
+    for(let k=0;k<toks.length;k++){
+      const t=toks[k];
+      const mc=t.match(RE_COL);
+      if(mc){ fechar(); rec=novo(); rec.col=(mc[1]||mc[2]||'').toUpperCase();
+        if(mc[3])rec.serie=+mc[3]; continue; }
+      /* ⚠️ O TEMPO PODE VIR COLADO NOS PONTOS: “00:34.18 25,00 297”. Exigir o
+         pedaço inteiro igual a um tempo descartava a linha e o atleta ficava
+         sem resultado — 28 deles, num arquivo só. */
+      const mt0=t.match(/^(\d{1,2}:\d{2}\.\d{2})(?:\s|$)/);
+      if(mt0){ if(rec&&rec.tempo==null)rec.tempo=parseTempo(mt0[1]); continue; }
+      if(/^\d{1,2}$/.test(t)&&rec){ if(rec.serie==null)rec.serie=+t; else if(rec.raia==null)rec.raia=+t; continue; }
+      if(/^\d{5,7}$/.test(t)&&rec){ if(rec.reg==null)rec.reg=t; continue; }
+      if(/^(19|20)\d{2}$/.test(t)&&rec){ rec.nasc=+t; continue; }
+      if(/^\d{1,3},\d{2}$/.test(t))continue;              /* pontos */
+      /* o texto só entra depois do registro: antes dele não há atleta nenhum,
+         e é mais uma barreira contra o cabeçalho de página */
+      if(/[A-Za-z\u00c0-\u00fa]/.test(t)&&rec&&rec.reg){
+        let resto=toks.slice(k).filter(x=>/[A-Za-z\u00c0-\u00fa]/.test(x)&&!/^\d{1,2}:\d{2}\.\d{2}/.test(x));
+        const nResto=resto.length;
+        let tFim=null;
+        if(nResto){ const mt=resto[nResto-1].match(/^(.*?)\s+(\d{1,2}:\d{2}\.\d{2})(?:\s+[\d,\s]+)?$/);
+          if(mt){ resto=resto.slice(0,-1).concat(mt[1].trim()); tFim=mt[2]; } }
+        resto=resto.map(x=>x.replace(/\s+\d{1,3},\d{2}(\s+\d+)?$/,'').replace(/\s+(19|20)\d{2}$/,'').trim()).filter(Boolean);
+        if(resto.length>=2){ rec.clube=resto[resto.length-1]; rec.nome=resto.slice(0,-1).join(' '); }
+        else if(rec.nome)rec.clube=resto[0]; else rec.nome=resto[0];
+        k+=nResto-1;
+        if(tFim&&rec.tempo==null)rec.tempo=parseTempo(tFim);
+        continue; }
+    }
+  }
+  fechar();
+  return {comp:comp,provas:provas.filter(p=>p.inscritos.length)};
+}
+/* ⚠️ PASSAGEM QUE NÃO CRESCE NÃO É PASSAGEM. Quando o atleta nadou sem
+   cronometragem intermediária, o arquivo repete o tempo final no primeiro
+   campo: “50M: 02:21.18 … 200M: 02:21.18”. Guardar isso mostraria uma passagem
+   de 2:21 nos 50m de um 200. Sem confiança na série inteira, fica só o final. */
+function limparSplits(rec){
+  const s=(rec.splits||[]).filter(x=>x&&x.t!=null);
+  let ok=s.length>1, ant=null;
+  for(const x of s){ if(ant!=null&&x.t<=ant){ ok=false; break; } ant=x.t; }
+  rec.splits=ok?s:[];
+  return rec;
+}
+function resSgeParaIncorporar(provas){
+  return (provas||[]).map(p=>({codigo:p.codigo,dist:p.dist,estilo:p.estilo,
+    genero:p.sexo==='X'?'misto':(p.sexo==='F'?'fem':'masc'),
+    inscritos:(p.inscritos||[]).map(i=>({nome:i.nome,matr:i.reg||null,equipe:i.clube||'',
+      tempo:i.tempo,colocacao:/^\d+$/.test(i.col||'')?i.col+'\u00ba':(i.col||null),
+      splits:i.splits||[]}))}));
+}
+function parseResultadosSGEEquipe(txt,alvos){
+  const r=parseResultadosSGE(txt);
+  if(!r.provas.length)return [];
+  for(const alvo of (alvos||[])){
+    const f=filtrarPorClube(r.provas,alvo);
+    if(f.length)return resSgeParaIncorporar(f);
+  }
+  return [];
+}
+/* mesmo seletor do balizamento, pelo mesmo motivo: o nome do clube no arquivo
+   é o que a federação registrou, e quase nunca é o nome da equipe no app */
+function escolherClubeRes(txt,ondeStatus){
+  const r=parseResultadosSGE(txt);
+  if(!r.provas.length)return false;
+  const cl=clubesDoBalizamento(r.provas);
+  if(!cl.length)return false;
+  window._resTxt=txt; window._resClubes=cl; window._resStatus=ondeStatus||null;
+  const tot=cl.reduce((s,c)=>s+c.n,0);
+  sheet(`<h2>De qual equipe são os resultados?</h2>
+    <div class="small muted">O arquivo tem <b>${r.provas.length}</b> prova(s) e <b>${tot}</b> resultado(s),
+      de <b>${cl.length}</b> clubes. Escolha o seu.</div>
+    ${cl.map((c,k)=>`<button class="lst" onclick="importarClubeRes(${k})">
+      <span class="av" style="font-size:13px">${c.atletas}</span>
+      <span class="grow"><b>${esc(c.clube)}</b><span class="xs muted" style="display:block">${c.n} resultado(s) · ${c.atletas} atleta(s)</span></span>
+      <span class="tag o">importar</span></button>`).join('')}
+    <button class="ghost full" style="margin-top:12px" onclick="window._resTxt=null;fecharSheet()">Cancelar</button>`);
+  return true;
+}
+async function importarClubeRes(k){
+  const cl=(window._resClubes||[])[k], txt=window._resTxt;
+  if(!cl||!txt)return;
+  const r=parseResultadosSGE(txt);
+  const provas=resSgeParaIncorporar(filtrarPorClube(r.provas,cl.clube));
+  const st=window._resStatus;
+  window._resTxt=null; window._resClubes=null; window._resStatus=null;
+  fecharSheet();
+  if(!provas.length)return toast('Nada a importar desse clube');
+  await incorporarResultados(provas);
+  const n=provas.reduce((s,p)=>s+p.inscritos.filter(i=>i.tempo!=null).length,0);
+  const el=st&&document.getElementById(st);
+  if(el)el.textContent=`${n} resultado(s) oficiais de ${cl.clube} importados.`;
+  toast('Resultados carregados');
+  if(S.pro)await consolidarMinhasMarcas(S.comp);
+}
 async function lerResultados(inp){
   const f=inp.files[0]; if(!f)return;
   const st=document.getElementById('resStatus');
   if(f.type!=='application/pdf'){ if(st)st.textContent='Envie os resultados em PDF.'; return; }
   if(st)st.textContent='Lendo os resultados…';
   try{
-    const txt=await pdfTexto(f);
-    const provas=parseResultadosEquipe(txt,alvosEquipe());
+    const t=await pdfTextos(f);
+    /* ⚠️ O SGE VEM PRIMEIRO, como no balizamento: ele reconhece a própria
+       assinatura (“METROS LIVRE FEMININO”) e devolve vazio para outro formato. */
+    let provas=parseResultadosSGEEquipe(t.linhas,alvosEquipe());
+    if(!provas.length)provas=parseResultadosEquipe(t.linhas,alvosEquipe());
+    /* leu o arquivo e não achou a equipe? pergunta qual é, em vez de desistir */
+    if(!provas.length&&escolherClubeRes(t.linhas,'resStatus')){
+      if(st)st.textContent='Escolha a sua equipe na lista.'; return;
+    }
     if(!provas.length){ if(st)st.textContent='Não achei resultados da sua equipe no PDF. Confira se a equipe bate com a coluna EQUIPE.'; return; }
     await incorporarResultados(provas);
     const n=provas.reduce((s,p)=>s+p.inscritos.filter(i=>i.tempo!=null).length,0);
