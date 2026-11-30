@@ -470,8 +470,16 @@ nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
 .cp-tt{display:flex;align-items:flex-end;gap:5px;flex:0 0 auto}
 .cp-c{display:flex;flex-direction:column;gap:1px}
 .cp-c>label{text-align:center;line-height:1.1}
-.cp-tt input{width:66px;text-align:center;padding:7px 2px;
-  font-family:var(--mono);min-height:40px}
+/* ⚠️ A FONTE DESTE CAMPO NÃO PODE DESCER DE 16px. O Safari do iPhone dá zoom
+   na página inteira quando o dedo toca um input com fonte menor que isso, e
+   na beira da piscina a tela sair do lugar é muito pior que o número parecer
+   grande. O que encolhe é a CAIXA: menos largura, menos respiro, rótulo menor.
+   Se um dia o app travar o zoom no <meta viewport>, a fonte pode cair — e aí
+   quem mexer precisa saber que está trocando uma coisa pela outra. */
+.cp-tt input{width:58px;text-align:center;padding:5px 2px;
+  font-family:var(--mono);min-height:36px;letter-spacing:-.02em}
+.cp-c>label{font-size:10.5px;opacity:.8}
+.cp-l .cp-raia{font-size:var(--t-small)}
 /* assinatura do documento: logo + nome, acima do título */
 .doc-logo{display:flex;align-items:center;gap:11px;margin:0 0 12px;
   padding-bottom:11px;border-bottom:1px solid var(--line)}
@@ -716,8 +724,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.30"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.30"></script>
+<script src="./persistencia-segura.js?v=v2.19.31"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.31"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -738,7 +746,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.30';
+const VER='v2.19.31';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -7920,6 +7928,91 @@ teste('competição','duas equipes de revezamento com o mesmo nome não se anula
     a.eq(alvo.provas[1].tipo,'ind','e entra como individual');
   } finally { window.mutarComp=bk[0]; S.elenco=bk[1]; S.comp=bk[2]; }
 });
+teste('competição','o primeiro nome não identifica atleta nenhum',a=>{
+  /* ⚠️ O DEFEITO QUE CHEGOU DA TELA DO USUÁRIO: ele via cada prova dele DUAS
+     vezes. `acharAtleta` casava por `startsWith(primeiro nome)`, e num
+     balizamento com BRUNO PAES MATOSO e BRUNO BARBATO os dois receberam o id
+     do Bruno Barbato. O estorvo na tela era o sintoma leve; o grave é que a
+     consolidação levaria o tempo de um para o Marcas do outro. */
+  const bk=[S.elenco,S.u];
+  try{
+    S.elenco=[{id:'A1',nome:'Bruno Barbato'},{id:'A2',nome:'Bruno Paes Matoso'},
+      {id:'A3',nome:'Ana Souza Lima'},{id:'A4',nome:'Ana Souza Lima'}];
+    a.eq(acharAtleta('BRUNO BARBATO'),'A1','nome inteiro casa');
+    a.eq(acharAtleta('BRUNO PAES MATOSO'),'A2','e cada Bruno é o seu');
+    a.eq(acharAtleta('BRUNO P MATOSO'),'A2','primeiro nome + último sobrenome bastam');
+    a.eq(acharAtleta('BRUNO'),null,'primeiro nome sozinho não casa com ninguém');
+    a.eq(acharAtleta('Quem Nao Existe'),null,'quem não está no elenco fica sem vínculo');
+    /* ⚠️ HOMÔNIMO NÃO SE ADIVINHA. Com duas Anas iguais no elenco, chutar uma
+       delas seria pôr o tempo na ficha errada — melhor sem vínculo. */
+    a.eq(acharAtleta('ANA SOUZA LIMA'),null,'duas iguais no elenco: nenhuma');
+    /* o vínculo gravado não vale contra o nome do balizamento */
+    S.u={id:'A1',nome:'Bruno Barbato'};
+    a.ok(ehMeuInscrito({nome:'BRUNO BARBATO',atletaId:'A1'}),'o meu é meu');
+    a.ok(ehMeuInscrito({nome:'Bruno Barbato'}),'pelo nome, mesmo sem vínculo');
+    a.ok(!ehMeuInscrito({nome:'BRUNO PAES MATOSO',atletaId:'A1'}),
+      'vínculo errado gravado não me dá a prova do outro');
+    a.ok(!ehMeuInscrito({nome:'BRUNO PAES MATOSO'}),'e sem vínculo, muito menos');
+  } finally { S.elenco=bk[0]; S.u=bk[1]; }
+});
+teste('competição','no revezamento o nome de quem nadou tem ✓ e ✕ próprios',a=>{
+  const bk=[S.comp,S.u,S.acc,S.elenco];
+  try{
+    S.u={id:'T1',nome:'Treinador',perfil:'tecnico'}; S.elenco=[];
+    const p={id:'pr',tipo:'rev',r:4,d:50,estilo:'livre',
+      inscritos:[{nome:'EQUIPE A',serie:1,raia:4,parciais:[],rev:revVazio({r:4,d:50})}]};
+    const c={id:'cx',piscina:'SC25',provas:[p]};
+    S.comp=c; S.acc={'cprv-pr-0':true};
+    const h=gradeProva(c,0,false);
+    a.eq((h.match(/confirmarPercursoRev\(/g)||[]).length,4,'um ✓ por percurso');
+    a.eq((h.match(/limparPercursoRev\(/g)||[]).length,4,'e um ✕ por percurso');
+    a.ok(/placeholder="atleta"/.test(h),'o campo do nadador diz “atleta”');
+    a.ok(!/quem nadou este percurso/.test(h),'e não a frase comprida de antes');
+    /* ⚠️ O ✓ DE UM PERCURSO MORRE QUANDO O NOME MUDA. Trocar quem nadou e
+       manter o “conferido” seria afirmar uma coisa sobre outra pessoa. */
+    p.inscritos[0].rev[0]={nome:'Alguem',t:[13000,27000],conf:Date.now()};
+    a.ok(revNorm(p,p.inscritos[0])[0].conf,'a conferência do percurso é guardada');
+    /* na tela do atleta não há ✓/✕ de percurso: ele não confere a equipe */
+    S.u={id:'A9',nome:'Alguem'};
+    const meu=gradeProva(c,0,true);
+    a.ok(!/limparPercursoRev/.test(meu),'o atleta não apaga o percurso dos outros');
+  } finally { S.comp=bk[0]; S.u=bk[1]; S.acc=bk[2]; S.elenco=bk[3]; }
+});
+teste('competição','o WhatsApp leva os tempos da prova, individual e revezamento',async a=>{
+  const bk=[S.comp,S.u,S.elenco,window.enviar];
+  let cap=null;
+  try{
+    window.enviar=(txt,dest)=>{ cap={txt,dest}; };
+    S.u={id:'T1',nome:'Treinador',perfil:'tecnico'};
+    S.elenco=[{id:'A1',nome:'Atleta Um',telefone:'67999990000'}];
+    const p1={id:'p1',tipo:'ind',codigo:'2',dist:50,estilo:'livre',
+      inscritos:[{nome:'Atleta Um',atletaId:'A1',matr:'1',serie:1,raia:3,inscricao:31580,parciais:[15200,31420]},
+                 {nome:'Sem Tempo',matr:'2',serie:1,raia:4,inscricao:null,parciais:[]}]};
+    const p2={id:'p2',tipo:'rev',codigo:'9',r:4,d:50,estilo:'livre',
+      inscritos:[{nome:'EQUIPE A',serie:1,raia:4,inscricao:135210,parciais:[],
+        rev:[{nome:'Atleta Um',t:[13000,27000]},{nome:'Dois',t:[14000,29000]},
+             {nome:'Tres',t:[14500,30000]},{nome:'Quatro',t:[13500,28000]}]}]};
+    recalcRev(p2,p2.inscritos[0]);
+    S.comp={id:'c1',nome:'Estadual',data:'2026-05-29',dataFim:'2026-05-31',piscina:'SC25',provas:[p1,p2]};
+    compartilharProvaIp(0);
+    a.ok(/Atleta Um/.test(cap.txt),'o nome vai');
+    a.ok(/31\.42/.test(cap.txt),'o tempo final vai');
+    a.ok(/25m 15\.20/.test(cap.txt),'as passagens vão');
+    a.ok(!/Sem Tempo/.test(cap.txt),'quem não nadou ainda não entra na mensagem');
+    /* ⚠️ QUEM ESTÁ NO APP TEM TELEFONE, e aí o link abre a conversa dele */
+    a.eq(cap.dest.length,1,'o atleta do app entra como destino direto');
+    a.eq(cap.dest[0].tel,'67999990000','com o telefone do cadastro');
+    compartilharProvaIp(1);
+    a.ok(/EQUIPE A/.test(cap.txt),'a equipe do revezamento vai');
+    a.ok(/1º Atleta Um 27\.00/.test(cap.txt),'cada percurso com quem nadou e o tempo dele');
+    a.ok(/1:54\.00/.test(cap.txt),'e a soma da equipe');
+    /* o pacote de um atleta só */
+    compartilharAtletaComp('1');
+    a.ok(/Estadual/.test(cap.txt)&&/31\.42/.test(cap.txt),'o pacote individual sai');
+    a.ok(!/EQUIPE A/.test(cap.txt),'sem revezamento: ali a marca não é dele sozinho');
+    a.eq(cap.dest[0].tel,'67999990000','direto para a conversa dele');
+  } finally { S.comp=bk[0]; S.u=bk[1]; S.elenco=bk[2]; window.enviar=bk[3]; }
+});
 teste('extrato','o veredito do mês cobre o caso mais comum de todos',a=>{
   /* ⚠️ FALTAVA O RAMO DE “MAIS FAVORÁVEIS QUE CONTRÁRIOS, SEM SER UNÂNIME”, e
      o mês caía no fundo do poço: “dados insuficientes para uma leitura de
@@ -11033,19 +11126,36 @@ function rosterCard(c){
      cada um empurravam o balizamento e os resultados para fora da tela, todo
      dia, para uma lista que o técnico abre uma vez. Fica recolhido. */
   const corpoRoster=`
-    <p class="small muted" style="margin:4px 0 8px">Toque numa prova para lançar os tempos${info('Elenco na competição',
-      `Os atletas da sua equipe encontrados no balizamento, e as provas de cada um com o tempo de inscrição.`
+    <p class="xs muted" style="margin:2px 0 6px">Toque no atleta para ver as provas dele${info('Elenco na competição',
+      `Os atletas da sua equipe encontrados no balizamento, e as provas de cada um. O tempo mostrado é o lançado; quando ainda não há, é o de inscrição.`
       +`<br><br>Quem aparece sem a etiqueta <b>no app</b> está no PDF mas não tem cadastro — o nome foi lido do balizamento.`)}</p>
-    ${ats.map(a=>`<div style="padding:8px 0;border-top:1px solid var(--line)">
-      <div class="row" style="align-items:baseline;gap:6px"><b>${esc(a.nome)}</b>${a.faixa?`<span class="xs muted">${esc(a.faixa)}</span>`:''}${a.atletaId?'<span class="tag" style="border-color:var(--rope);color:var(--rope)">no app</span>':''}</div>
-      <div class="chips" style="margin-top:4px">${a.provas.sort((x,y)=>x.ip-y.ip).map(({p,ip,i})=>{
+    ${/* ⚠️ VINTE E NOVE ATLETAS COM SEIS PROVAS CADA SÃO CENTO E SETENTA FICHAS
+         soltas numa coluna de celular. Cada atleta vira uma linha fechada: o
+         técnico procura o nome, abre um, e só aquele. */''}
+    ${ats.map(a=>{
+      const feitas=a.provas.filter(({i})=>i.oficialTempo!=null||(i.parciais||[]).some(x=>x!=null)).length;
+      return`<details class="ficha" id="rc-${esc(a.matr||a.nome)}" ${S.acc&&S.acc['rc-'+(a.matr||a.nome)]?'open':''} ontoggle="lembraDetails(this)">
+      <summary><span class="ficha-linha">
+        <span class="ficha-nome" style="font-size:var(--t-small)"><b>${esc(a.nome)}</b>${a.atletaId?' <span class="tag" style="border-color:var(--rope);color:var(--rope)">no app</span>':''}
+          <span class="xs muted" style="display:block">${a.provas.length} prova(s)${feitas?` · <b style="color:var(--ok)">${feitas} com tempo</b>`:''}</span></span>
+        <span class="ficha-seta">›</span></span></summary>
+      <div class="chips" style="margin:6px 0 2px">${a.provas.sort((x,y)=>x.ip-y.ip).map(({p,ip,i})=>{
         const fin=(i.oficialTempo!=null)?i.oficialTempo:((i.parciais||[]).filter(x=>x!=null).slice(-1)[0]);
-        const txt=fin!=null?fmt(fin,true)+(i.colocacao?' · '+i.colocacao:''):(i.inscricao?'insc '+fmt(i.inscricao,true):'');
-        return`<button class="chip${fin!=null?' best':''}" onclick="push();S.provaSel=${ip};render();window.scrollTo(0,0)">${p.dist} ${p.estilo}${txt?' · '+txt:''}</button>`;}).join('')}</div>
-    </div>`).join('')}`;
+        const txt=fin!=null?fmt(fin,true)+(i.colocacao?' · '+i.colocacao:''):(i.inscricao?fmt(i.inscricao,true):'');
+        return`<button class="chip${fin!=null?' best':''}" style="font-size:var(--t-xs)" onclick="push();S.provaSel=${ip};render();window.scrollTo(0,0)">${p.dist} ${p.estilo}${txt?' · '+txt:''}</button>`;}).join('')}</div>
+      ${feitas?`<button class="sm full" style="background:#25D366;color:#062B14;font-weight:800;margin:4px 0 6px"
+        onclick="compartilharAtletaComp(${JSON.stringify(String(a.matr||a.nome))})">Mandar os tempos de ${esc(prim(a.nome))} no WhatsApp</button>`
+        :'<div class="xs muted" style="margin:2px 0 6px">Sem tempo lançado ainda.</div>'}
+    </details>`}).join('')}`;
   return acc('cmp_elenco','Elenco na competição',`${ats.length} atleta(s) da equipe neste balizamento`,corpoRoster);
 }
-async function abrirComp(id){push();S.comp=await DB.get(kCmp(S.u.equipe,id));S.provaSel=null;render();window.scrollTo(0,0)}
+async function abrirComp(id){
+  push(); S.comp=await DB.get(kCmp(S.u.equipe,id)); S.provaSel=null;
+  if(S.comp&&ehGestor()&&S.comp.vincV!==VINC_V){
+    try{ const n=await revincularInscritos(); if(n)toast(`${n} vínculo(s) de atleta corrigidos`); }catch(_){}
+  }
+  render(); window.scrollTo(0,0);
+}
 async function apagarCompeticao(id,nome){
   if(!ehGestor()&&!ehDev())return;
   if(!confirm(`Apagar a competição "${nome||''}"?\n\nRemove as provas/tempos importados dela. As marcas já consolidadas em cada atleta permanecem.`))return;
@@ -11101,7 +11211,8 @@ function revVazio(p){ return Array.from({length:revLegs(p)},()=>({nome:'',t:[nul
 function revNorm(p,i){
   const n=revLegs(p);
   const base=(i.rev&&i.rev.length===n)?i.rev:revVazio(p);
-  return base.map(x=>({nome:(x&&x.nome)||'',t:[(x&&x.t&&x.t[0])!=null?x.t[0]:null,(x&&x.t&&x.t[1])!=null?x.t[1]:null]}));
+  return base.map(x=>({nome:(x&&x.nome)||'',conf:(x&&x.conf)||null,
+    t:[(x&&x.t&&x.t[0])!=null?x.t[0]:null,(x&&x.t&&x.t[1])!=null?x.t[1]:null]}));
 }
 /* o acumulado para de crescer no primeiro percurso em branco: equipe com o 2º
    faltando não tem 3º nem 4º acumulado, e inventar um seria mentir na soma */
@@ -11112,12 +11223,20 @@ function recalcRev(p,i){
   i.parciais=parc;
 }
 function revTotal(i){ const a=(i&&i.parciais||[]).filter(x=>x!=null); return a.length?a[a.length-1]:null; }
-/* o inscrito sou eu: pelo vínculo quando existe, pelo nome quando não */
+/* ⚠️ O VÍNCULO NÃO VALE CONTRA O NOME. O vínculo é um palpite gravado; o nome
+   no balizamento é o que a federação registrou. Quando os dois discordam — e
+   discordavam, por causa do casamento por primeiro nome — quem manda é o nome.
+   Isso faz a prova do outro Bruno sumir da tela deste Bruno mesmo antes de o
+   técnico abrir a competição e os vínculos serem refeitos. */
 function ehMeuInscrito(i){
   if(!i||!S.u)return false;
-  if(i.atletaId&&S.u.id&&i.atletaId===S.u.id)return true;
   const a=normNome(i.nome||''), b=normNome(S.u.nome||'');
-  return !!(a&&b&&a===b);
+  const vinc=!!(i.atletaId&&S.u.id&&i.atletaId===S.u.id);
+  if(!a||!b)return vinc;
+  if(a===b)return true;
+  const ta=a.split(' ').filter(Boolean), tb=b.split(' ').filter(Boolean);
+  const combina=ta.length>=2&&tb.length>=2&&ta[0]===tb[0]&&ta[ta.length-1]===tb[tb.length-1];
+  return vinc&&combina;
 }
 /* ⚠️ GRAVAR SEM REDESENHAR. `mutarComp` chama `render()` duas vezes, e isso
    apagaria o foco e a rolagem no meio da digitação — com oito campos numa
@@ -11159,8 +11278,9 @@ async function setParcialComp(ip,ii,k,txt){
 async function setRevNome(ip,ii,k,txt){
   await mutarCompQuieto(c=>{
     const p=(c.provas||[])[ip]; const i=p&&(p.inscritos||[])[ii]; if(!i)return;
-    i.rev=revNorm(p,i); if(i.rev[k])i.rev[k].nome=String(txt||'').trim();
+    i.rev=revNorm(p,i); if(i.rev[k]){ i.rev[k].nome=String(txt||'').trim(); i.rev[k].conf=null; }
   });
+  pintarPercursoRev(ip,ii,k);
 }
 async function setRevTempo(ip,ii,k,j,txt){
   const bruto=String(txt==null?'':txt).trim();
@@ -11168,9 +11288,10 @@ async function setRevTempo(ip,ii,k,j,txt){
   if(bruto&&v==null)return toast('Não entendi “'+bruto+'”. Use 31.58 ou 1:09.51.');
   await mutarCompQuieto(c=>{
     const p=(c.provas||[])[ip]; const i=p&&(p.inscritos||[])[ii]; if(!i)return;
-    i.rev=revNorm(p,i); if(i.rev[k])i.rev[k].t[j]=v;
+    i.rev=revNorm(p,i); if(i.rev[k]){ i.rev[k].t[j]=v; i.rev[k].conf=null; }
     recalcRev(p,i); i.conf=null;
   });
+  pintarPercursoRev(ip,ii,k);
   pintarLinhaComp(ip,ii);
   const p=(S.comp.provas||[])[ip], i=p&&(p.inscritos||[])[ii];
   const tt=document.getElementById(`rvt-${ip}-${ii}`), tot=i?revTotal(i):null;
@@ -11267,9 +11388,15 @@ function botoesLinhaComp(ip,ii,conf,temTempo){
 function rodapeProva(ip){
   const p=(S.comp&&S.comp.provas||[])[ip]; if(!p)return '';
   const cf=provaConferida(p), tot=(p.inscritos||[]).length;
-  return`<div class="row noprint" style="gap:8px;margin-top:12px;align-items:center">
-    <span class="xs muted grow">${cf} de ${tot} ${p.tipo==='rev'?'equipe(s)':'atleta(s)'} com o ✓ de conferido.</span>
-    <button class="sm ghost" style="width:auto;padding:0 12px;color:var(--clock)" onclick="apagarTemposProva(${ip})">apagar a prova inteira</button>
+  /* ⚠️ O RODAPÉ NÃO CABE NUMA LINHA SÓ NO CELULAR: com o texto e dois botões
+     lado a lado, a frase virava uma coluna de duas palavras. Texto em cima,
+     botões embaixo. */
+  return`<div class="noprint" style="margin-top:12px">
+    <div class="xs muted" style="margin-bottom:7px">${cf} de ${tot} ${p.tipo==='rev'?'equipe(s)':'atleta(s)'} com o ✓ de conferido.</div>
+    <div class="row" style="gap:8px">
+      <button class="sm grow" style="background:#25D366;color:#062B14;font-weight:800" onclick="compartilharProvaIp(${ip})">WhatsApp</button>
+      <button class="sm ghost" style="width:auto;padding:0 12px;color:var(--clock)" onclick="apagarTemposProva(${ip})">apagar tudo</button>
+    </div>
   </div>`;
 }
 async function apagarTemposProva(ip){
@@ -11356,16 +11483,22 @@ function gradeRev(c,ip,soEu){
       i.inscricao!=null?'tempo '+fmt(i.inscricao,true):'sem tempo',
       tot!=null?'<b>soma '+fmt(tot,true)+'</b>':'',
       i.conf?'<b style="color:var(--ok)">conferida ✓</b>':''].filter(Boolean).join(' · ');
+    /* ⚠️ O NOME DE QUEM NADOU TAMBÉM PRECISA DE ✓ E ✕. Ele é digitado na borda,
+       muitas vezes trocado minutos antes da largada, e sem os dois botões não
+       havia como dizer "este percurso está fechado" nem como desfazer um nome
+       posto na linha errada. Mesmo gesto dos tempos: o ✓ confere o percurso
+       (nome e tempos), o ✕ apaga o percurso inteiro. */
     const corpo=rev.map((L,k)=>`<div style="padding:7px 0;border-top:1px solid var(--line)">
         <div class="row" style="gap:6px;align-items:center">
           <span class="av" style="font-size:12px">${k+1}º</span>
-          <input class="grow" list="dlRev-${p.id}" id="rv-${ip}-${ii}-${k}-n" placeholder="quem nadou este percurso"
+          <input class="grow" list="dlRev-${p.id}" id="rv-${ip}-${ii}-${k}-n" placeholder="atleta"
             autocapitalize="words" value="${esc(L.nome||'')}" onchange="setRevNome(${ip},${ii},${k},this.value)">
+          ${soEu?'':botoesPercursoRev(ip,ii,k,!!L.conf,!!(L.nome||L.t.some(x=>x!=null)))}
         </div>
         <div class="row" style="gap:6px;margin-top:5px">
           ${ps.map((m,j)=>`<div class="field grow" style="margin:0"><label>${m}m</label>
             <input id="rv-${ip}-${ii}-${k}-${j}" inputmode="decimal" placeholder="—"
-              style="text-align:center;font-family:var(--mono);min-height:40px"
+              style="text-align:center;font-family:var(--mono);min-height:36px;padding:5px 2px"
               value="${L.t[j]!=null?fmt(L.t[j],true):''}"
               onchange="setRevTempo(${ip},${ii},${k},${j},this.value)"></div>`).join('')}
         </div>
@@ -11379,6 +11512,104 @@ function gradeRev(c,ip,soEu){
     return acc('cprv-'+p.id+'-'+ii,esc(i.nome||'equipe'),sub,corpo+pe);
   };
   return dl+alvos.map(equipe).join('');
+}
+function botoesPercursoRev(ip,ii,k,conf,tem){
+  return`<button class="sm" id="rvok-${ip}-${ii}-${k}" title="conferir este percurso"
+      style="width:auto;padding:0 9px;min-height:36px;font-weight:800;border:1px solid var(--ok);border-radius:10px;background:${conf?'var(--ok)':'transparent'};color:${conf?'var(--sobre-acento)':'var(--ok)'}"
+      onclick="confirmarPercursoRev(${ip},${ii},${k})">✓</button>
+    <button class="sm" id="rvno-${ip}-${ii}-${k}" title="apagar este percurso"
+      style="width:auto;padding:0 9px;min-height:36px;font-weight:800;border:1px solid var(--clock);border-radius:10px;background:transparent;color:var(--clock);visibility:${tem?'visible':'hidden'}"
+      onclick="limparPercursoRev(${ip},${ii},${k})">✕</button>`;
+}
+function pintarPercursoRev(ip,ii,k){
+  const p=(S.comp&&S.comp.provas||[])[ip], i=p&&(p.inscritos||[])[ii]; if(!i)return;
+  const L=revNorm(p,i)[k]; if(!L)return;
+  const ok=document.getElementById(`rvok-${ip}-${ii}-${k}`);
+  if(ok){ ok.style.background=L.conf?'var(--ok)':'transparent';
+    ok.style.color=L.conf?'var(--sobre-acento)':'var(--ok)'; }
+  const no=document.getElementById(`rvno-${ip}-${ii}-${k}`);
+  if(no)no.style.visibility=(L.nome||L.t.some(x=>x!=null))?'visible':'hidden';
+}
+async function confirmarPercursoRev(ip,ii,k){
+  const p=(S.comp&&S.comp.provas||[])[ip], i=p&&(p.inscritos||[])[ii]; if(!i)return;
+  const L=revNorm(p,i)[k]; if(!L)return;
+  if(!L.nome)return toast('Escreva quem nadou este percurso antes de conferir.');
+  if(L.t[0]!=null&&L.t[1]!=null&&L.t[0]>=L.t[1])
+    return toast('A passagem tem de ser menor que o percurso. Confira antes de dar o ✓.');
+  await mutarCompQuieto(c=>{ const q=(c.provas||[])[ip], j=q&&(q.inscritos||[])[ii]; if(!j)return;
+    j.rev=revNorm(q,j); if(j.rev[k])j.rev[k].conf=Date.now(); });
+  pintarPercursoRev(ip,ii,k);
+  toast('Percurso conferido ✓');
+}
+async function limparPercursoRev(ip,ii,k){
+  const p=(S.comp&&S.comp.provas||[])[ip], i=p&&(p.inscritos||[])[ii]; if(!i)return;
+  if(!confirm(`Apagar o ${k+1}º percurso de ${i.nome||'esta equipe'}?\n\nSai o nome e saem os dois tempos. Não se desfaz.`))return;
+  await mutarCompQuieto(c=>{ const q=(c.provas||[])[ip], j=q&&(q.inscritos||[])[ii]; if(!j)return;
+    j.rev=revNorm(q,j); j.rev[k]={nome:'',t:[null,null],conf:null};
+    recalcRev(q,j); j.conf=null; });
+  const nm=document.getElementById(`rv-${ip}-${ii}-${k}-n`); if(nm)nm.value='';
+  for(let j=0;j<2;j++){ const el=document.getElementById(`rv-${ip}-${ii}-${k}-${j}`);
+    if(el){ el.value=''; el.style.borderColor=''; } }
+  const tt=document.getElementById(`rvt-${ip}-${ii}`), tot=revTotal(S.comp.provas[ip].inscritos[ii]);
+  if(tt)tt.innerHTML=tot!=null?`Soma dos ${revLegs(p)} percursos: <b>${fmt(tot,true)}</b>.`:'';
+  pintarPercursoRev(ip,ii,k); pintarLinhaComp(ip,ii);
+  toast('Percurso apagado');
+}
+/* ⚠️ O TEMPO SÓ SERVE SE CHEGAR EM QUEM NADOU. O técnico sai da borda com a
+   planilha cheia e o atleta continua sem saber o que fez. Quem está no app tem
+   telefone no cadastro e recebe o link direto da conversa; para quem não está,
+   o botão abre o WhatsApp com o texto pronto e ele escolhe o contato. */
+function compartilharProvaIp(ip){
+  const c=S.comp, p=c&&c.provas[ip]; if(!p)return;
+  const passo=passoComp(p.dist);
+  let t=`*${c.nome}* — ${periodoComp(c)}\n${p.codigo?p.codigo+'ª prova · ':''}${nomeProva(p)}${p.categoria?' · '+esc(p.categoria):''}\n`;
+  let n=0;
+  (p.inscritos||[]).forEach(i=>{
+    if(p.tipo==='rev'){
+      const rev=revNorm(p,i), tot=revTotal(i);
+      if(!rev.some(L=>L.t[1]!=null))return;
+      n++;
+      t+=`\n${i.raia?'Raia '+i.raia+' — ':''}${i.nome}${tot!=null?` — *${fmt(tot,true)}*`:''}`;
+      rev.forEach((L,k)=>{ if(L.t[1]==null&&!L.nome)return;
+        t+=`\n  ${k+1}º ${L.nome||'—'}${L.t[1]!=null?' '+fmt(L.t[1],true):''}${L.t[0]!=null?` (${fmt(L.t[0],true)})`:''}`; });
+      if(i.inscricao!=null&&tot!=null){const d=tot-i.inscricao; t+=`\n  ${d<0?'−':'+'}${fmt(Math.abs(d),true)} vs inscrição`;}
+      return;
+    }
+    const pz=(i.parciais||[]).filter(x=>x!=null); if(!pz.length)return;
+    n++;
+    const tr=pz.map((v,k)=>k===0?v:v-pz[k-1]);
+    t+=`\n${i.raia?'Raia '+i.raia+' — ':''}${i.nome} — *${fmt(pz[pz.length-1],true)}*`;
+    if(pz.length>1)t+=`\n  ${pz.map((v,k)=>`${(k+1)*passo}m ${fmt(v,true)}`).join(' | ')}`;
+    if(tr.length>1)t+=`\n  trechos: ${tr.map(x=>fmt(x,true)).join(' · ')}`;
+    if(i.inscricao!=null){const d=pz[pz.length-1]-i.inscricao; t+=`\n  ${d<0?'−':'+'}${fmt(Math.abs(d),true)} vs inscrição`;}
+  });
+  if(!n)return toast('Nenhum tempo lançado nesta prova ainda.');
+  enviar(t+`\n\n${APP_NOME} ${VER}`,destinosProva(p));
+}
+/* o pacote de UM atleta: todas as provas dele nesta competição, para a conversa
+   dele. É o que o técnico manda no fim do dia, atleta por atleta. */
+function compartilharAtletaComp(chave){
+  const c=S.comp; if(!c)return;
+  const alvo=String(chave||'');
+  let nome='', tel=null, t='', n=0;
+  (c.provas||[]).forEach(p=>{
+    if(p.tipo==='rev')return;
+    const passo=passoComp(p.dist);
+    (p.inscritos||[]).forEach(i=>{
+      if(String(i.matr||i.nome)!==alvo)return;
+      nome=nome||i.nome;
+      if(i.atletaId&&!tel){ const a=(S.elenco||[]).find(x=>x.id===i.atletaId); if(a)tel=a.telefone; }
+      const pz=(i.parciais||[]).filter(x=>x!=null); if(!pz.length)return;
+      n++;
+      const tr=pz.map((v,k)=>k===0?v:v-pz[k-1]);
+      t+=`\n${p.codigo?p.codigo+'ª · ':''}${nomeProva(p)} — *${fmt(pz[pz.length-1],true)}*`;
+      if(tr.length>1)t+=`\n  ${tr.map((x,k)=>`${(k+1)*passo}m ${fmt(x,true)}`).join(' · ')}`;
+      if(i.inscricao!=null){const d=pz[pz.length-1]-i.inscricao; t+=`\n  ${d<0?'−':'+'}${fmt(Math.abs(d),true)} vs inscrição`;}
+    });
+  });
+  if(!n)return toast('Esse atleta ainda não tem tempo lançado nesta competição.');
+  const cab=`*${c.nome}* — ${periodoComp(c)}\n${nome}\n`;
+  enviar(cab+t+`\n\n${APP_NOME} ${VER}`,tel?[{nome:nome,tel:tel}]:[]);
 }
 /* ⚠️ O NOME DA EQUIPE VEM DO ARQUIVO E QUASE NUNCA É O QUE O TÉCNICO CHAMA. A
    federação registra “SEST SENAT/A3 A”; ele quer “A3 160+ A”, ou inverteu o A
@@ -12006,11 +12237,44 @@ async function incorporar(lista){
     }
   });
 }
+/* ⚠️ O PRIMEIRO NOME NÃO IDENTIFICA NINGUÉM. Esta função casava por
+   `startsWith(primeiro nome)`: num balizamento com BRUNO PAES MATOSO e BRUNO
+   BARBATO, os DOIS receberam o id do Bruno Barbato. Ele abria a competição e
+   via cada prova duas vezes — e, pior que o estorvo na tela, os tempos do
+   outro Bruno iriam para o Marcas dele na consolidação.
+
+   Agora: nome inteiro igual, ou primeiro nome + último sobrenome iguais E um
+   candidato só. Homônimo de verdade não se adivinha: fica sem vínculo, e o
+   técnico cronometra do mesmo jeito. */
 function acharAtleta(nome){
-  if(!nome)return null;
-  const n=nome.trim().toLowerCase();
-  const a=S.elenco.find(x=>x.nome.toLowerCase()===n)||S.elenco.find(x=>x.nome.toLowerCase().startsWith(n.split(' ')[0]));
-  return a?a.id:null;
+  const n=normNome(nome||''); if(!n)return null;
+  const el=S.elenco||[];
+  const exatos=el.filter(x=>normNome(x.nome)===n);
+  if(exatos.length===1)return exatos[0].id;
+  if(exatos.length>1)return null;   /* dois com o MESMO nome: chutar é pior que nada */
+  const t=n.split(' ').filter(Boolean); if(t.length<2)return null;
+  const chave=t[0]+'|'+t[t.length-1];
+  const cand=el.filter(x=>{ const u=normNome(x.nome).split(' ').filter(Boolean);
+    return u.length>=2&&(u[0]+'|'+u[u.length-1])===chave; });
+  return cand.length===1?cand[0].id:null;
+}
+/* ⚠️ OS VÍNCULOS ERRADOS JÁ ESTÃO GRAVADOS. Consertar a função não desfaz o que
+   ela escreveu nas competições que já foram importadas, e reimportar o PDF não
+   ajuda (o inscrito já existe e não é tocado). Então o conserto roda uma vez
+   por competição, quando quem administra a abre: refaz todos os vínculos com a
+   regra nova e marca `vincV`. */
+const VINC_V=2;
+async function revincularInscritos(){
+  if(!S.comp)return 0;
+  let n=0;
+  await mutarCompQuieto(c=>{
+    for(const p of (c.provas||[]))for(const i of (p.inscritos||[])){
+      const novo=(p.tipo==='rev')?null:acharAtleta(i.nome);
+      if((i.atletaId||null)!==(novo||null)){ i.atletaId=novo||null; n++; }
+    }
+    c.vincV=VINC_V;
+  });
+  return n;
 }
 /* Resultados oficiais → preenche os tempos/parciais/colocação de cada atleta na
    competição (casa por matrícula; se não existir, cria o inscrito). */
@@ -12039,7 +12303,11 @@ async function consolidarMinhasMarcas(c){
   const pis=c.piscina||'SC25'; let n=0;
   S.pro.pbs=S.pro.pbs||{}; S.pro.resultados=S.pro.resultados||[];
   for(const p of (c.provas||[]))for(const i of (p.inscritos||[])){
-    if(i.atletaId!==S.u.id)continue;
+    /* ⚠️ MESMA REGRA DA TELA. Com o vínculo por primeiro nome, isto levava o
+       tempo do outro Bruno para o Marcas deste — um erro silencioso, que só
+       apareceria meses depois como um recorde pessoal que nunca aconteceu. */
+    if(!ehMeuInscrito(i))continue;
+    if(p.tipo==='rev')continue;          /* revezamento não é marca individual */
     const fin=(i.oficialTempo!=null)?i.oficialTempo:((i.parciais||[]).filter(x=>x!=null).slice(-1)[0]);
     if(fin==null)continue;
     const key=pbKey(p.dist,p.estilo,pis);
@@ -12345,7 +12613,7 @@ function telaCompAtleta(){
   const c=S.comp;
   const minhas=[]; const meuNome=(S.u.nome||'').toLowerCase();
   c.provas.forEach((p,ip)=>p.inscritos.forEach((i,ii)=>{
-    if(i.atletaId===S.u.id||(i.nome&&i.nome.toLowerCase()===meuNome))minhas.push({p,i,ip,ii});
+    if(ehMeuInscrito(i))minhas.push({p,i,ip,ii});
   }));
   return`
   <div class="row" style="margin:16px 0 4px"><button class="sm ghost" onclick="push();S.comp=null;S.provaSel=null;render()">‹ Competições</button></div>
@@ -12381,7 +12649,7 @@ function telaCompAtleta(){
 function compartilharMinhasProvas(){
   const c=S.comp; let t=`*${c.nome}* — ${periodoComp(c)}\n${S.u.nome}\n`;
   c.provas.forEach(p=>p.inscritos.forEach(i=>{
-    if(i.atletaId!==S.u.id)return;
+    if(!ehMeuInscrito(i))return;
     const passo=passoComp(p.dist);
     const ps=(i.parciais||[]).filter(x=>x!=null); if(!ps.length)return;
     const tr=ps.map((v,k)=>k===0?v:v-ps[k-1]);

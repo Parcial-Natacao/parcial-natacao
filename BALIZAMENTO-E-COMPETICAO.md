@@ -330,3 +330,72 @@ Contagem independente: a sigla do clube do técnico aparece **150 vezes** como
 campo isolado no texto bruto, e o leitor devolve exatamente 140 inscrições
 individuais + 10 equipes de revezamento. As seis provas dele saem com série,
 raia, dia e tempo de inscrição corretos.
+
+---
+
+## 12. O vínculo pelo primeiro nome (v2.19.31)
+
+`acharAtleta` casava assim:
+
+```js
+S.elenco.find(x => x.nome.toLowerCase().startsWith(n.split(' ')[0]))
+```
+
+Num balizamento com **BRUNO PAES MATOSO** e **BRUNO BARBATO**, os dois
+receberam o id do Bruno Barbato. Ele abria a competição e via cada prova duas
+vezes — o sintoma leve. O grave é que `consolidarMinhasMarcas` filtrava por
+`i.atletaId === S.u.id`: o tempo de um iria para o Marcas do outro, e
+apareceria meses depois como um recorde pessoal que nunca aconteceu.
+
+A regra agora:
+
+1. nome inteiro igual, e **um só** candidato;
+2. senão, primeiro nome + último sobrenome iguais, e **um só** candidato;
+3. senão, sem vínculo. Homônimo não se adivinha — o técnico cronometra igual.
+
+E o vínculo **não vale contra o nome**: `ehMeuInscrito` só aceita um
+`atletaId` gravado quando o nome do balizamento não o contradiz. É o que faz a
+prova do outro Bruno sumir da tela deste Bruno mesmo antes de qualquer conserto.
+
+**Os vínculos errados já estão gravados**, e reimportar o PDF não os conserta
+(o inscrito já existe e não é tocado). Então `revincularInscritos` roda uma vez
+por competição, quando quem administra a abre, refaz todos os vínculos com a
+regra nova e marca `vincV`.
+
+---
+
+## 13. Dois técnicos na mesma equipe
+
+Funciona, e já funcionava: toda escrita na competição passa por `transacao`,
+que é uma transação do Firestore — lê a versão do servidor, aplica a mudança
+sobre ela e grava. Dois técnicos lançando atletas diferentes, ou revezamentos
+diferentes, não se sobrescrevem: cada um escreve no seu inscrito e o documento
+resultante tem os dois. O atleta lançando o próprio tempo entra pelo mesmo
+caminho.
+
+O limite real é outro: as funções endereçam o inscrito por **índice**
+(`ip`/`ii`). Se um técnico INCLUIR uma prova enquanto o outro digita, os
+índices do segundo saem do lugar até ele recarregar. Importação de balizamento
+e inclusão de prova são coisas de antes da competição; durante, ninguém mexe na
+lista. Se isso virar problema, a saída é endereçar por `p.id`/`i.id`, que já
+existem.
+
+---
+
+## 14. Marcas: quem escreve é o dono
+
+O Marcas de um atleta vive em `pro_<uid>`, e a regra do Firestore exige
+`dono == request.auth.uid`. **O técnico não consegue escrever ali, por
+construção** — e é o que impede que um app desatualizado, ou um erro de
+vínculo como o do Bruno acima, despeje tempo de um atleta na ficha de outro.
+
+O que existe é o caminho inverso: o atleta abre a competição da equipe e toca
+em **Consolidar meus tempos no Marcas**. Ele escreve no próprio documento, com
+os tempos que o técnico lançou.
+
+Se for preciso que o técnico empurre, o molde existe e é o do currículo ABMN:
+o técnico grava `eq_<slug>_abmn_<atletaId>` (uma caixa de entrada por atleta) e
+o app do atleta incorpora sozinho no próximo sync (`receberABMNdoTecnico`),
+uma vez só, comparando o carimbo de tempo. Copiar esse molde para os resultados
+de competição é um trabalho pequeno — e continua respeitando a regra: quem
+escreve no `pro_` é sempre o dono.
