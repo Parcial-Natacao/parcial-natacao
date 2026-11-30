@@ -716,8 +716,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.29"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.29"></script>
+<script src="./persistencia-segura.js?v=v2.19.30"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.30"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -738,7 +738,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.29';
+const VER='v2.19.30';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -7630,6 +7630,11 @@ const _BAL_SGE=[
 ' 6  ',
 '040167   1983  ',
 'ATLETA   TRES DE TESTE   CLUBE ALFA   00:31.58',
+/* ⚠️ ESTILO ABREVIADO COM PONTO, e o tempo colado no clube com UM espaço só */
+'3 ª PROVA    50M BORBOL. MASC. ABSOLUTO   29/05/2026   Final',
+' 1 ª SÉRIE',
+' 7   099001   1990  ',
+'ATLETA QUATRO   CLUBE BETA 00:28.40',
 '4 ª PROVA    100M PEITO MASC. ABSOLUTO   30/05/2026   Final',
 ' 1 ª SÉRIE',
 ' 4  ',
@@ -7654,8 +7659,19 @@ teste('balizamento','o formato SGE é lido inteiro: prova, série, raia e índic
      era a solução: o técnico cronometra os revezamentos igual. Agora ela entra
      com `tipo:'rev'` e sem vínculo com atleta nenhum — quem nadou cada percurso
      se digita na grade, na hora. */
-  a.eq(r.provas.length,3,'duas individuais e o revezamento');
+  a.eq(r.provas.length,4,'três individuais e o revezamento');
   a.eq(r.provas.filter(x=>x.tipo==='rev').length,1,'e o revezamento se declara como tal');
+  /* ⚠️ “100M BORBOL. MASC.”: o ponto na abreviação do estilo derrubava a prova
+     INTEIRA, com os inscritos dela, e no mesmo arquivo havia “50M BORBOL FEM.”
+     sem ponto — o que fazia o defeito parecer aleatório. */
+  const bf=r.provas.find(x=>x.codigo==='3');
+  a.ok(!!bf,'prova com o estilo abreviado com ponto entra');
+  a.eq(bf.estilo,'borboleta','e o estilo é lido');
+  /* ⚠️ TEMPO COLADO NO CLUBE com um espaço só: virava um clube novo na lista do
+     técnico (“CLUBE BETA 00:28.40”) e o atleta ficava sem tempo. */
+  a.eq(bf.inscritos[0].clube,'CLUBE BETA','o clube não leva o tempo junto');
+  a.eq(bf.inscritos[0].inscricao,parseTempo('28.40'),'e o tempo grudado é o tempo dele');
+  a.eq(bf.inscritos[0].nome,'ATLETA QUATRO','o nome fica inteiro');
   const p=r.provas[0];
   a.eq(p.dist,50,'a distância'); a.eq(p.estilo,'livre','estilo');
   a.eq(p.sexo,'M','sexo'); a.eq(p.codigo,'2','o número da prova');
@@ -7676,7 +7692,7 @@ teste('balizamento','o formato SGE é lido inteiro: prova, série, raia e índic
   /* ⚠️ O TEMPO CAI SOZINHO NUMA LINHA quando a coluna do PDF o empurra: o
      primeiro inscrito tem “99:99.99” numa linha só dele, depois do nome. */
   a.eq(p.inscritos[0].nome,'ATLETA UM DE TESTE','e o registro fecha no tempo da linha seguinte');
-  a.eq(r.provas[1].data,'2026-05-30','a prova do segundo dia carrega a data dele');
+  a.eq(r.provas.find(x=>x.codigo==='4').data,'2026-05-30','a prova do segundo dia carrega a data dele');
 });
 teste('balizamento','o ATLETA também lê o SGE, com série, raia e dia',a=>{
   /* ⚠️ O DEFEITO QUE CHEGOU DA MÃO DO USUÁRIO. O leitor do SGE estava ligado só
@@ -7715,6 +7731,7 @@ teste('balizamento','o técnico filtra pelo clube, e leva quem não usa o app',a
   a.eq(cl[0].clube,'CLUBE ALFA','o de mais inscrições primeiro');
   a.eq(cl[0].n,4,'quatro inscrições, contando a equipe do revezamento');
   a.eq(cl[0].atletas,2,'de dois atletas — a equipe do revezamento não é uma pessoa');
+  a.eq(cl.filter(x=>/\d{2}:\d{2}/.test(x.clube)).length,0,'nenhum “clube” com tempo no nome');
   /* ⚠️ FILTRAR PELO CLUBE, NÃO PELO ELENCO: num estadual a maioria dos atletas
      do técnico ainda não usa o app, e ele cronometra todos igual. */
   const meu=filtrarPorClube(r.provas,'clube alfa');
@@ -7729,7 +7746,9 @@ const _BAL_REV=[
 'CAMPEONATO ESTADUAL DE INVERNO - MASTER',
 'BALIZAMENTO',
 'Data: 29/05/2026 à 31/05/2026  Piscina de 25 metros - 8 raias',
-'9 ª PROVA    4X50M LIVRE MASC. ABSOLUTO   31/05/2026   Final',
+/* ⚠️ O PREFIXO DO REVEZAMENTO VARIA DENTRO DO MESMO ARQUIVO: “REV.” em quatro
+   provas e “R” numa quinta. */
+'9 ª PROVA    REV. 4x50M LIVRE MASC. ABSOLUTO   31/05/2026   Final',
 'Etapa:   3 Data:  31/05/2026',
 ' Raia   Nome   Reg. Nasc.   Clube Tempo   Balizamento',
 ' 1 ª SÉRIE',
@@ -7742,7 +7761,7 @@ const _BAL_REV=[
 ' 6  ',
 '60007   1800  ',
 'CLUBE BETA A   CLUBE BETA   02:20.10',
-'25 ª PROVA    4X100M MEDLEY MISTO ABSOLUTO   31/05/2026   Final',
+'25 ª PROVA    R 4x100M MEDLEY MISTO ABSOLUTO   31/05/2026   Final',
 ' 1 ª SÉRIE',
 ' 3  ',
 '70001a   1800  ',
@@ -7775,6 +7794,9 @@ teste('balizamento','o revezamento entra com as equipes, não como gente',a=>{
      e quem descarta é a RAIA — equipe balizada tem, cabeçalho não. */
   a.ok(!p.inscritos.some(i=>/etapa|raia/i.test(i.nome)),'cabeçalho de página não entra como equipe');
   const m=r.provas[1];
+  /* ⚠️ “REV.” NUMA PROVA E “R” NA OUTRA, no mesmo arquivo. A primeira versão
+     exigia o “4x” logo depois de PROVA e por isso não reconhecia nenhuma das
+     cinco — o técnico importou o balizamento e os revezamentos não vieram. */
   a.eq(m.r,4,'o 4x100 também'); a.eq(m.d,100,'percurso de 100m');
   a.eq(m.estilo,'medley','medley'); a.eq(m.sexo,'X','misto é um sexo próprio, não masculino');
 });
@@ -11571,9 +11593,19 @@ const BAL_ESTILOS=[[/livre|crawl/i,'livre'],[/costas/i,'costas'],[/peito/i,'peit
 function parseBalizamentoSGE(txt){
   const comp={nome:null,local:null,piscina:null,raias:null,de:null,ate:null};
   /* “2 ª PROVA    50M LIVRE MASC. ABSOLUTO   29/05/2026   Final” */
-  const RE_PROVA=/^\s*(\d+)\s*ª\s*PROVA\s+(\d{2,4})\s*M\s+([A-Za-zÀ-ú]+)\s+(FEM|MASC)/i;
-  /* “9 ª PROVA    4X50M LIVRE MASC. ABSOLUTO   31/05/2026   Final” */
-  const RE_REV=/^\s*(\d+)\s*ª\s*PROVA\s+(\d)\s*X\s*(\d{2,4})\s*M\s+([A-Za-zÀ-ú]+)\s+(FEM|MASC|MIST)/i;
+  /* ⚠️ O ESTILO PODE VIR ABREVIADO COM PONTO: no MESMO balizamento convivem
+     “50M BORBOL FEM.” e “100M BORBOL. MASC.”, e a 14ª prova inteira sumia
+     por causa desse ponto. */
+  const RE_PROVA=/^\s*(\d+)\s*ª\s*PROVA\s+(\d{2,4})\s*M\s+([A-Za-zÀ-ú]+)\.?\s+(FEM|MASC)/i;
+  /* ⚠️ O REVEZAMENTO TEM UM PREFIXO, E ELE VARIA. No arquivo real:
+         “17 ª PROVA    REV. 4x50M LIVRE FEM. ABSOLUTO   30/05/2026   Final”
+         “23 ª PROVA    R 4x50M MEDLEY MISTO ABSOLUTO   30/05/2026   Final”
+     “REV.” em quatro provas e “R” numa, no MESMO balizamento. A primeira
+     versão exigia o “4x” logo depois de PROVA e por isso não reconhecia
+     nenhuma: as cinco provas de revezamento caíam fora do arquivo inteiro.
+     O prefixo entra como uma palavra opcional — e não pega prova individual
+     por engano, porque depois dele ainda é preciso casar “<d>x<dist>M”. */
+  const RE_REV=/^\s*(\d+)\s*ª\s*PROVA\s+(?:[A-Za-zÀ-ú]+\.?\s+)?(\d)\s*X\s*(\d{2,4})\s*M\s+([A-Za-zÀ-ú]+)\.?\s+(FEM|MASC|MIST)/i;
   const RE_QQPROVA=/ª\s*PROVA/i;
   const RE_SERIE=/^\s*(\d+)\s*ª\s*S[ÉE]RIE/i;
   const RE_T=/^\d{1,2}:\d{2}\.\d{2}$/;
@@ -11663,10 +11695,20 @@ function parseBalizamentoSGE(txt){
         rec=rec||novoRec();
         /* o ÚLTIMO pedaço de texto do grupo é o clube; o que vem antes é o nome,
            que o pdf.js pode ter partido em dois (“BRUNO” + “BARBATO”) */
-        const resto=toks.slice(k).filter(x=>/[A-Za-zÀ-ú]/.test(x)&&!RE_T.test(x));
+        let resto=toks.slice(k).filter(x=>/[A-Za-zÀ-ú]/.test(x)&&!RE_T.test(x));
+        const nResto=resto.length;
+        /* ⚠️ ÀS VEZES O TEMPO VEM COLADO NO CLUBE, com UM espaço só — a coluna do
+           PDF ficou estreita e o pdf.js não viu separação. “SEJUVEL TRES LAGOAS
+           99:99.99” virava um CLUBE novo na lista do técnico, e o atleta ficava
+           sem tempo e fora do clube dele. */
+        let tFim=null;
+        if(nResto){ const mt=resto[nResto-1].match(/^(.*?)\s+(\d{1,2}:\d{2}\.\d{2})$/);
+          if(mt){ resto=resto.slice(0,-1).concat(mt[1].trim()); tFim=mt[2]; } }
         if(resto.length>=2){ rec.clube=resto[resto.length-1]; rec.nome=resto.slice(0,-1).join(' '); }
-        else if(rec.nome)rec.clube=t; else rec.nome=t;
-        k+=resto.length-1; continue;
+        else if(rec.nome)rec.clube=resto[0]; else rec.nome=resto[0];
+        k+=nResto-1;
+        if(tFim){ rec.inscricao=/^99:99/.test(tFim)?null:parseTempo(tFim); fechar(); }
+        continue;
       }
     }
   }
