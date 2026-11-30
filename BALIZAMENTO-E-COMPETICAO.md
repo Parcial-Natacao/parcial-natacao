@@ -285,3 +285,48 @@ Agora a linha é um flex que **quebra** (`.cp-l`): num monitor o nome e os campo
 ficam lado a lado, num celular os campos descem para a segunda linha alinhados
 ao nome. Nenhuma rolagem horizontal, e os campos continuam com 40px de altura
 para o dedo molhado.
+
+---
+
+## 11. O que o arquivo real mostrou (v2.19.30)
+
+Três defeitos que só apareceram lendo o balizamento de verdade com o `pdfTextos`
+do próprio app. Os dois primeiros valem como lição: **um fixture inventado só
+testa o que quem o inventou já imaginou.**
+
+**1. O revezamento tem um prefixo, e ele varia dentro do mesmo arquivo.**
+
+```
+17 ª PROVA    REV. 4x50M LIVRE FEM. ABSOLUTO   30/05/2026   Final
+23 ª PROVA    R 4x50M MEDLEY MISTO ABSOLUTO    30/05/2026   Final
+```
+
+"REV." em quatro provas e "R" numa quinta. O leitor exigia o `4x` logo depois de
+`PROVA` e por isso não reconhecia nenhuma das cinco: o técnico importava o
+balizamento e os revezamentos simplesmente não vinham. O prefixo passou a ser
+uma palavra opcional — e não pega prova individual por engano, porque depois
+dele ainda é preciso casar `<n>x<dist>M`.
+
+**2. O estilo pode vir abreviado com ponto.** No mesmo arquivo:
+`50M BORBOL FEM.` e `100M BORBOL. MASC.`. O ponto derrubava a **prova inteira**,
+com os seus inscritos — a 14ª prova nunca existiu para o app, e como a outra
+borboleta entrava normalmente, o defeito parecia aleatório.
+
+**3. O tempo às vezes vem colado no clube, com um espaço só.** A coluna do PDF
+ficou estreita e o pdf.js não viu separação:
+`SEJUVEL TRES LAGOAS 99:99.99`. Isso criava um **clube novo** na lista de
+escolha do técnico e deixava o atleta sem tempo e fora do clube dele.
+
+### Conferência contra o arquivo real
+
+| | antes | depois |
+|---|---|---|
+| provas | 20 | 26 (21 individuais + 5 revezamentos) |
+| inscrições individuais | 311 | 316 |
+| equipes de revezamento | 0 | 25 |
+| clubes na lista | 8 (2 eram lixo) | 6 |
+
+Contagem independente: a sigla do clube do técnico aparece **150 vezes** como
+campo isolado no texto bruto, e o leitor devolve exatamente 140 inscrições
+individuais + 10 equipes de revezamento. As seis provas dele saem com série,
+raia, dia e tempo de inscrição corretos.
