@@ -724,8 +724,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.31"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.31"></script>
+<script src="./persistencia-segura.js?v=v2.19.32"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.32"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -746,7 +746,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.31';
+const VER='v2.19.32';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -2176,6 +2176,7 @@ async function carregarDados(){
     if(temDadosPessoais()&&!S.laudoAtleta)S._proCarregado=JSON.stringify(S.pro);  /* estado íntegro do dia, p/ a versão diária */
     if(temDadosPessoais()&&!S.laudoAtleta)S._sauCenso=censoSaude(S.pro);        /* referência da trava de Saúde */
   if(!S.laudoAtleta)try{ await receberABMNdoTecnico(); }catch(_){}
+  if(!S.laudoAtleta)try{ await receberMarcasDoTecnico(); }catch(_){}
   if(!S.laudoAtleta)try{ await conferirCaixaPreta(); }catch(_){}
   S.tecnico=(S.u.perfil!=='tecnico'&&S.eq?.tecnicoEmail)?await DB.get(kUser(S.eq.tecnicoEmail)):null;
   if(ehDev())try{ await carregarPendentesAdmin(); }catch(_){}
@@ -8013,6 +8014,77 @@ teste('competição','o WhatsApp leva os tempos da prova, individual e revezamen
     a.eq(cap.dest[0].tel,'67999990000','direto para a conversa dele');
   } finally { S.comp=bk[0]; S.u=bk[1]; S.elenco=bk[2]; window.enviar=bk[3]; }
 });
+teste('competição','o técnico empurra os tempos e quem grava no Marcas é o dono',async a=>{
+  /* ⚠️ A REGRA DO SERVIDOR EXIGE `dono == request.auth.uid` PARA GRAVAR EM
+     `pro_`. O técnico não escreve na ficha de ninguém — e é essa trava que
+     impediu o casamento por primeiro nome de virar tempo de um atleta no
+     Marcas de outro. O empurrão é uma caixa de entrada da EQUIPE: o técnico
+     deixa lá, o app do atleta lê e o DONO grava. */
+  const bk=[S.comp,S.u,S.elenco,S.pro,DB.get,DB.set,window.salvarPro];
+  const banco={};
+  try{
+    DB.get=async k=>(k in banco?JSON.parse(JSON.stringify(banco[k])):null);
+    DB.set=async (k,v)=>{ banco[k]=JSON.parse(JSON.stringify(v)); return true; };
+    window.salvarPro=async ()=>true;
+    S.u={id:'T1',nome:'Treinador',perfil:'tecnico',equipe:'alfa'};
+    S.elenco=[{id:'A1',nome:'Atleta Um',perfil:'pro'},{id:'A2',nome:'Atleta Dois',perfil:'atleta'}];
+    const p1={id:'p1',tipo:'ind',codigo:'2',dist:50,estilo:'livre',data:'2026-05-29',
+      inscritos:[{nome:'Atleta Um',atletaId:'A1',serie:1,raia:3,inscricao:31580,parciais:[15200,31420]},
+                 {nome:'Atleta Dois',atletaId:'A2',serie:1,raia:4,inscricao:null,parciais:[]}]};
+    const p2={id:'p2',tipo:'ind',codigo:'4',dist:100,estilo:'peito',data:'2026-05-30',
+      inscritos:[{nome:'Atleta Um',atletaId:'A1',serie:2,raia:4,inscricao:69510,parciais:[33000,69000]}]};
+    const p3={id:'p3',tipo:'rev',codigo:'9',r:4,d:50,dist:200,estilo:'livre',data:'2026-05-31',
+      inscritos:[{nome:'EQUIPE A',serie:1,raia:4,parciais:[27000,56000,86000,114000],
+        rev:[{nome:'Atleta Um',t:[13000,27000]},{nome:'B',t:[14000,29000]},
+             {nome:'C',t:[14500,30000]},{nome:'D',t:[13500,28000]}]}]};
+    const c={id:'cmp1',nome:'Estadual',data:'2026-05-29',piscina:'SC25',provas:[p1,p2,p3]};
+    S.comp=c;
+    const it=marcasDaComp(c,'A1');
+    a.eq(it.length,2,'as duas provas individuais dele');
+    a.eq(it[0].tempo,31420,'o tempo final, que é a última passagem');
+    /* ⚠️ REVEZAMENTO NÃO É MARCA INDIVIDUAL: a marca ali é da equipe. */
+    a.ok(!it.some(x=>x.dist===200),'o revezamento não vira marca de ninguém');
+    a.eq(marcasDaComp(c,'A2').length,0,'quem não nadou ainda não tem o que enviar');
+    const dest=destinatariosMarcas(c);
+    a.eq(dest.length,1,'só quem tem tempo entra na lista de envio');
+    a.eq(dest[0].a.id,'A1','e é o atleta certo');
+    /* envio */
+    window._envMarcas=dest;
+    await enviarMarcasConfirmado();
+    const cx=banco['eq_alfa_rescmp_A1'];
+    a.ok(!!cx,'a caixa de entrada do atleta foi escrita');
+    a.ok(!banco['eq_alfa_rescmp_A2'],'quem não tinha tempo não recebe caixa');
+    a.eq(cx.lotes.length,1,'um lote, desta competição');
+    a.eq(cx.lotes[0].id,'cmp1','identificado pela competição');
+    a.eq(cx.lotes[0].itens.length,2,'com os dois tempos');
+    /* lado do atleta */
+    S.u={id:'A1',nome:'Atleta Um',perfil:'pro',equipe:'alfa'};
+    S.pro={pbs:{},resultados:[]};
+    await receberMarcasDoTecnico();
+    a.eq(S.pro.resultados.length,2,'os dois resultados entraram no Marcas dele');
+    a.eq(S.pro.pbs[pbKey(50,'livre','SC25')],31420,'e viraram recorde pessoal');
+    /* ⚠️ REENVIAR NÃO PODE DUPLICAR. O atleta abre o app várias vezes por dia. */
+    await receberMarcasDoTecnico();
+    a.eq(S.pro.resultados.length,2,'aplicar de novo não duplica');
+    /* ⚠️ NEM PIORAR UM RECORDE. Competição antiga enviada depois da recente
+       não pode substituir o melhor tempo pelo pior. */
+    S.pro.pbs[pbKey(50,'livre','SC25')]=30000;
+    S.pro.rescmpAplic={};
+    await receberMarcasDoTecnico();
+    a.eq(S.pro.pbs[pbKey(50,'livre','SC25')],30000,'o recorde melhor fica');
+    /* ⚠️ A MESMA CHAVE DA CONSOLIDAÇÃO DO PRÓPRIO ATLETA: quem já consolidou
+       na mão não ganha uma segunda cópia quando o técnico empurra. */
+    a.ok(S.pro.resultados[0].chave.indexOf('cmp1|')===0,'a chave começa pela competição');
+    /* correção: reenviar a MESMA competição substitui o lote dela e mantém os outros */
+    S.u={id:'T1',nome:'Treinador',perfil:'tecnico',equipe:'alfa'}; S.comp=c;
+    window._envMarcas=destinatariosMarcas(c);
+    await enviarMarcasConfirmado();
+    a.eq(banco['eq_alfa_rescmp_A1'].lotes.length,1,'reenviar corrige, não soma lote');
+  } finally {
+    S.comp=bk[0]; S.u=bk[1]; S.elenco=bk[2]; S.pro=bk[3];
+    DB.get=bk[4]; DB.set=bk[5]; window.salvarPro=bk[6]; window._envMarcas=null;
+  }
+});
 teste('extrato','o veredito do mês cobre o caso mais comum de todos',a=>{
   /* ⚠️ FALTAVA O RAMO DE “MAIS FAVORÁVEIS QUE CONTRÁRIOS, SEM SER UNÂNIME”, e
      o mês caía no fundo do poço: “dados insuficientes para uma leitura de
@@ -11004,6 +11076,7 @@ function telaCompeticao(){
   })()}
   ${rosterCard(c)}
   ${blocoBalizamento()}
+  ${blocoEnviarMarcas(c)}
   ${blocoResultados()}
   <div class="card"><div class="eyebrow">incluir prova</div>
     <button class="full" style="margin-top:9px" onclick="abrirNovaProva('ind')">Prova individual</button>
@@ -11682,6 +11755,20 @@ async function salvarNovaProva(tipo){
   fecharSheet(); toast('Prova incluída');
 }
 
+/* ⚠️ O QUE O TÉCNICO LANÇOU NÃO VIRA MARCA SOZINHO. Os tempos ficam na
+   competição da equipe; o Marcas de cada atleta é documento dele, e só ele
+   grava. Este botão faz a ponte sem quebrar essa regra. */
+function blocoEnviarMarcas(c){
+  if(!ehGestor())return '';
+  const lista=destinatariosMarcas(c);
+  const tot=lista.reduce((s,x)=>s+x.itens.length,0);
+  const corpo=`<p class="small muted" style="margin:4px 0 8px">Os tempos desta competição entram no <b>Marcas</b> de cada atleta do app — recorde pessoal, histórico e relatório.</p>
+    ${lista.length?`<div class="xs muted" style="margin-bottom:8px"><b>${tot}</b> tempo(s) prontos, de <b>${lista.length}</b> atleta(s) com cadastro.</div>
+      <button class="primary full" onclick="abrirEnviarMarcas()">Enviar os tempos para o Marcas</button>`
+      :`<div class="xs muted">Nenhum tempo de atleta do app ainda. Lance os tempos nas provas e volte aqui.</div>`}`;
+  return`<div class="noprint">${acc('cmp_marcas','Marcas dos atletas',
+    lista.length?`${tot} tempo(s) de ${lista.length} atleta(s) prontos para enviar`:'nada para enviar ainda',corpo)}</div>`;
+}
 /* ---------- balizamento ---------- */
 /* ⚠️ O BALIZAMENTO É UM PASSO DE UMA VEZ SÓ, e ocupava meia tela para sempre.
    Depois de importado, o técnico volta nesta tela para lançar TEMPOS — o campo de
@@ -13805,6 +13892,147 @@ async function enviarABMNConfirmado(){
   const e=st(); if(e){e.className='xs muted';
     e.innerHTML=`<b>${p.cur.itens.length} tempo(s) enviados</b>${p.cur.faixaAtual?` · faixa ${p.cur.faixaAtual}+`:''}. Entram nas marcas de ${esc(prim(a.nome))} quando ele abrir o app.`;}
   toast('Currículo enviado a '+prim(a.nome));
+}
+/* ═══════════════════════════════════════════════════════════════════════════
+   OS TEMPOS DA COMPETIÇÃO CHEGANDO AO MARCAS DE CADA ATLETA
+
+   ⚠️ O TÉCNICO NÃO ESCREVE NO `pro_` DE NINGUÉM, E ISSO NÃO É UM DETALHE DE
+   IMPLEMENTAÇÃO. A regra do Firestore exige `dono == request.auth.uid` para
+   gravar em `pro_<uid>`. É essa trava que impediu que o casamento por primeiro
+   nome — que deu o id do Bruno Barbato também ao Bruno Paes Matoso — virasse
+   tempo de um na ficha do outro. Afrouxá-la para fazer o empurrão seria trocar
+   uma garantia do servidor por uma promessa do cliente.
+
+   Então o empurrão é uma CAIXA DE ENTRADA, no mesmo molde do currículo ABMN:
+   o técnico grava `eq_<slug>_rescmp_<atletaId>`, que é documento da EQUIPE e
+   ele pode escrever; o app do atleta lê essa caixa no sync e, aí sim, o DONO
+   grava no próprio `pro_`. Ninguém escreve na ficha de ninguém.
+
+   A caixa guarda LOTES, um por competição, e não um lote só: se o técnico
+   mandar duas competições antes de o atleta abrir o app, as duas têm de
+   chegar. Cada lote carrega o seu carimbo, e o atleta aplica os que ainda não
+   aplicou — o que torna reenviar inofensivo.
+   ═══════════════════════════════════════════════════════════════════════════ */
+const kResCmp=(eq,id)=>`eq_${eq}_rescmp_${id}`;
+const MAX_LOTES_CMP=12;
+/* o que desta competição é MARCA de um atleta: prova individual com tempo
+   final. Revezamento fica de fora — a marca ali é da equipe, não dele. */
+function marcasDaComp(c,atletaId){
+  const out=[];
+  for(const p of ((c&&c.provas)||[])){
+    if(p.tipo==='rev')continue;
+    for(const i of (p.inscritos||[])){
+      if(i.atletaId!==atletaId)continue;
+      const fin=(i.oficialTempo!=null)?i.oficialTempo:((i.parciais||[]).filter(x=>x!=null).slice(-1)[0]);
+      if(fin==null)continue;
+      out.push({dist:+p.dist,estilo:p.estilo,tempo:fin,
+        parciais:(i.parciais||[]).filter(x=>x!=null),
+        inscricao:i.inscricao!=null?i.inscricao:null,
+        codigo:p.codigo||null,data:p.data||c.data||null,
+        oficial:!!i.oficial,colocacao:i.colocacao||null});
+    }
+  }
+  return out;
+}
+function destinatariosMarcas(c){
+  const ids=new Set();
+  for(const p of ((c&&c.provas)||[])){ if(p.tipo==='rev')continue;
+    for(const i of (p.inscritos||[]))if(i.atletaId)ids.add(i.atletaId); }
+  const out=[];
+  for(const id of ids){
+    const a=(S.elenco||[]).find(x=>x.id===id); if(!a)continue;
+    const itens=marcasDaComp(c,id); if(!itens.length)continue;
+    out.push({a:a,itens:itens,pode:temPro(a)});
+  }
+  return out.sort((x,y)=>(x.a.nome||'').localeCompare(y.a.nome||''));
+}
+function abrirEnviarMarcas(){
+  const c=S.comp; if(!c)return;
+  const lista=destinatariosMarcas(c);
+  if(!lista.length)return toast('Nenhum tempo de atleta do app para enviar ainda. Lance os tempos primeiro.');
+  window._envMarcas=lista;
+  const comPro=lista.filter(x=>x.pode), sem=lista.filter(x=>!x.pode);
+  const tot=lista.reduce((s,x)=>s+x.itens.length,0);
+  sheet(`<h2>Enviar para o Marcas</h2>
+    <div class="small muted">${esc(c.nome)} · ${periodoComp(c)} · ${c.piscina}</div>
+    <div class="note" style="margin:10px 0"><b>${tot} tempo(s)</b> de <b>${lista.length} atleta(s)</b>.
+      Cada um recebe só os seus, e eles entram no Marcas dele quando ele abrir o app.
+      ${info('Como o envio funciona',
+      `O app do técnico <b>não grava</b> nas marcas de ninguém — a regra do servidor não deixa, e é bom que não deixe: é o que impede o tempo de um atleta de cair na ficha de outro.`
+      +`<br><br>O que o envio faz é deixar os tempos numa caixa de entrada da equipe. O app de cada atleta lê a caixa dele e grava no próprio Marcas.`
+      +`<br><br>Reenviar não duplica: cada competição entra uma vez só, e o recorde pessoal só muda se o tempo for melhor que o que já estava lá.`
+      +`<br><br>Revezamento não vai: a marca ali é da equipe, não de um nadador.`)}</div>
+    ${comPro.map(x=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--line);align-items:center;gap:8px">
+      <span class="av">${iniciais(x.a.nome)}</span>
+      <span class="grow"><b>${esc(x.a.nome)}</b>
+        <span class="xs muted" style="display:block">${x.itens.map(i=>`${i.dist} ${i.estilo} ${fmt(i.tempo,true)}`).join(' · ')}</span></span>
+    </div>`).join('')}
+    ${sem.length?`<div class="note warn" style="margin-top:10px"><b>${sem.length} atleta(s) sem a área de Marcas:</b>
+      ${sem.map(x=>esc(prim(x.a.nome))).join(', ')}. Os tempos ficam guardados na caixa e entram no dia em que eles tiverem a área liberada.</div>`:''}
+    <button class="primary full" style="margin-top:12px" onclick="enviarMarcasConfirmado()">Enviar</button>
+    <button class="ghost full" style="margin-top:8px" onclick="window._envMarcas=null;fecharSheet()">Cancelar</button>
+    <div id="envMarcasSt" class="xs muted" style="margin-top:8px"></div>`);
+}
+async function enviarMarcasConfirmado(){
+  const lista=window._envMarcas, c=S.comp;
+  if(!lista||!c)return;
+  const st=document.getElementById('envMarcasSt');
+  if(st)st.textContent='Enviando…';
+  const em=Date.now(); let ok=0, falha=0;
+  for(const x of lista){
+    const k=kResCmp(S.u.equipe,x.a.id);
+    let cx=null; try{ cx=await DB.get(k); }catch(_){}
+    /* ⚠️ O LOTE DESTA COMPETIÇÃO SUBSTITUI O ANTERIOR DELA, e os das outras
+       ficam: reenviar depois de corrigir um tempo tem de corrigir, não somar. */
+    const lotes=(((cx&&cx.lotes)||[]).filter(l=>l&&l.id&&l.id!==c.id));
+    lotes.unshift({id:c.id,nome:c.nome,data:c.data,piscina:c.piscina||'SC25',em:em,itens:x.itens});
+    const r=await DB.set(k,{em:em,por:S.u.nome||'',lotes:lotes.slice(0,MAX_LOTES_CMP)});
+    if(r===false)falha++; else ok++;
+  }
+  window._envMarcas=null;
+  if(st)st.innerHTML=falha?`<b>${ok} enviado(s), ${falha} com falha.</b> Tente de novo.`
+    :`<b>${ok} atleta(s)</b> vão receber ao abrir o app.`;
+  toast(falha?`${ok} enviados, ${falha} com falha`:`Tempos enviados a ${ok} atleta(s)`);
+  if(!falha)setTimeout(fecharSheet,1400);
+}
+/* lado do ATLETA: o dono grava no próprio pro_, e só o que ainda não aplicou */
+function aplicarMarcasComp(pro,l){
+  pro.pbs=pro.pbs||{}; pro.resultados=pro.resultados||[];
+  const pis=l.piscina||'SC25'; let add=0, pbs=0;
+  for(const it of (l.itens||[])){
+    if(it==null||it.tempo==null||!it.dist||!it.estilo)continue;
+    const key=pbKey(it.dist,it.estilo,pis);
+    /* ⚠️ O RECORDE SÓ CAI SE O TEMPO FOR MELHOR. Receber de novo, ou receber
+       uma competição antiga depois de uma recente, não pode estragar o PB. */
+    if(pro.pbs[key]==null||it.tempo<pro.pbs[key]){ pro.pbs[key]=it.tempo; pbs++; }
+    /* a mesma chave que a consolidação do próprio atleta usa — então se ele já
+       consolidou na mão, o empurrão não duplica nada */
+    const chave=l.id+'|'+it.dist+'|'+it.estilo+'|'+pis;
+    if(pro.resultados.some(r=>r&&r.chave===chave))continue;
+    pro.resultados.push({chave:chave,comp:l.nome,data:it.data||l.data,piscina:pis,
+      prova:it.dist+'m '+it.estilo,dist:it.dist,estilo:it.estilo,tempo:it.tempo,
+      parciais:it.parciais||[],inscricao:it.inscricao!=null?it.inscricao:null,
+      doTecnico:true});
+    add++;
+  }
+  return {add:add,pbs:pbs};
+}
+async function receberMarcasDoTecnico(){
+  if(!(S.u&&S.u.equipe&&temPro()&&S.pro))return;
+  let cx; try{ cx=await DB.get(kResCmp(S.u.equipe,S.u.id)); }catch(_){ return; }
+  if(!cx||!Array.isArray(cx.lotes)||!cx.lotes.length)return;
+  S.pro.rescmpAplic=S.pro.rescmpAplic||{};
+  let add=0, pbs=0, n=0;
+  for(const l of cx.lotes){
+    if(!l||!l.id||!Array.isArray(l.itens)||!l.itens.length)continue;
+    if((S.pro.rescmpAplic[l.id]||0)>=(l.em||0))continue;   /* já aplicado */
+    const r=aplicarMarcasComp(S.pro,l);
+    S.pro.rescmpAplic[l.id]=l.em||Date.now();
+    add+=r.add; pbs+=r.pbs; n++;
+  }
+  if(!n)return;
+  if(await salvarPro()===false)return;
+  toast(`Tempos de competição recebidos do técnico: ${add} resultado(s)${pbs?` · ${pbs} recorde(s) pessoal(is)`:''}`);
 }
 /* lado do atleta: incorpora o que o técnico deixou, uma única vez */
 async function receberABMNdoTecnico(){

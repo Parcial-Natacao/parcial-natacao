@@ -399,3 +399,52 @@ o app do atleta incorpora sozinho no próximo sync (`receberABMNdoTecnico`),
 uma vez só, comparando o carimbo de tempo. Copiar esse molde para os resultados
 de competição é um trabalho pequeno — e continua respeitando a regra: quem
 escreve no `pro_` é sempre o dono.
+
+---
+
+## 15. O empurrão do técnico para o Marcas (v2.19.32)
+
+**O técnico continua não escrevendo no `pro_` de ninguém.** A regra do
+Firestore exige `dono == request.auth.uid` para gravar ali, e é essa trava que
+impediu o casamento por primeiro nome (§12) de virar tempo de um atleta na
+ficha de outro. Afrouxá-la para fazer o empurrão seria trocar uma garantia do
+servidor por uma promessa do cliente.
+
+O empurrão é uma **caixa de entrada**, no mesmo molde do currículo ABMN:
+
+```
+técnico  →  eq_<slug>_rescmp_<atletaId>   (documento da EQUIPE, ele escreve)
+atleta   →  lê a caixa no sync e grava no PRÓPRIO pro_
+```
+
+Sob as regras hoje publicadas, qualquer logado escreve documento que não seja
+`pro_`. Sob as regras da v2 (`firebase/firestore.rules.v2`), a criação cai em
+`ehEq() && !ehEqRaiz() && tecnicoDe(...)` e a atualização em
+`ehEq() && !ehEqAtleta() && tecnicoDe(...)` — as duas valem para o técnico, e
+`rescmp` não é `_tr_` nem `_cmp_`. Nenhuma regra precisa mudar.
+
+### A caixa guarda LOTES, não um lote
+
+Um por competição. Se o técnico mandar duas competições antes de o atleta abrir
+o app, as duas têm de chegar. Cada lote leva o seu carimbo de tempo, e o atleta
+aplica os que ainda não aplicou (`pro.rescmpAplic[compId]`). Reenviar a mesma
+competição **substitui** o lote dela e mantém os outros: corrigir um tempo e
+reenviar corrige, não soma.
+
+### O que não pode acontecer, e por quê
+
+- **Duplicar.** A chave de cada resultado é `compId|dist|estilo|piscina`, a
+  mesma que a consolidação feita pelo próprio atleta usa. Quem já consolidou na
+  mão não ganha segunda cópia.
+- **Piorar um recorde.** O PB só cai se o tempo for melhor. Receber uma
+  competição antiga depois de uma recente não estraga nada.
+- **Revezamento virar marca individual.** A marca ali é da equipe. Fica de fora.
+- **Chegar na ficha errada.** Só vai para quem tem vínculo, e o vínculo depois
+  da §12 não sai mais de um primeiro nome.
+
+### O que o atleta vê
+
+Nada para fazer: ao abrir o app, um toast diz quantos resultados entraram e
+quantos viraram recorde pessoal. O botão **Consolidar meus tempos no Marcas**,
+que ele já tinha, continua existindo e não conflita — as duas vias usam a mesma
+chave.
