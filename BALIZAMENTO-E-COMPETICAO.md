@@ -223,3 +223,65 @@ individual e as equipes caíam fora. Agora:
 período vem preenchido do próprio balizamento quando o arquivo o traz. As
 competições que já existem editam as datas pelo botão **datas**, sem precisar
 apagar e recriar.
+
+---
+
+## 8. Como o revezamento trata o nome da equipe (v2.19.29)
+
+**O app não tenta entender o rótulo.** A equipe pode estar registrada como
+`SEST SENAT/A3 A`, como `SEST SENAT/A3` sozinho, ou com a faixa etária no meio
+(`SEST SENAT/A3 200+ B`). Nada no código procura um "A", um "B" ou um "200+":
+o nome é guardado **verbatim**, como o arquivo trouxe, e aparece assim.
+
+Quem identifica uma equipe é **prova + série + raia**, que é o que o
+balizamento garante único. Três consequências:
+
+1. **De-duplicação por raia, não por nome.** Duas equipes do mesmo clube podem
+   ter exatamente o mesmo nome no arquivo. `incorporar` compara série+raia para
+   revezamento (e matrícula/nome para prova individual) — senão a segunda
+   equipe seria descartada como repetida.
+2. **Sem coluna de clube, o nome serve de clube.** Na prova individual há nome e
+   clube em colunas separadas; no revezamento o nome **já é** o clube, e às
+   vezes a coluna não se repete. Sem isso, `filtrarPorClube` descartaria a
+   equipe de um arquivo em que ela está. O clube inferido fica marcado
+   (`clubeInferido`) para não virar uma linha na lista de clubes do técnico.
+3. **Renomear é um botão.** Dentro da equipe há `renomear`, que muda nome,
+   série e raia sem tocar em tempo nenhum. É onde o técnico escreve o rótulo do
+   jeito dele, ou corrige o A com o B depois do sorteio.
+
+**Os nadadores mudam até a hora da largada.** Cada percurso tem um campo de
+nome, com a lista do elenco como sugestão e digitação livre para quem não está
+no app. Trocar o nome de um percurso não apaga o tempo dele — são campos
+independentes.
+
+---
+
+## 9. O ✓ é de um atleta, não da prova
+
+A primeira versão tinha um botão só, no pé da prova. Ele dizia a coisa errada:
+numa série de oito, o técnico confere o tempo de quem acabou de chegar enquanto
+a próxima série já está na água. Agora cada linha tem o seu ✓ e o seu ✕, como o
+lançamento do treino.
+
+O ✓ **não é o que grava**. Os campos continuam gravando ao sair, porque perder o
+tempo de alguém por um toque esquecido na beira da piscina seria pior que
+qualquer outra coisa. O ✓ é a conferência: "este eu olhei e está certo". Mexer
+no número depois apaga o ✓, senão ele afirmaria algo que ninguém conferiu.
+Conferir uma sequência de passagens que anda para trás é recusado — no campo o
+número do técnico nunca é recusado, mas assinar embaixo dele é outra coisa.
+
+A prova inteira ainda pode ser apagada, num botão discreto no rodapé.
+
+---
+
+## 10. A grade tinha de caber no celular
+
+Era uma tabela dentro de `overflow-x:auto` com `min-width:max-content`. Num
+monitor funcionava; num celular um nome como "ALESSANDRA GOMES FRAZAO"
+esticava a linha inteira e a coluna do tempo final ficava fora da tela — o
+técnico tinha de rolar de lado a cada atleta, de pé, com o celular na mão.
+
+Agora a linha é um flex que **quebra** (`.cp-l`): num monitor o nome e os campos
+ficam lado a lado, num celular os campos descem para a segunda linha alinhados
+ao nome. Nenhuma rolagem horizontal, e os campos continuam com 40px de altura
+para o dedo molhado.
