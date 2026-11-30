@@ -448,3 +448,43 @@ Nada para fazer: ao abrir o app, um toast diz quantos resultados entraram e
 quantos viraram recorde pessoal. O botão **Consolidar meus tempos no Marcas**,
 que ele já tinha, continua existindo e não conflita — as duas vias usam a mesma
 chave.
+
+---
+
+## 16. O WhatsApp é do atleta, não da prova (v2.19.33)
+
+O botão estava no rodapé da prova, e mandava a prova inteira. Numa série de
+oito isso é uma mensagem com oito nomes que nenhum dos oito quer inteira — e o
+técnico teria de reencaminhar oito vezes de qualquer jeito.
+
+Agora ele vive **na linha do nome**, dentro do *Elenco na competição*, e só
+aparece para quem já tem tempo lançado. Um toque manda todas as provas daquele
+atleta nesta competição, na conversa dele.
+
+Dois detalhes que custaram atenção:
+
+- O botão está dentro de um `<summary>`, e qualquer clique num summary alterna
+  o `<details>`. Sem `preventDefault` + `stopPropagation`, tocar no WhatsApp
+  abriria a ficha em vez de abrir o compartilhamento.
+- **O revezamento dele é dele.** A marca da equipe não vai para o Marcas de
+  ninguém (§15), mas o percurso que ele nadou é um tempo que ele quer saber — e,
+  tirado o botão da prova, sem isto o revezamento não teria envio nenhum. A
+  mensagem traz o percurso, a passagem dentro dele e a soma da equipe.
+
+Exemplo do que sai:
+
+```
+*Estadual de Inverno* — 29/05/2026 a 31/05/2026
+ADRIANA PITTA RONDON DE OLIVEIRA
+
+1ª · 50m livre — *38.42*
+  25m 19.10 · 50m 19.32
+  +0.36 vs inscrição
+9ª · 4x50m livre — 1º percurso: *27.00* (25m 13.00)
+  A3 SWIM TEAM A — equipe 1:54.00
+```
+
+Quem está no app tem telefone no cadastro e o link abre a conversa certa; para
+quem não está, abre o WhatsApp com o texto pronto e o técnico escolhe o
+contato. Quem ainda não nadou não abre folha nenhuma — uma mensagem vazia é
+pior que dizer que não há o que mandar.

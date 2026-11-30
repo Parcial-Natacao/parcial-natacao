@@ -724,8 +724,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.32"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.32"></script>
+<script src="./persistencia-segura.js?v=v2.19.33"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.33"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -746,7 +746,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.32';
+const VER='v2.19.33';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -7979,7 +7979,7 @@ teste('competição','no revezamento o nome de quem nadou tem ✓ e ✕ próprio
     a.ok(!/limparPercursoRev/.test(meu),'o atleta não apaga o percurso dos outros');
   } finally { S.comp=bk[0]; S.u=bk[1]; S.acc=bk[2]; S.elenco=bk[3]; }
 });
-teste('competição','o WhatsApp leva os tempos da prova, individual e revezamento',async a=>{
+teste('competição','o WhatsApp é do atleta, no nome dele, e leva o revezamento junto',async a=>{
   const bk=[S.comp,S.u,S.elenco,window.enviar];
   let cap=null;
   try{
@@ -7995,23 +7995,27 @@ teste('competição','o WhatsApp leva os tempos da prova, individual e revezamen
              {nome:'Tres',t:[14500,30000]},{nome:'Quatro',t:[13500,28000]}]}]};
     recalcRev(p2,p2.inscritos[0]);
     S.comp={id:'c1',nome:'Estadual',data:'2026-05-29',dataFim:'2026-05-31',piscina:'SC25',provas:[p1,p2]};
-    compartilharProvaIp(0);
-    a.ok(/Atleta Um/.test(cap.txt),'o nome vai');
+    /* ⚠️ O ENVIO É POR ATLETA, NÃO POR PROVA. Mandar a prova inteira era uma
+       mensagem com oito nomes que nenhum dos oito queria inteira — e o técnico
+       teria de reencaminhar oito vezes de qualquer jeito. */
+    compartilharAtletaComp('1');
+    a.ok(/Atleta Um/.test(cap.txt),'o nome dele encabeça a mensagem');
     a.ok(/31\.42/.test(cap.txt),'o tempo final vai');
-    a.ok(/25m 15\.20/.test(cap.txt),'as passagens vão');
-    a.ok(!/Sem Tempo/.test(cap.txt),'quem não nadou ainda não entra na mensagem');
+    a.ok(/25m 15\.20/.test(cap.txt),'e os trechos');
+    a.ok(!/Sem Tempo/.test(cap.txt),'ninguém mais entra na mensagem dele');
     /* ⚠️ QUEM ESTÁ NO APP TEM TELEFONE, e aí o link abre a conversa dele */
     a.eq(cap.dest.length,1,'o atleta do app entra como destino direto');
     a.eq(cap.dest[0].tel,'67999990000','com o telefone do cadastro');
-    compartilharProvaIp(1);
-    a.ok(/EQUIPE A/.test(cap.txt),'a equipe do revezamento vai');
-    a.ok(/1º Atleta Um 27\.00/.test(cap.txt),'cada percurso com quem nadou e o tempo dele');
-    a.ok(/1:54\.00/.test(cap.txt),'e a soma da equipe');
-    /* o pacote de um atleta só */
-    compartilharAtletaComp('1');
-    a.ok(/Estadual/.test(cap.txt)&&/31\.42/.test(cap.txt),'o pacote individual sai');
-    a.ok(!/EQUIPE A/.test(cap.txt),'sem revezamento: ali a marca não é dele sozinho');
-    a.eq(cap.dest[0].tel,'67999990000','direto para a conversa dele');
+    /* ⚠️ O REVEZAMENTO DELE É DELE. A marca da equipe não vai para o Marcas de
+       ninguém, mas o percurso que ele nadou é um tempo que ele quer saber — e
+       sem isto, tirado o botão da prova, o revezamento não teria envio nenhum. */
+    a.ok(/1º percurso: \*27\.00\*/.test(cap.txt),'o percurso que ele nadou vai');
+    a.ok(/25m 13\.00/.test(cap.txt),'com a passagem dele dentro do percurso');
+    a.ok(/EQUIPE A — equipe 1:54\.00/.test(cap.txt),'e a equipe com a soma dos quatro');
+    /* quem ainda não nadou não abre folha nenhuma: abrir uma mensagem vazia
+       é pior que dizer que não há o que mandar */
+    cap=null; compartilharAtletaComp('2');
+    a.eq(cap,null,'sem tempo lançado, nada é compartilhado');
   } finally { S.comp=bk[0]; S.u=bk[1]; S.elenco=bk[2]; window.enviar=bk[3]; }
 });
 teste('competição','o técnico empurra os tempos e quem grava no Marcas é o dono',async a=>{
@@ -11209,16 +11213,20 @@ function rosterCard(c){
       const feitas=a.provas.filter(({i})=>i.oficialTempo!=null||(i.parciais||[]).some(x=>x!=null)).length;
       return`<details class="ficha" id="rc-${esc(a.matr||a.nome)}" ${S.acc&&S.acc['rc-'+(a.matr||a.nome)]?'open':''} ontoggle="lembraDetails(this)">
       <summary><span class="ficha-linha">
-        <span class="ficha-nome" style="font-size:var(--t-small)"><b>${esc(a.nome)}</b>${a.atletaId?' <span class="tag" style="border-color:var(--rope);color:var(--rope)">no app</span>':''}
+        <span class="ficha-nome" style="font-size:var(--t-small);min-width:0"><b>${esc(a.nome)}</b>${a.atletaId?' <span class="tag" style="border-color:var(--rope);color:var(--rope)">no app</span>':''}
           <span class="xs muted" style="display:block">${a.provas.length} prova(s)${feitas?` · <b style="color:var(--ok)">${feitas} com tempo</b>`:''}</span></span>
+        ${/* ⚠️ O BOTÃO VIVE NA LINHA DO NOME, e dentro de um <summary>: sem
+             `preventDefault` o toque nele abriria a ficha em vez de abrir o
+             WhatsApp, porque qualquer clique num summary alterna o details. */''}
+        ${feitas?`<button class="tag" title="mandar os tempos de ${esc(prim(a.nome))}"
+          style="background:#25D366;color:#062B14;border-color:#25D366;font-weight:800;cursor:pointer;flex:0 0 auto"
+          onclick="event.preventDefault();event.stopPropagation();compartilharAtletaComp(${JSON.stringify(String(a.matr||a.nome))})">WhatsApp</button>`:''}
         <span class="ficha-seta">›</span></span></summary>
       <div class="chips" style="margin:6px 0 2px">${a.provas.sort((x,y)=>x.ip-y.ip).map(({p,ip,i})=>{
         const fin=(i.oficialTempo!=null)?i.oficialTempo:((i.parciais||[]).filter(x=>x!=null).slice(-1)[0]);
         const txt=fin!=null?fmt(fin,true)+(i.colocacao?' · '+i.colocacao:''):(i.inscricao?fmt(i.inscricao,true):'');
         return`<button class="chip${fin!=null?' best':''}" style="font-size:var(--t-xs)" onclick="push();S.provaSel=${ip};render();window.scrollTo(0,0)">${p.dist} ${p.estilo}${txt?' · '+txt:''}</button>`;}).join('')}</div>
-      ${feitas?`<button class="sm full" style="background:#25D366;color:#062B14;font-weight:800;margin:4px 0 6px"
-        onclick="compartilharAtletaComp(${JSON.stringify(String(a.matr||a.nome))})">Mandar os tempos de ${esc(prim(a.nome))} no WhatsApp</button>`
-        :'<div class="xs muted" style="margin:2px 0 6px">Sem tempo lançado ainda.</div>'}
+      ${feitas?'':'<div class="xs muted" style="margin:2px 0 6px">Sem tempo lançado ainda.</div>'}
     </details>`}).join('')}`;
   return acc('cmp_elenco','Elenco na competição',`${ats.length} atleta(s) da equipe neste balizamento`,corpoRoster);
 }
@@ -11467,8 +11475,7 @@ function rodapeProva(ip){
   return`<div class="noprint" style="margin-top:12px">
     <div class="xs muted" style="margin-bottom:7px">${cf} de ${tot} ${p.tipo==='rev'?'equipe(s)':'atleta(s)'} com o ✓ de conferido.</div>
     <div class="row" style="gap:8px">
-      <button class="sm grow" style="background:#25D366;color:#062B14;font-weight:800" onclick="compartilharProvaIp(${ip})">WhatsApp</button>
-      <button class="sm ghost" style="width:auto;padding:0 12px;color:var(--clock)" onclick="apagarTemposProva(${ip})">apagar tudo</button>
+      <button class="sm ghost grow" style="color:var(--clock)" onclick="apagarTemposProva(${ip})">apagar os tempos desta prova</button>
     </div>
   </div>`;
 }
@@ -11628,39 +11635,15 @@ async function limparPercursoRev(ip,ii,k){
   pintarPercursoRev(ip,ii,k); pintarLinhaComp(ip,ii);
   toast('Percurso apagado');
 }
-/* ⚠️ O TEMPO SÓ SERVE SE CHEGAR EM QUEM NADOU. O técnico sai da borda com a
-   planilha cheia e o atleta continua sem saber o que fez. Quem está no app tem
-   telefone no cadastro e recebe o link direto da conversa; para quem não está,
-   o botão abre o WhatsApp com o texto pronto e ele escolhe o contato. */
-function compartilharProvaIp(ip){
-  const c=S.comp, p=c&&c.provas[ip]; if(!p)return;
-  const passo=passoComp(p.dist);
-  let t=`*${c.nome}* — ${periodoComp(c)}\n${p.codigo?p.codigo+'ª prova · ':''}${nomeProva(p)}${p.categoria?' · '+esc(p.categoria):''}\n`;
-  let n=0;
-  (p.inscritos||[]).forEach(i=>{
-    if(p.tipo==='rev'){
-      const rev=revNorm(p,i), tot=revTotal(i);
-      if(!rev.some(L=>L.t[1]!=null))return;
-      n++;
-      t+=`\n${i.raia?'Raia '+i.raia+' — ':''}${i.nome}${tot!=null?` — *${fmt(tot,true)}*`:''}`;
-      rev.forEach((L,k)=>{ if(L.t[1]==null&&!L.nome)return;
-        t+=`\n  ${k+1}º ${L.nome||'—'}${L.t[1]!=null?' '+fmt(L.t[1],true):''}${L.t[0]!=null?` (${fmt(L.t[0],true)})`:''}`; });
-      if(i.inscricao!=null&&tot!=null){const d=tot-i.inscricao; t+=`\n  ${d<0?'−':'+'}${fmt(Math.abs(d),true)} vs inscrição`;}
-      return;
-    }
-    const pz=(i.parciais||[]).filter(x=>x!=null); if(!pz.length)return;
-    n++;
-    const tr=pz.map((v,k)=>k===0?v:v-pz[k-1]);
-    t+=`\n${i.raia?'Raia '+i.raia+' — ':''}${i.nome} — *${fmt(pz[pz.length-1],true)}*`;
-    if(pz.length>1)t+=`\n  ${pz.map((v,k)=>`${(k+1)*passo}m ${fmt(v,true)}`).join(' | ')}`;
-    if(tr.length>1)t+=`\n  trechos: ${tr.map(x=>fmt(x,true)).join(' · ')}`;
-    if(i.inscricao!=null){const d=pz[pz.length-1]-i.inscricao; t+=`\n  ${d<0?'−':'+'}${fmt(Math.abs(d),true)} vs inscrição`;}
-  });
-  if(!n)return toast('Nenhum tempo lançado nesta prova ainda.');
-  enviar(t+`\n\n${APP_NOME} ${VER}`,destinosProva(p));
-}
-/* o pacote de UM atleta: todas as provas dele nesta competição, para a conversa
-   dele. É o que o técnico manda no fim do dia, atleta por atleta. */
+/* ⚠️ O TEMPO SÓ SERVE SE CHEGAR EM QUEM NADOU, E QUEM NADOU É UMA PESSOA. A
+   primeira versão mandava a PROVA inteira num botão só — oito nomes numa
+   mensagem que nenhum dos oito queria inteira, e que o técnico teria de
+   reencaminhar oito vezes de qualquer jeito. O envio é por ATLETA, no nome
+   dele: todas as provas dele nesta competição, na conversa dele.
+
+   Quem está no app tem telefone no cadastro e o link abre a conversa certa;
+   para quem não está, abre o WhatsApp com o texto pronto e o técnico escolhe
+   o contato. É a mesma folha de compartilhamento do resto do app. */
 function compartilharAtletaComp(chave){
   const c=S.comp; if(!c)return;
   const alvo=String(chave||'');
@@ -11678,6 +11661,23 @@ function compartilharAtletaComp(chave){
       t+=`\n${p.codigo?p.codigo+'ª · ':''}${nomeProva(p)} — *${fmt(pz[pz.length-1],true)}*`;
       if(tr.length>1)t+=`\n  ${tr.map((x,k)=>`${(k+1)*passo}m ${fmt(x,true)}`).join(' · ')}`;
       if(i.inscricao!=null){const d=pz[pz.length-1]-i.inscricao; t+=`\n  ${d<0?'−':'+'}${fmt(Math.abs(d),true)} vs inscrição`;}
+    });
+  });
+  /* ⚠️ O REVEZAMENTO DELE TAMBÉM É DELE. A marca não vai para o Marcas (lá a
+     marca é da equipe), mas o percurso que ele nadou é um tempo que ele quer
+     saber — e sem isto o revezamento não teria envio nenhum. */
+  const meu=normNome(nome);
+  if(meu)(c.provas||[]).forEach(p=>{
+    if(p.tipo!=='rev')return;
+    (p.inscritos||[]).forEach(i=>{
+      const rev=revNorm(p,i);
+      const k=rev.findIndex(L=>L.nome&&normNome(L.nome)===meu);
+      if(k<0||rev[k].t[1]==null)return;
+      n++;
+      const tot=revTotal(i);
+      t+=`\n${p.codigo?p.codigo+'ª · ':''}${nomeProva(p)} — ${k+1}º percurso: *${fmt(rev[k].t[1],true)}*`;
+      if(rev[k].t[0]!=null)t+=` (${revPassos(p)[0]}m ${fmt(rev[k].t[0],true)})`;
+      t+=`\n  ${i.nome}${tot!=null?` — equipe ${fmt(tot,true)}`:''}`;
     });
   });
   if(!n)return toast('Esse atleta ainda não tem tempo lançado nesta competição.');
