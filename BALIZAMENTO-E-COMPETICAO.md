@@ -488,3 +488,75 @@ Quem está no app tem telefone no cadastro e o link abre a conversa certa; para
 quem não está, abre o WhatsApp com o texto pronto e o técnico escolhe o
 contato. Quem ainda não nadou não abre folha nenhuma — uma mensagem vazia é
 pior que dizer que não há o que mandar.
+
+---
+
+## 17. O botão que não fazia nada (v2.19.34)
+
+```html
+onclick="…compartilharAtletaComp("040167")"
+```
+
+`JSON.stringify` devolve a string **com aspas duplas**, e o atributo `onclick`
+é delimitado por aspas duplas. O navegador lê `onclick="…compartilharAtletaComp("`
+e o resto vira lixo: o botão fica sem handler e o toque não faz nada.
+
+O resto do app já escapava assim — `JSON.stringify(x).replace(/"/g,'&quot;')` —
+e este botão é que não. Agora escapa o `&` antes e o `"` depois.
+
+**E a verificação que eu tinha feito era falsa.** Cliquei o botão e conferi se
+existia um `#shTxt` na tela; existia, mas vindo de uma chamada manual anterior
+— `fecharSheet()` esconde a folha e deixa o conteúdo no DOM. Testar "a folha
+abriu" olhando o DOM não distingue aberta de restante. A verificação certa é
+espiar a FUNÇÃO: trocar `window.compartilharAtletaComp` por um espião, clicar,
+e ver o que chegou.
+
+---
+
+## 18. O PDF de resultados é outro documento (v2.19.34)
+
+Não é o balizamento com os tempos preenchidos. Outro cabeçalho, outra ordem de
+colunas (nomes abaixo são inventados, como nos fixtures):
+
+```
+1 ª PROVA    50 METROS LIVRE FEMININO - PRÉ MASTER 29/05/2026
+ Col.   S   R   Nome   Patrocínio   Reg.   C. Nasc.   Entidade Pts. IT
+1º  3   7   436213
+2004   35,00 202
+ATLETA UMA DE TESTE   CLUBE BETA   00:38.85
+ RT:   0
+ 50M: 00:45.72 (00.00)   100M: 01:36.07 (50.35)
+```
+
+"METROS" por extenso, FEMININO em vez de FEM., a faixa etária depois do traço —
+e o **mesmo número de prova repetido para cada faixa**, o que é certo: a 1ª
+prova é uma só, nadada por várias categorias. O leitor que existia é de outro
+formato e devolvia vazio: *"Não achei resultados da sua equipe no PDF"*.
+
+Quatro coisas que só o arquivo real mostrou:
+
+1. **O rodapé de página cai no meio do registro.** Numa quebra entre o registro
+   e o nome, `Piscina - Versão: 3.15.0.0` virava o NOME do atleta e
+   `Resultados da Final` virava o CLUBE — e os dois apareciam na lista de
+   clubes do técnico. O bloco começa sempre na mesma linha e termina no
+   `Obtido` do cabeçalho da tabela; é por aí que se pula.
+2. **O tempo pode vir colado nos pontos**: `00:34.18 25,00 297`. Exigir o
+   pedaço inteiro igual a um tempo deixava **28 atletas sem resultado**.
+3. **As passagens vêm em pares `<metros>M: <tempo>` e algumas vêm vazias.**
+   Casar com uma regex corrida fazia o 50M vazio pegar o tempo do 100M — e,
+   pior, o corte sem exigir o espaço antes do número partia `100M:` no segundo
+   dígito e gerava uma passagem de `0m`.
+4. **Passagem que não cresce não é passagem.** Sem cronometragem intermediária,
+   o arquivo repete o tempo final no primeiro campo (`50M: 02:21.18 … 200M:
+   02:21.18`). Guardar isso mostraria uma passagem de 2:21 nos 50m de um 200.
+   Sem confiança na série inteira, fica só o final.
+
+E o mesmo seletor de clube do balizamento entrou aqui: o nome no arquivo é o
+que a federação registrou e quase nunca é o nome da equipe no app.
+
+### Conferência contra o arquivo real
+
+139 blocos de prova, 309 resultados, 6 clubes (nenhum deles rodapé), 138
+resultados do clube do técnico, 90 atletas com passagens — todas em múltiplos
+de 25m. As seis provas do técnico saem com colocação, tempo e passagens; a que
+ele não nadou sai como `N/C`, sem tempo inventado.
