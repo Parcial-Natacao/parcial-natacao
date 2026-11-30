@@ -696,8 +696,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.27"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.27"></script>
+<script src="./persistencia-segura.js?v=v2.19.28"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.28"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -718,7 +718,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.27';
+const VER='v2.19.28';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -2136,8 +2136,12 @@ async function carregarDados(){
   else if(meus[0])S.treino=await lerTreinoUsuario(meus[0].id);
   await carregarSemana(eq,meus);
   if(temPro())await carregarCompFuturas(eq);
+  /* ⚠️ COMPETIÇÃO NÃO SE ABRE SOZINHA. Aqui havia um `else` que carregava a
+     PRIMEIRA competição do índice quando nenhuma estava aberta. Esta função roda
+     a cada sincronização — então a tela de Competição abria uma competição a
+     cada poucos segundos, sem ninguém ter tocado em nada. Atualizar a que está
+     aberta é certo; escolher uma por conta própria, não. */
   if(S.comp){const c2=await DB.get(kCmp(eq,S.comp.id)); if(c2)S.comp=c2;}
-  else if(S.cidx[0])S.comp=await DB.get(kCmp(eq,S.cidx[0].id));
   if(temDadosPessoais()&&!S.laudoAtleta)S.pro=comDono(await DB.get(kPro(S.u.id)),S.u.id)||proVazio(S.u.id);
     await juntarSaude();
   if(temDadosPessoais()&&!S.laudoAtleta)S._proCenso=censoPro(S.pro);   /* referência da trava anti-apagamento */
@@ -7624,9 +7628,14 @@ teste('balizamento','o formato SGE é lido inteiro: prova, série, raia e índic
   a.eq(r.comp.de,'2026-05-29','primeiro dia');
   a.eq(r.comp.ate,'2026-05-31','último dia');
   a.eq(r.comp.local,'CLUBE DE TESTE','o local');
-  /* ⚠️ REVEZAMENTO FICA DE FORA: o “nome” é o do clube, e importá-lo criaria uma
-     pessoa chamada “CLUBE ALFA (A)” no elenco. */
-  a.eq(r.provas.length,2,'duas provas individuais — o revezamento não entra');
+  /* ⚠️ O REVEZAMENTO ENTRA, MAS NÃO COMO GENTE. Durante um tempo ele era
+     descartado inteiro, porque o “nome” do inscrito é o da equipe e importá-lo
+     criava uma pessoa chamada “CLUBE ALFA (A)” no elenco. Jogar a prova fora não
+     era a solução: o técnico cronometra os revezamentos igual. Agora ela entra
+     com `tipo:'rev'` e sem vínculo com atleta nenhum — quem nadou cada percurso
+     se digita na grade, na hora. */
+  a.eq(r.provas.length,3,'duas individuais e o revezamento');
+  a.eq(r.provas.filter(x=>x.tipo==='rev').length,1,'e o revezamento se declara como tal');
   const p=r.provas[0];
   a.eq(p.dist,50,'a distância'); a.eq(p.estilo,'livre','estilo');
   a.eq(p.sexo,'M','sexo'); a.eq(p.codigo,'2','o número da prova');
@@ -7684,14 +7693,124 @@ teste('balizamento','o técnico filtra pelo clube, e leva quem não usa o app',a
   const cl=clubesDoBalizamento(r.provas);
   a.eq(cl.length,2,'os dois clubes do arquivo aparecem');
   a.eq(cl[0].clube,'CLUBE ALFA','o de mais inscrições primeiro');
-  a.eq(cl[0].n,3,'três inscrições'); a.eq(cl[0].atletas,2,'de dois atletas');
+  a.eq(cl[0].n,4,'quatro inscrições, contando a equipe do revezamento');
+  a.eq(cl[0].atletas,2,'de dois atletas — a equipe do revezamento não é uma pessoa');
   /* ⚠️ FILTRAR PELO CLUBE, NÃO PELO ELENCO: num estadual a maioria dos atletas
      do técnico ainda não usa o app, e ele cronometra todos igual. */
   const meu=filtrarPorClube(r.provas,'clube alfa');
-  a.eq(meu.length,2,'as duas provas em que o clube tem gente');
+  a.eq(meu.length,3,'as três provas em que o clube aparece, revezamento incluído');
   a.eq(meu[0].inscritos.length,2,'e só os inscritos dele');
   a.ok(!meu[0].inscritos.some(i=>/BETA/.test(i.clube)),'ninguém de outro clube entra');
   a.eq(filtrarPorClube(r.provas,'').length,0,'sem termo, nada — não devolve tudo por engano');
+});
+/* ⚠️ NOMES DE CLUBE INVENTADOS, pelo mesmo motivo do fixture individual: o
+   balizamento real traz seis clubes de gente que nunca consentiu com nada. */
+const _BAL_REV=[
+'CAMPEONATO ESTADUAL DE INVERNO - MASTER',
+'BALIZAMENTO',
+'Data: 29/05/2026 à 31/05/2026  Piscina de 25 metros - 8 raias',
+'9 ª PROVA    4X50M LIVRE MASC. ABSOLUTO   31/05/2026   Final',
+'Etapa:   3 Data:  31/05/2026',
+' Raia   Nome   Reg. Nasc.   Clube Tempo   Balizamento',
+' 1 ª SÉRIE',
+' 4  ',
+'60005a   1800  ',
+'CLUBE ALFA A   CLUBE ALFA   02:15.21',
+' 5  ',
+'60006a   1800  ',
+'CLUBE ALFA   B   CLUBE ALFA   99:99.99',
+' 6  ',
+'60007   1800  ',
+'CLUBE BETA A   CLUBE BETA   02:20.10',
+'25 ª PROVA    4X100M MEDLEY MISTO ABSOLUTO   31/05/2026   Final',
+' 1 ª SÉRIE',
+' 3  ',
+'70001a   1800  ',
+'CLUBE ALFA A   CLUBE ALFA   05:01.00'
+].join('\n');
+teste('balizamento','o revezamento entra com as equipes, não como gente',a=>{
+  /* ⚠️ O REVEZAMENTO ERA DESCARTADO INTEIRO. O cabeçalho “4X50M” não casava com
+     o padrão da prova individual, e as equipes caíam fora — mas o técnico
+     cronometra revezamento igual, e as equipes estão no balizamento com raia e
+     tempo de inscrição, como todo mundo. */
+  const r=parseBalizamentoSGE(_BAL_REV);
+  a.eq(r.provas.length,2,'os dois revezamentos do arquivo');
+  const p=r.provas[0];
+  a.eq(p.tipo,'rev','declarado como revezamento');
+  a.eq(p.r,4,'quatro percursos'); a.eq(p.d,50,'de 50m cada');
+  /* ⚠️ A DISTÂNCIA TOTAL EXISTE, e um 4x50 tem a mesma de um 200 livre. É por
+     isso que o tipo entra na comparação que evita duplicar prova. */
+  a.eq(p.dist,200,'200m no total');
+  a.eq(p.estilo,'livre','estilo'); a.eq(p.sexo,'M','sexo');
+  a.eq(p.data,'2026-05-31','o dia da prova');
+  a.eq(p.inscritos.length,3,'as três equipes');
+  a.eq(p.inscritos[0].nome,'CLUBE ALFA A','a equipe A');
+  a.eq(p.inscritos[1].nome,'CLUBE ALFA B','e a B, com o nome que o pdf.js partiu remontado');
+  a.eq(p.inscritos[0].raia,4,'raia 4'); a.eq(p.inscritos[1].raia,5,'raia 5');
+  a.eq(p.inscritos[0].inscricao,parseTempo('2:15.21'),'o tempo de inscrição da equipe');
+  a.eq(p.inscritos[1].inscricao,null,'99:99.99 continua sendo a ausência de tempo');
+  /* ⚠️ O CABEÇALHO DE PÁGINA TAMBÉM CHEGA AQUI. “Etapa: 3 Data: 31/05/2026”
+     tem letras e viraria um inscrito de nome “Etapa:”. Na prova individual o
+     registro CBDA obrigatório o descartava; no revezamento o registro é frouxo,
+     e quem descarta é a RAIA — equipe balizada tem, cabeçalho não. */
+  a.ok(!p.inscritos.some(i=>/etapa|raia/i.test(i.nome)),'cabeçalho de página não entra como equipe');
+  const m=r.provas[1];
+  a.eq(m.r,4,'o 4x100 também'); a.eq(m.d,100,'percurso de 100m');
+  a.eq(m.estilo,'medley','medley'); a.eq(m.sexo,'X','misto é um sexo próprio, não masculino');
+});
+teste('balizamento','no revezamento o tempo é de cada nadador, e a soma é do app',a=>{
+  /* ⚠️ QUEM ESTÁ NA BORDA NÃO TEM TEMPO ACUMULADO. Ele crava a passagem e o
+     percurso de cada um que entra na água; o acumulado da equipe é conta, e
+     conta é trabalho do app. `i.parciais` continua acumulado porque é o que o
+     resto do app lê (contador da sanfona, chips, consolidação no Marcas). */
+  const p={id:'p1',tipo:'rev',r:4,d:50,estilo:'livre',inscritos:[{nome:'EQUIPE A',raia:4,serie:1,rev:revVazio({r:4,d:50})}]};
+  const i=p.inscritos[0];
+  a.eq(revPassos(p).join(','),'25,50','num 4x50m, a passagem aos 25 e o percurso aos 50');
+  a.eq(revPassos({r:4,d:100}).join(','),'50,100','num 4x100m, aos 50 e aos 100');
+  a.eq(passosDaProva(p),4,'a prova se completa com os quatro percursos');
+  i.rev[0].t=[13000,27000]; i.rev[1].t=[14000,29000]; recalcRev(p,i);
+  a.eq(i.parciais.join(','),'27000,56000','dois percursos, dois acumulados');
+  /* ⚠️ O ACUMULADO PARA NO PRIMEIRO PERCURSO EM BRANCO. Equipe sem o 2º não tem
+     3º acumulado, e inventar um seria mentir na soma. */
+  i.rev[3].t=[13500,28000]; recalcRev(p,i);
+  a.eq(i.parciais.length,2,'o 4º sem o 3º não vira acumulado');
+  a.eq(provaCompleta(p),0,'e a equipe não conta como completa');
+  i.rev[2].t=[14500,30000]; recalcRev(p,i);
+  a.eq(i.parciais.join(','),'27000,56000,86000,114000','com os quatro, a soma fecha');
+  a.eq(revTotal(i),114000,'1:54.00 é a soma dos quatro percursos');
+  a.eq(provaCompleta(p),1,'agora a equipe conta');
+  /* nome do nadador é guardado e sobrevive à normalização */
+  i.rev[0].nome='Atleta Um';
+  a.eq(revNorm(p,i)[0].nome,'Atleta Um','quem nadou o percurso fica guardado');
+  a.eq(revNorm({r:4,d:50},{rev:[{nome:'X'}]}).length,4,'rev com tamanho errado é refeito do zero');
+});
+teste('competição','a grade do atleta é a do técnico, com a linha dele só',a=>{
+  /* ⚠️ O ATLETA NÃO TINHA OS CAMPOS. O técnico digitava na grade da prova e o
+     atleta precisava abrir uma folha separada — que ainda usava a régua do
+     TREINO (25m no 100m, quatro campos) para escrever no MESMO vetor que o
+     painel do técnico lê com a régua da PROVA (50m, dois campos). Uma régua só,
+     e a mesma grade nas duas telas. */
+  const bk=[S.comp,S.u,S.acc];
+  try{
+    S.u={id:'A1',nome:'Atleta Um'};
+    const p={id:'pz',tipo:'ind',dist:100,estilo:'peito',inscritos:[
+      {nome:'Atleta Um',atletaId:'A1',raia:3,serie:1,inscricao:69510,parciais:[]},
+      {nome:'Outro Atleta',atletaId:'A2',raia:4,serie:1,inscricao:70000,parciais:[]}]};
+    const c={id:'c9',piscina:'SC25',provas:[p]};
+    S.comp=c; S.acc={};
+    const tudo=gradeProva(c,0,false), meu=gradeProva(c,0,true);
+    a.eq((tudo.match(/id="cp-0-\d-\d"/g)||[]).length,4,'o técnico vê os dois atletas, duas passagens cada');
+    a.eq((meu.match(/id="cp-0-\d-\d"/g)||[]).length,2,'o atleta vê só a linha dele');
+    a.ok(/cp-0-0-0/.test(meu)&&!/cp-0-1-/.test(meu),'e são os campos do índice certo — gravar na linha do vizinho seria pior que não ter campo');
+    a.ok(!/Outro Atleta/.test(meu),'o nome do outro não aparece');
+    /* ⚠️ O BOTÃO DE APAGAR A PROVA É DO TÉCNICO. Na tela do atleta ele limparia
+       os tempos de toda a equipe com um toque errado. */
+    a.ok(/apagarTemposProva\(0\)/.test(tudo),'o técnico tem confirmar e apagar a prova');
+    a.ok(!/apagarTemposProva/.test(meu),'o atleta não apaga a prova dos outros');
+    a.ok(/sem tempo/.test(gradeProva({id:'c',provas:[{id:'q',tipo:'ind',dist:50,estilo:'livre',
+      inscritos:[{nome:'Sem Indice',raia:1,serie:1,parciais:[]}]}]},0,false)),
+      'quem entrou sem tempo de inscrição lê “sem tempo”, não “sem índice”');
+  } finally { S.comp=bk[0]; S.u=bk[1]; S.acc=bk[2]; }
 });
 teste('extrato','o veredito do mês cobre o caso mais comum de todos',a=>{
   /* ⚠️ FALTAVA O RAMO DE “MAIS FAVORÁVEIS QUE CONTRÁRIOS, SEM SER UNÂNIME”, e
@@ -10638,7 +10757,7 @@ function telaCompeticao(){
     ${S.cidx.map(c=>`<div class="card tight lst" style="border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);margin:10px 0">
       <div class="av">▲</div>
       <div class="grow" style="cursor:pointer" onclick="abrirComp('${c.id}')"><b>${esc(c.nome)}</b>
-        <div class="xs muted">${brData(c.data)} · ${esc(c.local||'')} · ${c.piscina}</div></div>
+        <div class="xs muted">${periodoComp(c)} · ${esc(c.local||'')} · ${c.piscina}</div></div>
       <button class="sm ghost" onclick="abrirComp('${c.id}')">abrir</button>
       ${(ehGestor()||ehDev())?`<button class="sm ghost" style="color:var(--clock);margin-left:4px" onclick="apagarCompeticao('${c.id}',${JSON.stringify(c.nome).replace(/"/g,'&quot;')})">✕</button>`:''}
     </div>`).join('')||`<div class="empty"><div class="big">Nenhuma competição da equipe</div><p class="small">Toque em <b>+ Nova</b> para criar.</p></div>`}`;
@@ -10647,14 +10766,14 @@ function telaCompeticao(){
   return`
   <div class="row" style="margin:16px 0 4px"><button class="sm ghost" onclick="push();S.comp=null;S.provaSel=null;render()">‹ Competições</button></div>
   <div class="row" style="align-items:flex-start">
-    <div><div class="eyebrow">${brData(c.data)} · ${esc(c.local||'')} · ${c.piscina}</div><h2>${esc(c.nome)}</h2></div>
+    <div class="grow"><div class="eyebrow">${periodoComp(c)} · ${esc(c.local||'')} · ${c.piscina}</div><h2>${esc(c.nome)}</h2></div>
+    ${(ehGestor()||ehDev())?`<button class="sm ghost noprint" onclick="abrirDatasComp()">datas</button>`:''}
   </div>
   <div class="card tight row wrap">
     <div class="kpi"><div class="v">${c.provas.length}</div><div class="l">provas</div></div>
     <div class="kpi"><div class="v">${c.provas.reduce((t,p)=>t+p.inscritos.length,0)}</div><div class="l">inscrições</div></div>
     <div class="kpi"><div class="v">${c.provas.reduce((t,p)=>t+p.inscritos.filter(i=>i.parciais?.length).length,0)}</div><div class="l">com tempo</div></div>
   </div>
-  ${rosterCard(c)}
   ${(()=>{
     if(!c.provas.length)return`<div class="empty"><div class="big">Sem provas</div><p class="small">Carregue o balizamento ou inclua as provas à mão.</p></div>`;
     const dias=diasDaComp(c);
@@ -10671,8 +10790,8 @@ function telaCompeticao(){
     const cartoes=doDia.map(p=>{
       const ip=c.provas.indexOf(p);
       const done=provaCompleta(p), tot=(p.inscritos||[]).length;
-      const sub=`${p.inscritos.length} inscrito(s) · <span id="cpn-${p.id}">${done}/${tot}</span> com tempo`;
-      return acc('cp_'+p.id,`${p.codigo?p.codigo+'ª prova · ':''}${nomeProva(p)}${p.genero?' '+p.genero+'.':''}`,sub,gradeProva(c,ip));
+      const sub=`${p.inscritos.length} ${p.tipo==='rev'?'equipe(s)':'inscrito(s)'} · <span id="cpn-${p.id}">${done}/${tot}</span> com tempo${p.confirmado?` · <b style="color:var(--ok)">confirmada ✓</b>`:''}`;
+      return acc('cp_'+p.id,`${p.codigo?p.codigo+'ª prova · ':''}${nomeProva(p)}${(p.genero&&p.tipo!=='rev')?' '+p.genero+'.':''}`,sub,gradeProva(c,ip));
     }).join('');
     return`<div class="eyebrow" style="margin-top:14px">provas${info('Lançar os tempos',
       `Toque na prova para abrir a grade: séries, raias e uma coluna por passagem.`
@@ -10681,6 +10800,7 @@ function telaCompeticao(){
       +`<br><br>Campo com borda vermelha é passagem menor que a anterior — em tempo acumulado isso não acontece. O número é guardado mesmo assim: quem decide é você.`)}</div>
       ${abas}${cartoes}`;
   })()}
+  ${rosterCard(c)}
   ${blocoBalizamento()}
   ${blocoResultados()}
   <div class="card"><div class="eyebrow">incluir prova</div>
@@ -10690,10 +10810,12 @@ function telaCompeticao(){
 }
 async function criarComp(){
   const nome=val('ccNome'); if(!nome)return toast('Dê um nome à competição');
-  const c={id:uid(),nome,data:val('ccData')||hoje(),local:val('ccLocal'),
+  const d1=val('ccData')||hoje(), d2=val('ccDataFim')||'';
+  if(d2&&d2<d1)return toast('O encerramento é anterior ao início.');
+  const c={id:uid(),nome,data:d1,dataFim:d2||null,local:val('ccLocal'),
     piscina:document.getElementById('ccPis').value,provas:[],criadoEm:Date.now()};
   await DB.set(kCmp(S.u.equipe,c.id),c);
-  const idx=[{id:c.id,nome:c.nome,data:c.data,local:c.local,piscina:c.piscina},...(await DB.get(kCIdx(S.u.equipe))||[])];
+  const idx=[{id:c.id,nome:c.nome,data:c.data,dataFim:c.dataFim,local:c.local,piscina:c.piscina},...(await DB.get(kCIdx(S.u.equipe))||[])];
   await DB.set(kCIdx(S.u.equipe),idx); S.cidx=idx; S.comp=c;
   /* import opcional do balizamento em PDF na própria criação */
   if(window._ccPdf){
@@ -10716,14 +10838,42 @@ function abrirNovaCompTec(){
   sheet(`<h2>Nova competição</h2>
     <div class="field"><label>Nome</label><input id="ccNome" autocapitalize="words" placeholder="ex.: Campeonato Brasileiro Master"></div>
     <div class="grid2">
-      <div class="field"><label>Data</label><input type="date" id="ccData" value="${hoje()}"></div>
-      <div class="field"><label>Piscina</label><select id="ccPis"><option>SC25</option><option>LC50</option></select></div>
+      <div class="field"><label>Início</label><input type="date" id="ccData" value="${hoje()}"></div>
+      <div class="field"><label>Encerramento</label><input type="date" id="ccDataFim" value="${hoje()}"></div>
     </div>
-    <div class="field"><label>Local</label><input id="ccLocal" autocapitalize="words" placeholder="Cidade / clube"></div>
+    <div class="xs muted" style="margin:-4px 0 8px">Um estadual dura três dias. As abas por dia saem daqui e da data de cada prova no balizamento.</div>
+    <div class="grid2">
+      <div class="field"><label>Piscina</label><select id="ccPis"><option>SC25</option><option>LC50</option></select></div>
+      <div class="field"><label>Local</label><input id="ccLocal" autocapitalize="words" placeholder="Cidade / clube"></div>
+    </div>
     <div class="field"><label>Balizamento em PDF <span class="xs muted">(opcional)</span></label>
       <input type="file" accept="application/pdf,.pdf" onchange="window._ccPdf=this.files[0]||null"></div>
     <div class="xs muted" style="margin:-4px 0 8px">Crie só com o nome e adicione as provas depois, <b>ou</b> já suba o PDF do balizamento — ele importa as provas/séries/raias/tempos dos seus atletas do Elenco.</div>
     <button class="primary full" onclick="criarComp()">Criar</button>`);
+}
+/* ⚠️ AS COMPETIÇÕES QUE JÁ EXISTEM NÃO TÊM DATA DE ENCERRAMENTO. Elas foram
+   criadas quando o cadastro tinha uma data só, e sem isto a única saída seria
+   apagar e recriar — perdendo o balizamento inteiro. */
+function abrirDatasComp(){
+  const c=S.comp; if(!c)return;
+  sheet(`<h2>Datas da competição</h2>
+    <div class="small muted">${esc(c.nome)}</div>
+    <div class="grid2" style="margin-top:10px">
+      <div class="field"><label>Início</label><input type="date" id="edData" value="${c.data||hoje()}"></div>
+      <div class="field"><label>Encerramento</label><input type="date" id="edDataFim" value="${fimComp(c)||c.data||hoje()}"></div>
+    </div>
+    <div class="xs muted">As provas guardam cada uma a sua data, vinda do balizamento. Mudar o período aqui não move prova nenhuma.</div>
+    <button class="primary full" style="margin-top:12px" onclick="salvarDatasComp()">Salvar</button>
+    <button class="ghost full" style="margin-top:8px" onclick="fecharSheet()">Cancelar</button>`);
+}
+async function salvarDatasComp(){
+  const d1=val('edData'), d2=val('edDataFim');
+  if(!d1)return toast('Informe a data de início.');
+  if(d2&&d2<d1)return toast('O encerramento é anterior ao início.');
+  await mutarComp(c=>{ c.data=d1; c.dataFim=(d2&&d2>d1)?d2:null; });
+  const idx=(await DB.get(kCIdx(S.u.equipe))||[]).map(x=>x.id===S.comp.id?Object.assign({},x,{data:d1,dataFim:S.comp.dataFim}):x);
+  await DB.set(kCIdx(S.u.equipe),idx); S.cidx=idx;
+  fecharSheet(); toast('Datas salvas'); render();
 }
 /* técnico vê as competições que os ATLETAS cadastraram (atribuídas a cada um) */
 function blocoCompAtletas(){
@@ -10762,6 +10912,9 @@ function verCompAtleta(atId,mcId){
 function rosterCard(c){
   const byAt={};
   (c.provas||[]).forEach((p,ip)=>(p.inscritos||[]).forEach(i=>{
+    /* ⚠️ EQUIPE DE REVEZAMENTO NÃO É ATLETA. Sem isto, “SEST SENAT/A3 A”
+       apareceria no elenco da competição como se fosse gente. */
+    if(p.tipo==='rev')return;
     const k=i.matr||i.nome; if(!k)return;
     (byAt[k]=byAt[k]||{nome:i.nome,faixa:i.faixa,matr:i.matr,atletaId:i.atletaId,provas:[]}).provas.push({p,ip,i});
   }));
@@ -10808,9 +10961,51 @@ function diasDaComp(c){
    dezesseis campos numa linha de celular. */
 function passoComp(dist){ return dist<=50?25:(dist<=400?50:100); }
 function nPassComp(dist){ return Math.max(1,Math.round((+dist||50)/passoComp(+dist||50))); }
+/* ⚠️ REVEZAMENTO NÃO TEM “DISTÂNCIA DA PROVA”, TEM PERCURSOS. `nPassComp` olha
+   `p.dist`, que num revezamento não existe (há `r` e `d`) — e um 4x50 cairia no
+   padrão de 50m, com duas colunas para quatro nadadores. */
+function passosDaProva(p){
+  if(!p)return 1;
+  if(p.tipo==='rev')return revLegs(p);
+  return nPassComp(p.dist);
+}
 function provaCompleta(p){
-  const np=nPassComp(p.dist);
+  const np=passosDaProva(p);
   return (p.inscritos||[]).filter(i=>((i.parciais||[]).filter(x=>x!=null).length)>=np).length;
+}
+/* ⚠️ NO REVEZAMENTO O TEMPO É DE CADA NADADOR, NÃO ACUMULADO. Quem está na borda
+   crava a passagem e o percurso de cada um que entra na água; somar os quatro é
+   tarefa do app, não de quem segura o cronômetro. Então:
+
+       i.rev[k] = {nome, t:[passagem, percurso]}     ← o que se digita
+       i.parciais                                    ← derivado, ACUMULADO
+
+   `parciais` continua existindo porque é o que o resto do app já lê (contador da
+   sanfona, chips do atleta, consolidação no Marcas). Num 4x50m a passagem é aos
+   25m e o percurso aos 50m; num 4x100m, aos 50m e aos 100m. */
+function revLegs(p){ return Math.max(1,+((p&&p.r)||4)); }
+function revPassos(p){ const d=+((p&&p.d)||50); return [Math.round(d/2),d]; }
+function revVazio(p){ return Array.from({length:revLegs(p)},()=>({nome:'',t:[null,null]})); }
+function revNorm(p,i){
+  const n=revLegs(p);
+  const base=(i.rev&&i.rev.length===n)?i.rev:revVazio(p);
+  return base.map(x=>({nome:(x&&x.nome)||'',t:[(x&&x.t&&x.t[0])!=null?x.t[0]:null,(x&&x.t&&x.t[1])!=null?x.t[1]:null]}));
+}
+/* o acumulado para de crescer no primeiro percurso em branco: equipe com o 2º
+   faltando não tem 3º nem 4º acumulado, e inventar um seria mentir na soma */
+function recalcRev(p,i){
+  i.rev=revNorm(p,i);
+  const parc=[]; let acum=0;
+  for(const L of i.rev){ if(L.t[1]==null)break; acum+=L.t[1]; parc.push(acum); }
+  i.parciais=parc;
+}
+function revTotal(i){ const a=(i&&i.parciais||[]).filter(x=>x!=null); return a.length?a[a.length-1]:null; }
+/* o inscrito sou eu: pelo vínculo quando existe, pelo nome quando não */
+function ehMeuInscrito(i){
+  if(!i||!S.u)return false;
+  if(i.atletaId&&S.u.id&&i.atletaId===S.u.id)return true;
+  const a=normNome(i.nome||''), b=normNome(S.u.nome||'');
+  return !!(a&&b&&a===b);
 }
 /* ⚠️ GRAVAR SEM REDESENHAR. `mutarComp` chama `render()` duas vezes, e isso
    apagaria o foco e a rolagem no meio da digitação — com oito campos numa
@@ -10822,6 +11017,11 @@ async function mutarCompQuieto(fn){
   S.comp=aplicar(JSON.parse(JSON.stringify(S.comp)));
   const salvo=await transacao(kCmp(S.u.equipe,cid),serv=>aplicar(serv||null));
   if(salvo)S.comp=salvo;
+}
+function atualizarContadorProva(ip){
+  const p=(S.comp&&S.comp.provas||[])[ip]; if(!p)return;
+  const el=document.getElementById('cpn-'+p.id);
+  if(el)el.textContent=provaCompleta(p)+'/'+(p.inscritos||[]).length;
 }
 async function setParcialComp(ip,ii,k,txt){
   const bruto=String(txt==null?'':txt).trim();
@@ -10836,12 +11036,35 @@ async function setParcialComp(ip,ii,k,txt){
   });
   /* o contador do cabeçalho é atualizado à mão, justamente porque não houve
      render — senão a sanfona diria 2/8 com 3 lançados */
-  const p=(S.comp.provas||[])[ip];
-  const el=p&&document.getElementById('cpn-'+p.id);
-  if(el)el.textContent=provaCompleta(p)+'/'+(p.inscritos||[]).length;
+  atualizarContadorProva(ip);
   /* parcial que anda para trás é quase sempre erro de digitação, mas não se
      recusa o número do técnico: marca-se e segue */
   marcarParciaisTortas(ip,ii);
+}
+async function setRevNome(ip,ii,k,txt){
+  await mutarCompQuieto(c=>{
+    const p=(c.provas||[])[ip]; const i=p&&(p.inscritos||[])[ii]; if(!i)return;
+    i.rev=revNorm(p,i); if(i.rev[k])i.rev[k].nome=String(txt||'').trim();
+  });
+}
+async function setRevTempo(ip,ii,k,j,txt){
+  const bruto=String(txt==null?'':txt).trim();
+  const v=bruto?parseTempo(bruto):null;
+  if(bruto&&v==null)return toast('Não entendi “'+bruto+'”. Use 31.58 ou 1:09.51.');
+  await mutarCompQuieto(c=>{
+    const p=(c.provas||[])[ip]; const i=p&&(p.inscritos||[])[ii]; if(!i)return;
+    i.rev=revNorm(p,i); if(i.rev[k])i.rev[k].t[j]=v;
+    recalcRev(p,i);
+  });
+  atualizarContadorProva(ip);
+  const p=(S.comp.provas||[])[ip], i=p&&(p.inscritos||[])[ii];
+  const tt=document.getElementById(`rvt-${ip}-${ii}`), tot=i?revTotal(i):null;
+  if(tt)tt.innerHTML=tot!=null?`Soma dos ${revLegs(p)} percursos até agora: <b>${fmt(tot,true)}</b>.`:'';
+  /* passagem maior que o percurso do mesmo nadador é erro de digitação */
+  const el=document.getElementById(`rv-${ip}-${ii}-${k}-0`), L=i&&i.rev&&i.rev[k];
+  if(el&&L){ const torto=L.t[0]!=null&&L.t[1]!=null&&L.t[0]>=L.t[1];
+    el.style.borderColor=torto?'var(--clock)':'';
+    el.title=torto?'A passagem do nadador tem de ser menor que o percurso dele.':''; }
 }
 function marcarParciaisTortas(ip,ii){
   const p=(S.comp.provas||[])[ip]; const i=p&&(p.inscritos||[])[ii]; if(!i)return;
@@ -10855,14 +11078,59 @@ function marcarParciaisTortas(ip,ii){
     if(ar[k]!=null)ant=ar[k];
   }
 }
+/* ⚠️ FALTAVA O FIM DO LANÇAMENTO. Os campos gravam ao sair, o que é certo na
+   borda da piscina, mas não havia como DIZER “esta prova está pronta” nem como
+   desfazer uma prova digitada errada — e nos treinos esses dois botões existem.
+   Confirmar não grava nada de novo: fecha a prova e registra quem conferiu. */
+const quandoCurto=ms=>{ try{ return new Date(ms).toLocaleString('pt-BR',
+  {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(_){ return '' } };
+function rodapeProva(ip){
+  const p=(S.comp&&S.comp.provas||[])[ip]; if(!p)return '';
+  const cf=p.confirmado;
+  return`<div class="row noprint" style="gap:8px;margin-top:12px">
+    <button class="${cf?'ghost':'primary'} grow" onclick="confirmarTemposProva(${ip})">${cf?'Confirmar de novo':'✓ Confirmar os tempos'}</button>
+    <button class="ghost" style="color:var(--clock);width:auto;padding:0 14px" onclick="apagarTemposProva(${ip})">✕ Apagar</button>
+  </div>
+  ${cf?`<div class="xs muted" style="margin-top:6px">Confirmada ${cf.em?quandoCurto(cf.em):''}${cf.por?' por '+esc(cf.por):''}${cf.n!=null?` · ${cf.n} com tempo`:''}.</div>`:''}`;
+}
+async function confirmarTemposProva(ip){
+  const p=(S.comp&&S.comp.provas||[])[ip]; if(!p)return;
+  const n=provaCompleta(p), tot=(p.inscritos||[]).length;
+  if(!n)return toast('Nenhum tempo completo nesta prova ainda.');
+  if(n<tot&&!confirm(`${n} de ${tot} com o tempo completo.\n\nConfirmar a prova assim mesmo?`))return;
+  await mutarComp(c=>{ const q=(c.provas||[])[ip]; if(q)q.confirmado={em:Date.now(),por:S.u.nome||'',n:n}; });
+  toast('Tempos confirmados ✓');
+}
+async function apagarTemposProva(ip){
+  const p=(S.comp&&S.comp.provas||[])[ip]; if(!p)return;
+  const temTempo=i=>(i.parciais||[]).some(x=>x!=null)||(i.rev||[]).some(L=>(L.t||[]).some(x=>x!=null));
+  const n=(p.inscritos||[]).filter(temTempo).length;
+  if(!n)return toast('Não há tempos para apagar nesta prova.');
+  if(!confirm(`Apagar os tempos de ${n} ${p.tipo==='rev'?'equipe(s)':'atleta(s)'} em ${nomeProva(p)}?\n\nNão se desfaz. O balizamento, as raias e os tempos de inscrição ficam como estão.`))return;
+  await mutarComp(c=>{
+    const q=(c.provas||[])[ip]; if(!q)return;
+    for(const i of (q.inscritos||[])){
+      i.parciais=[];
+      if(i.rev)i.rev=i.rev.map(L=>({nome:(L&&L.nome)||'',t:[null,null]}));
+    }
+    q.confirmado=null;
+  });
+  toast('Tempos apagados');
+}
 /* A grade de uma prova: séries, raias e uma coluna por passagem. É a planilha
-   que o técnico já desenhava à mão na beira da piscina. */
-function gradeProva(c,ip){
+   que o técnico já desenhava à mão na beira da piscina. Com `soEu`, mostra
+   apenas as linhas do próprio usuário — é a mesma grade na tela do atleta. */
+function gradeProva(c,ip,soEu){
   const p=(c.provas||[])[ip]; if(!p)return '';
-  if(!(p.inscritos||[]).length)return '<div class="small muted">Sem inscritos nesta prova.</div>';
+  /* o rodapé de confirmar/apagar a prova é do técnico: na tela do atleta ele
+     apagaria os tempos de toda a equipe */
+  if(p.tipo==='rev')return gradeRev(c,ip,soEu)+(soEu?'':rodapeProva(ip));
+  let alvos=(p.inscritos||[]).map((i,ii)=>({i:i,ii:ii}));
+  if(soEu)alvos=alvos.filter(o=>ehMeuInscrito(o.i));
+  if(!alvos.length)return `<div class="small muted">${soEu?'Esta prova não está no seu nome.':'Sem inscritos nesta prova.'}</div>`;
   const np=nPassComp(p.dist), passo=passoComp(p.dist);
   const porSerie={};
-  (p.inscritos||[]).forEach((i,ii)=>{ const sn=+i.serie||1; (porSerie[sn]=porSerie[sn]||[]).push({i:i,ii:ii}); });
+  alvos.forEach(o=>{ const sn=+o.i.serie||1; (porSerie[sn]=porSerie[sn]||[]).push(o); });
   const series=Object.keys(porSerie).map(Number).sort((a,b)=>a-b);
   const cols=Array.from({length:np},(_,k)=>(k+1)*passo);
   const cab=`<div class="row xs muted" style="gap:5px;padding-bottom:3px">
@@ -10873,8 +11141,8 @@ function gradeProva(c,ip){
     return`<div class="row" style="gap:5px;align-items:center;padding:4px 0;border-top:1px solid var(--line)">
       <span class="t" style="width:30px;text-align:center">${i.raia||'—'}</span>
       <span class="grow" style="min-width:120px"><b style="font-size:var(--t-small)">${esc(i.nome||'')}</b>
-        ${i.inscricao?`<span class="xs muted" style="display:block">índice ${fmt(i.inscricao,true)}</span>`
-          :'<span class="xs muted" style="display:block">sem índice</span>'}</span>
+        ${i.inscricao?`<span class="xs muted" style="display:block">tempo ${fmt(i.inscricao,true)}</span>`
+          :'<span class="xs muted" style="display:block">sem tempo</span>'}</span>
       ${cols.map((m,k)=>`<input id="cp-${ip}-${ii}-${k}" inputmode="decimal" placeholder="—"
         style="width:64px;text-align:center;padding:7px 2px;font-family:var(--mono);min-height:40px"
         value="${(i.parciais||[])[k]!=null?fmt(i.parciais[k],true):''}"
@@ -10884,7 +11152,45 @@ function gradeProva(c,ip){
     ${series.map(sn=>`<div class="eyebrow" style="margin:10px 0 3px">${sn}ª série</div>${cab}
       ${porSerie[sn].sort((a,b)=>(a.i.raia||0)-(b.i.raia||0)).map(linha).join('')}`).join('')}
   </div></div>
-  <div class="xs muted" style="margin-top:8px">Tempos <b>acumulados</b>: cada passagem é o cronômetro naquele ponto, e a última é o tempo final. Grava ao sair do campo.</div>`;
+  <div class="xs muted" style="margin-top:8px">Tempos <b>acumulados</b>: cada passagem é o cronômetro naquele ponto, e a última é o tempo final. Grava ao sair do campo.</div>
+  ${soEu?'':rodapeProva(ip)}`;
+}
+/* ⚠️ A GRADE DO REVEZAMENTO NÃO É UMA LINHA, SÃO QUATRO. No balizamento o
+   inscrito é a EQUIPE (“SEST SENAT/A3 A”, “SEST SENAT/A3 B”) e os nadadores só
+   se decidem na hora — às vezes na borda, minutos antes. Então cada equipe vem
+   recolhida, e dentro dela há o nome de quem entrou em cada percurso e os dois
+   tempos dele. */
+function gradeRev(c,ip,soEu){
+  const p=(c.provas||[])[ip]; if(!p)return '';
+  let alvos=(p.inscritos||[]).map((i,ii)=>({i:i,ii:ii}));
+  if(soEu)alvos=alvos.filter(o=>revNorm(p,o.i).some(L=>L.nome&&normNome(L.nome)===normNome(S.u&&S.u.nome||'')));
+  if(!alvos.length)return `<div class="small muted">${soEu?'Você não está em nenhuma equipe desta prova.':'Sem equipes nesta prova. Inclua-as à mão ou carregue o balizamento.'}</div>`;
+  const nL=revLegs(p), ps=revPassos(p);
+  const nomes=[...new Set((S.elenco||[]).map(a=>a.nome).concat((S.u&&S.u.nome)?[S.u.nome]:[]).filter(Boolean))].sort();
+  const dl=`<datalist id="dlRev-${p.id}">${nomes.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
+  const equipe=(o)=>{
+    const i=o.i, ii=o.ii, rev=revNorm(p,i), tot=revTotal(i);
+    const sub=[i.serie?'série '+i.serie:'',i.raia?'raia '+i.raia:'',
+      i.inscricao!=null?'tempo '+fmt(i.inscricao,true):'sem tempo',
+      tot!=null?'<b>soma '+fmt(tot,true)+'</b>':''].filter(Boolean).join(' · ');
+    const corpo=rev.map((L,k)=>`<div style="padding:7px 0;border-top:1px solid var(--line)">
+        <div class="row" style="gap:6px;align-items:center">
+          <span class="av" style="font-size:12px">${k+1}º</span>
+          <input class="grow" list="dlRev-${p.id}" id="rv-${ip}-${ii}-${k}-n" placeholder="quem nadou este percurso"
+            autocapitalize="words" value="${esc(L.nome||'')}" onchange="setRevNome(${ip},${ii},${k},this.value)">
+        </div>
+        <div class="row" style="gap:6px;margin-top:5px">
+          ${ps.map((m,j)=>`<div class="field grow" style="margin:0"><label>${m}m</label>
+            <input id="rv-${ip}-${ii}-${k}-${j}" inputmode="decimal" placeholder="—"
+              style="text-align:center;font-family:var(--mono);min-height:40px"
+              value="${L.t[j]!=null?fmt(L.t[j],true):''}"
+              onchange="setRevTempo(${ip},${ii},${k},${j},this.value)"></div>`).join('')}
+        </div>
+      </div>`).join('');
+    return acc('cprv-'+p.id+'-'+ii,esc(i.nome||'equipe'),sub,
+      corpo+`<div class="xs muted" style="margin-top:8px">O tempo é de <b>cada nadador</b>, não acumulado: ${ps[0]}m é a passagem dele e ${ps[1]}m o percurso dele. O da equipe é a soma dos ${nL}. <span id="rvt-${ip}-${ii}"></span></div>`);
+  };
+  return dl+alvos.map(equipe).join('');
 }
 async function mutarComp(fn){
   const cid=S.comp.id;
@@ -10934,10 +11240,11 @@ async function salvarNovaProva(tipo){
 }
 
 /* ---------- balizamento ---------- */
+/* ⚠️ O BALIZAMENTO É UM PASSO DE UMA VEZ SÓ, e ocupava meia tela para sempre.
+   Depois de importado, o técnico volta nesta tela para lançar TEMPOS — o campo de
+   arquivo e a caixa de texto só empurram as provas para baixo. Fica recolhido. */
 function blocoBalizamento(){
-  return`<div class="card noprint">
-    <div class="eyebrow">balizamento</div>
-    <h3 style="margin:4px 0 8px">Carregar a lista de largada</h3>
+  const corpo=`
     <p class="small muted">Suba o <b>PDF</b> do balizamento${info('Carregar o balizamento',
       `O app acha os <b>seus atletas do Elenco</b> pelo nome e monta provas, séries, raias e tempos de inscrição.`
       +`<br><br>Foto não dá para ler sem servidor — use PDF ou cole o texto.`)}</p>
@@ -10947,8 +11254,8 @@ function blocoBalizamento(){
     <div class="eyebrow">ou cole o texto</div>
     <div class="field"><textarea id="tBal" style="min-height:120px" onfocus="S.escrevendo=true" onblur="S.escrevendo=false"
       placeholder="Prova 12 - 50m peito - Masculino 40-44&#10;Série 3&#10;3 - Rafael Nunes - A3 Swim Team - 32.10&#10;4 - Bruno Barbato - A3 Swim Team - 30.21"></textarea></div>
-    <button class="full" onclick="colarBalizamento()">Ler texto colado</button>
-  </div>`;
+    <button class="full" onclick="colarBalizamento()">Ler texto colado</button>`;
+  return`<div class="noprint">${acc('bal','Balizamento','Subir o PDF da lista de largada ou colar o texto',corpo)}</div>`;
 }
 /* ⚠️ O NOME DO CLUBE NO ARQUIVO QUASE NUNCA É O NOME DA EQUIPE NO APP. No
    balizamento ele vem como a federação manda: sigla do patrocinador, barra,
@@ -10964,7 +11271,7 @@ function escolherClubeSGE(txt,ondeStatus){
   if(!r.provas.length)return false;
   const cl=clubesDoBalizamento(r.provas);
   if(!cl.length)return false;
-  window._sgeTxt=txt; window._sgeClubes=cl; window._sgeStatus=ondeStatus||null;
+  window._sgeTxt=txt; window._sgeClubes=cl; window._sgeStatus=ondeStatus||null; window._sgeComp=r.comp||null;
   const tot=cl.reduce((s,c)=>s+c.n,0);
   sheet(`<h2>Qual é a sua equipe?</h2>
     <div class="small muted">O balizamento tem <b>${r.provas.length}</b> provas e <b>${tot}</b> inscrições,
@@ -10989,6 +11296,13 @@ async function importarClubeSGE(k){
   fecharSheet();
   if(!lista.length)return toast('Nada a importar desse clube');
   await incorporar(lista);
+  /* ⚠️ O PERÍODO DA COMPETIÇÃO ESTÁ NO PRÓPRIO BALIZAMENTO (“29/05/2026 à
+     31/05/2026”). Pedir que o técnico redigite o que o arquivo já diz é dar
+     trabalho de graça — mas só preenche o que está em branco. */
+  const cp=window._sgeComp;
+  if(cp&&cp.de&&!S.comp.dataFim&&cp.ate&&cp.ate>cp.de)
+    await mutarComp(c=>{ c.data=cp.de; c.dataFim=cp.ate; if(!c.local&&cp.local)c.local=cp.local; });
+  window._sgeComp=null;
   const n=lista.reduce((s,p)=>s+p.inscritos.length,0);
   const msg=`${lista.length} prova(s) e ${n} inscrição(ões) de ${cl.clube} importadas.`;
   const el=st&&document.getElementById(st); if(el)el.textContent=msg;
@@ -11067,35 +11381,60 @@ const BAL_ESTILOS=[[/livre|crawl/i,'livre'],[/costas/i,'costas'],[/peito/i,'peit
 function parseBalizamentoSGE(txt){
   const comp={nome:null,local:null,piscina:null,raias:null,de:null,ate:null};
   /* “2 ª PROVA    50M LIVRE MASC. ABSOLUTO   29/05/2026   Final” */
-  const RE_PROVA=/^\s*(\d+)\s*\u00aa\s*PROVA\s+(\d{2,4})\s*M\s+([A-Za-z\u00c0-\u00fa]+)\s+(FEM|MASC)/i;
-  const RE_QQPROVA=/\u00aa\s*PROVA/i;
-  const RE_SERIE=/^\s*(\d+)\s*\u00aa\s*S[\u00c9E]RIE/i;
+  const RE_PROVA=/^\s*(\d+)\s*ª\s*PROVA\s+(\d{2,4})\s*M\s+([A-Za-zÀ-ú]+)\s+(FEM|MASC)/i;
+  /* “9 ª PROVA    4X50M LIVRE MASC. ABSOLUTO   31/05/2026   Final” */
+  const RE_REV=/^\s*(\d+)\s*ª\s*PROVA\s+(\d)\s*X\s*(\d{2,4})\s*M\s+([A-Za-zÀ-ú]+)\s+(FEM|MASC|MIST)/i;
+  const RE_QQPROVA=/ª\s*PROVA/i;
+  const RE_SERIE=/^\s*(\d+)\s*ª\s*S[ÉE]RIE/i;
   const RE_T=/^\d{1,2}:\d{2}\.\d{2}$/;
   const provas=[]; let cur=null, serie=0, rec=null;
+  const ehRev=()=>!!(cur&&cur.tipo==='rev');
   const novoRec=()=>({serie:serie,raia:null,reg:null,nasc:null,nome:null,clube:null,inscricao:null});
-  const fechar=()=>{ if(cur&&rec&&rec.nome&&rec.reg)cur.inscritos.push(rec); rec=null; };
+  /* ⚠️ NO REVEZAMENTO O REGISTRO NÃO É OBRIGATÓRIO — E A RAIA PASSA A SER. Numa
+     prova individual o registro CBDA (5 a 7 dígitos) é o que garante que a
+     linha é de uma pessoa, e é também o que descarta o cabeçalho de página que
+     o pdf.js repete a cada folha (“Etapa: 1 Data: 30/05/2026” chega com letras
+     e vira um registro de nome “Etapa:”). A equipe de revezamento vem com um
+     código de inscrição que varia de federação para federação — com letra, sem
+     letra, ou sem nenhum —, então ali o filtro é a RAIA: equipe balizada tem
+     raia, cabeçalho de página não. Sem essa troca, afrouxar o registro para o
+     revezamento encheria a prova de lixo de cabeçalho. */
+  const fechar=()=>{ if(cur&&rec&&rec.nome&&(ehRev()?rec.raia!=null:rec.reg))cur.inscritos.push(rec); rec=null; };
   for(const raw of String(txt||'').split(/\r?\n/)){
     const l=String(raw).replace(/\s+$/,'');
     if(!l.trim())continue;
     if(comp.piscina==null){ const mp=l.match(/piscina\s+de\s+(\d{2})\s*metros/i);
       if(mp){ comp.piscina=(+mp[1]===50)?'LC50':'SC25';
         const mr=l.match(/(\d+)\s*raias/i); if(mr)comp.raias=+mr[1];
-        const md=l.match(/(\d{2}\/\d{2}\/\d{4})\s*[\u00e0a]\s*(\d{2}\/\d{2}\/\d{4})/);
+        const md=l.match(/(\d{2}\/\d{2}\/\d{4})\s*[àa]\s*(\d{2}\/\d{2}\/\d{4})/);
         if(md){comp.de=brParaISO(md[1]); comp.ate=brParaISO(md[2]);} } }
     if(comp.local==null){ const ml=l.match(/^\s*local:\s*(.+)$/i); if(ml)comp.local=ml[1].trim(); }
-    if(comp.nome==null&&/campeonato|torneio|copa|trof[e\u00e9]u|meeting/i.test(l)&&l.trim().length>12)
+    if(comp.nome==null&&/campeonato|torneio|copa|trof[eé]u|meeting/i.test(l)&&l.trim().length>12)
       comp.nome=l.replace(/\s{2,}/g,' ').trim();
+    const sexoDe=x=>{ const u=String(x||'').toUpperCase();
+      return u.slice(0,4)==='MIST'?'X':(u.slice(0,4)==='MASC'?'M':'F'); };
+    /* ⚠️ O REVEZAMENTO VEM ANTES DA PROVA INDIVIDUAL, e não é detalhe de ordem:
+       “4X50M” casaria com o padrão individual se ele fosse testado primeiro
+       (lendo “50M” e jogando fora o “4X”), e um 4x50 entraria como um 50 livre
+       com oito equipes inscritas. */
+    const mr2=l.match(RE_REV);
+    if(mr2){ fechar();
+      const md=l.match(/(\d{2}\/\d{2}\/\d{4})/);
+      const est=(BAL_ESTILOS.find(r=>r[0].test(mr2[4]))||[0,null])[1];
+      cur=est?{codigo:mr2[1],tipo:'rev',r:+mr2[2],d:+mr2[3],dist:(+mr2[2])*(+mr2[3]),
+        estilo:est,sexo:sexoDe(mr2[5]),data:md?brParaISO(md[1]):null,inscritos:[]}:null;
+      if(cur)provas.push(cur);
+      serie=0; continue; }
     const mp2=l.match(RE_PROVA);
     if(mp2){ fechar();
       const md=l.match(/(\d{2}\/\d{2}\/\d{4})/);
-      cur={codigo:mp2[1],dist:+mp2[2],estilo:(BAL_ESTILOS.find(r=>r[0].test(mp2[3]))||[0,null])[1],
-        sexo:mp2[4].toUpperCase().slice(0,4)==='MASC'?'M':'F',
-        data:md?brParaISO(md[1]):null,inscritos:[]};
+      cur={codigo:mp2[1],tipo:'ind',dist:+mp2[2],estilo:(BAL_ESTILOS.find(r=>r[0].test(mp2[3]))||[0,null])[1],
+        sexo:sexoDe(mp2[4]),data:md?brParaISO(md[1]):null,inscritos:[]};
       if(!cur.estilo)cur=null; else provas.push(cur);
       serie=0; continue; }
-    /* ⚠️ CABEÇALHO DE PROVA QUE NÃO CASOU TEM DE ZERAR O ATUAL. É o caso do
-       revezamento (“4X50M LIVRE”), que não bate com o padrão; sem zerar, as
-       equipes do revezamento entrariam como inscritos da prova ANTERIOR. */
+    /* cabeçalho de prova que nenhum dos dois padrões reconheceu (estilo que não
+       está no catálogo, por exemplo) tem de ZERAR o atual — senão os inscritos
+       dele entrariam na prova anterior */
     if(RE_QQPROVA.test(l)){ fechar(); cur=null; serie=0; continue; }
     const ms=l.match(RE_SERIE); if(ms){ fechar(); serie=+ms[1]; continue; }
     if(!cur)continue;
@@ -11111,17 +11450,19 @@ function parseBalizamentoSGE(txt){
        Os pedaços são separados por DOIS OU MAIS espaços, que é o que sobra da
        largura da coluna no PDF — e é também o que separa o nome do clube. */
     const toks=l.split(/\s{2,}/).map(x=>x.trim()).filter(Boolean);
+    const RE_REG=ehRev()?/^\d{4,7}[A-Za-z]?$/:/^\d{5,7}$/;
+    const RE_NASC=ehRev()?/^\d{4}$/:/^(19|20)\d{2}$/;
     for(let k=0;k<toks.length;k++){
       const t=toks[k];
       if(RE_T.test(t)){ if(rec){ rec.inscricao=/^99:99/.test(t)?null:parseTempo(t); fechar(); } continue; }
-      if(/^\d{1,2}$/.test(t)){ if(rec&&rec.reg)fechar(); rec=rec||novoRec(); rec.raia=+t; continue; }
-      if(/^\d{5,7}$/.test(t)){ if(rec&&rec.reg)fechar(); rec=rec||novoRec(); rec.reg=t; continue; }
-      if(/^(19|20)\d{2}$/.test(t)&&rec){ rec.nasc=+t; continue; }
-      if(/[A-Za-z\u00c0-\u00fa]/.test(t)){
+      if(/^\d{1,2}$/.test(t)){ if(rec&&(rec.reg||rec.nome))fechar(); rec=rec||novoRec(); rec.raia=+t; continue; }
+      if(RE_REG.test(t)&&!(rec&&rec.reg)){ rec=rec||novoRec(); rec.reg=t; continue; }
+      if(RE_NASC.test(t)&&rec){ rec.nasc=+t; continue; }
+      if(/[A-Za-zÀ-ú]/.test(t)){
         rec=rec||novoRec();
         /* o ÚLTIMO pedaço de texto do grupo é o clube; o que vem antes é o nome,
            que o pdf.js pode ter partido em dois (“BRUNO” + “BARBATO”) */
-        const resto=toks.slice(k).filter(x=>/[A-Za-z\u00c0-\u00fa]/.test(x)&&!RE_T.test(x));
+        const resto=toks.slice(k).filter(x=>/[A-Za-zÀ-ú]/.test(x)&&!RE_T.test(x));
         if(resto.length>=2){ rec.clube=resto[resto.length-1]; rec.nome=resto.slice(0,-1).join(' '); }
         else if(rec.nome)rec.clube=t; else rec.nome=t;
         k+=resto.length-1; continue;
@@ -11152,7 +11493,11 @@ function clubesDoBalizamento(provas){
   for(const p of (provas||[]))for(const i of (p.inscritos||[])){
     const c=String(i.clube||'').trim(); if(!c)continue;
     m[c]=m[c]||{clube:c,n:0,atletas:new Set()};
-    m[c].n++; m[c].atletas.add(i.nome);
+    m[c].n++;
+    /* ⚠️ EQUIPE DE REVEZAMENTO É UMA INSCRIÇÃO, NÃO UM ATLETA. “SEST SENAT/A3 A”
+       somada à contagem de atletas inflaria o número que o técnico usa para
+       reconhecer o clube dele nesta lista. */
+    if(p.tipo!=='rev')m[c].atletas.add(i.nome);
   }
   return Object.values(m).map(x=>({clube:x.clube,n:x.n,atletas:x.atletas.size}))
     .sort((a,b)=>b.n-a.n);
@@ -11162,8 +11507,9 @@ function clubesDoBalizamento(provas){
    nomes de campo (`reg`→`matr`, `clube`→`equipe`, `sexo`→`genero`). Sem ele o
    técnico importaria 334 inscrições de seis clubes para dentro da equipe dele. */
 function sgeParaIncorporar(provas){
-  return (provas||[]).map(p=>({codigo:p.codigo,dist:p.dist,estilo:p.estilo,
-    genero:p.sexo==='F'?'fem':'masc', data:p.data||null, categoria:'',
+  return (provas||[]).map(p=>({codigo:p.codigo,tipo:p.tipo||'ind',r:p.r||null,d:p.d||null,
+    dist:p.dist,estilo:p.estilo,
+    genero:p.sexo==='X'?'misto':(p.sexo==='F'?'fem':'masc'), data:p.data||null, categoria:'',
     inscritos:(p.inscritos||[]).map(i=>({serie:i.serie,raia:i.raia,nome:i.nome,
       matr:i.reg||null, equipe:i.clube||'', inscricao:i.inscricao}))}));
 }
@@ -11378,10 +11724,15 @@ async function incorporar(lista){
   await mutarComp(c=>{
     c.provas=c.provas||[];
     for(const p of lista){
-      const dist=+p.dist||50, estilo=p.estilo||'livre', genero=p.genero||'';
-      /* NÃO duplica: casa por CÓDIGO da prova, senão por dist+estilo+gênero */
-      let ex=c.provas.find(q=>(p.codigo&&q.codigo&&String(q.codigo)===String(p.codigo))||(q.dist===dist&&q.estilo===estilo&&(q.genero||'')===genero));
-      if(!ex){ ex={id:uid(),tipo:'ind',codigo:p.codigo||null,dist,estilo,genero,categoria:p.categoria||'',data:p.data||null,inscritos:[]}; c.provas.push(ex); }
+      const dist=+p.dist||50, estilo=p.estilo||'livre', genero=p.genero||'', tipo=p.tipo==='rev'?'rev':'ind';
+      /* ⚠️ UM 4x50m E UM 200m LIVRE TÊM A MESMA DISTÂNCIA. Sem o tipo na
+         comparação, o revezamento de 4x50 entraria como inscrições do 200 livre,
+         e as equipes virariam linhas de uma prova individual.
+         NÃO duplica: casa por CÓDIGO da prova, senão por tipo+dist+estilo+gênero */
+      let ex=c.provas.find(q=>((q.tipo||'ind')===tipo)&&((p.codigo&&q.codigo&&String(q.codigo)===String(p.codigo))||(q.dist===dist&&q.estilo===estilo&&(q.genero||'')===genero)));
+      if(!ex){ ex={id:uid(),tipo:tipo,codigo:p.codigo||null,dist,estilo,genero,categoria:p.categoria||'',data:p.data||null,inscritos:[]};
+        if(tipo==='rev'){ ex.r=+p.r||4; ex.d=+p.d||Math.round(dist/(+p.r||4)); }
+        c.provas.push(ex); }
       /* ⚠️ O DIA É DA PROVA, NÃO DA COMPETIÇÃO. Um estadual dura três dias e o
          balizamento diz a data de cada prova; sem guardar isso, as abas por dia
          não teriam como existir. Reimportar completa o que faltava, sem apagar. */
@@ -11392,7 +11743,12 @@ async function incorporar(lista){
         const nm=(i.nome||'').toLowerCase();
         if((i.matr&&jaMatr.has(i.matr))||(!i.matr&&jaNome.has(nm)))continue;   /* inscrito já existe */
         ex.inscritos.push({id:uid(),serie:+i.serie||1,raia:+i.raia||0,nome:i.nome||'',matr:i.matr||null,faixa:i.faixa||'',equipe:i.equipe||'',
-          inscricao:typeof i.inscricao==='string'?parseTempo(i.inscricao):(i.inscricao||null),atletaId:acharAtleta(i.nome),parciais:[]});
+          inscricao:typeof i.inscricao==='string'?parseTempo(i.inscricao):(i.inscricao||null),
+          /* ⚠️ “SEST SENAT/A3 A” NÃO É UMA PESSOA. Casar o nome da equipe de
+             revezamento com o elenco vincularia a prova ao primeiro atleta cujo
+             primeiro nome batesse — e os tempos da equipe iriam para o Marcas
+             dele. Quem nadou cada percurso entra depois, à mão, na grade. */
+          atletaId:tipo==='rev'?null:acharAtleta(i.nome),parciais:[],rev:tipo==='rev'?revVazio(ex):undefined});
         if(i.matr)jaMatr.add(i.matr); jaNome.add(nm);
       }
       ex.inscritos.sort((a,b)=>(a.serie-b.serie)||(a.raia-b.raia));
@@ -11742,62 +12098,56 @@ function telaCompAtleta(){
   }));
   return`
   <div class="row" style="margin:16px 0 4px"><button class="sm ghost" onclick="push();S.comp=null;S.provaSel=null;render()">‹ Competições</button></div>
-  <div><div class="eyebrow">${brData(c.data)} · ${esc(c.local||'')} · ${c.piscina}</div><h2>${esc(c.nome)}</h2></div>
+  <div><div class="eyebrow">${periodoComp(c)} · ${esc(c.local||'')} · ${c.piscina}</div><h2>${esc(c.nome)}</h2></div>
+  ${minhas.length?`<div class="eyebrow" style="margin-top:14px">minhas provas${info('Lançar os meus tempos',
+      `Toque na prova para abrir a grade — <b>os mesmos campos que o técnico vê</b>, com a sua raia e a sua linha apenas.`
+      +`<br><br>As passagens são <b>acumuladas</b>: cada campo é o cronômetro naquele ponto, e o último é o tempo final. Num 50m são os 25m e o final; de 100m em diante, de 50 em 50.`
+      +`<br><br>Grava ao sair do campo, sem botão. O técnico vê na hora, e você vê o que ele lançou.`)}</div>`:''}
   ${minhas.length?minhas.map(({p,i,ip,ii})=>{
-    const np=nPassagens(p,c.piscina),passo=passoDe(p,c.piscina);
+    /* ⚠️ A GRADE DO ATLETA E A DO TÉCNICO SÃO A MESMA, e tinham de ser desde o
+       começo: as duas escrevem em `i.parciais`. A folha do atleta usava
+       `nPassagens`/`passoDe` (a régua do TREINO: 25m no 100m, quatro campos) e
+       o painel do técnico usa `nPassComp`/`passoComp` (a régua da PROVA: 50m no
+       100m, dois campos). O mesmo vetor lido com duas réguas — o 50m do técnico
+       aparecia como 25m na tela do atleta. Agora há uma régua só. */
+    const np=passosDaProva(p),passo=passoComp(p.dist);
     const ps=(i.parciais||[]).filter(x=>x!=null);
     const tr=ps.map((v,k)=>k===0?v:v-ps[k-1]);
     const fin=ps.length>=np?ps[np-1]:(ps.length?ps[ps.length-1]:null);
     const dif=(fin&&i.inscricao)?fin-i.inscricao:null;
-    return`<div class="card">
-      <div class="row"><div><div class="eyebrow">${p.codigo?'Prova '+p.codigo:''} ${esc(p.categoria||'')}</div>
-        <h3>${nomeProva(p)}</h3></div><div class="grow"></div>
-        <div class="kpi" style="text-align:right"><div class="v">${fin?fmt(fin,true):'—'}</div>
-          <div class="l">${i.serie?'série '+i.serie:''} ${i.raia?'· raia '+i.raia:''}</div></div></div>
-      ${ps.length?`<div class="chips" style="margin-top:8px">${tr.map((t,k)=>`<span class="chip">${p.tipo==='rev'?(k+1)+'º':((k+1)*passo)+'m'} · ${fmt(t,true)}</span>`).join('')}</div>`:''}
-      ${dif!=null?`<div class="note ${dif<0?'ok':'warn'}" style="margin-top:10px">${dif<0?'Você baixou ':'Ficou '}<b>${fmt(Math.abs(dif),true)}</b> ${dif<0?'em relação à':'acima da'} inscrição de ${fmt(i.inscricao,true)}.</div>`:''}
-      <button class="${ps.length?'ghost':'primary'} full" style="margin-top:10px" onclick="abrirTempoCompEquipe(${ip},${ii})">${ps.length?'Editar meus tempos':'Lançar meus tempos'}</button>
-    </div>`}).join(''):`<div class="empty"><div class="big">Você não está inscrito</div>
+    const sub=[i.serie?'série '+i.serie:'',i.raia?'raia '+i.raia:'',
+      fin!=null?'<b>'+fmt(fin,true)+'</b>':(i.inscricao!=null?'tempo '+fmt(i.inscricao,true):'sem tempo')].filter(Boolean).join(' · ');
+    const corpo=`${gradeProva(c,ip,true)}
+      ${ps.length>1?`<div class="chips" style="margin-top:8px">${tr.map((t,k)=>`<span class="chip">${p.tipo==='rev'?(k+1)+'º':((k+1)*passo)+'m'} · ${fmt(t,true)}</span>`).join('')}</div>
+        <div class="xs muted" style="margin-top:4px">O tempo de cada trecho, calculado a partir das passagens.</div>`:''}
+      ${dif!=null?`<div class="note ${dif<0?'ok':'warn'}" style="margin-top:10px">${dif<0?'Você baixou ':'Ficou '}<b>${fmt(Math.abs(dif),true)}</b> ${dif<0?'em relação ao':'acima do'} tempo de inscrição de ${fmt(i.inscricao,true)}.</div>`:''}
+      ${ps.length?`<button class="ghost full" style="margin-top:10px;color:var(--clock)" onclick="apagarMeusTempos(${ip},${ii})">✕ Apagar os meus tempos desta prova</button>`:''}`;
+    return acc('cpa-'+p.id,`${p.codigo?p.codigo+'ª prova · ':''}${nomeProva(p)}${esc(p.categoria?' · '+p.categoria:'')}`,sub,corpo);
+  }).join(''):`<div class="empty"><div class="big">Você não está inscrito</div>
       <p class="small">Nenhuma prova desta competição está no seu nome.</p></div>`}
   ${minhas.length?`${S.pro?`<button class="primary full" onclick="consolidarMinhasMarcas(S.comp)">Consolidar meus tempos no Marcas</button>`:''}<button class="ghost full" style="margin-top:8px" onclick="compartilharMinhasProvas()">Compartilhar meus tempos</button><div style="height:20px"></div>`:''}`;
 }
-/* atleta lança/edita OS PRÓPRIOS tempos numa competição da EQUIPE (sem depender do técnico).
-   Grava no mesmo doc eq_<slug>_cmp_<id> — o técnico vê na hora. */
-function abrirTempoCompEquipe(ip,ii){
-  const c=S.comp,p=c.provas[ip],i=p.inscritos[ii]; if(!p||!i)return;
-  const passo=passoDe(p,c.piscina),np=nPassagens(p,c.piscina);
-  const ps=(i.parciais||[]).filter(x=>x!=null);
-  const campos=Array.from({length:np},(_,k)=>`<div class="field" style="margin:0"><label>${p.tipo==='rev'?(k+1)+'º':((k+1)*passo)+'m'}</label>
-    <input inputmode="decimal" id="te_${k}" placeholder="—" value="${ps[k]!=null?fmt(ps[k],true):''}"></div>`).join('');
-  sheet(`<h2>Meu tempo — ${nomeProva(p)}</h2>
-    <div class="small muted">${esc(c.nome)} · ${c.piscina}${i.serie?' · série '+i.serie:''}${i.raia?' · raia '+i.raia:''}${i.inscricao?' · inscrição '+fmt(i.inscricao,true):''}</div>
-    <div class="xs muted" style="margin-top:8px">Tempos <b>acumulados</b> em cada passagem (como no painel). O último = tempo final. Pode deixar em branco o que não pegou; se souber só o final, preencha só a última.</div>
-    <div class="grid2" style="margin-top:8px">${campos}</div>
-    <button class="primary full" style="margin-top:12px" onclick="salvarTempoCompEquipe(${ip},${ii})">Salvar</button>
-    <button class="ghost full" style="margin-top:8px" onclick="fecharSheet()">Cancelar</button>`);
-}
-async function salvarTempoCompEquipe(ip,ii){
-  const c=S.comp,p=c.provas[ip]; if(!p)return;
-  const np=nPassagens(p,c.piscina);
-  const arr=[]; for(let k=0;k<np;k++){const el=document.getElementById('te_'+k); arr.push((el&&el.value.trim())?parseTempo(el.value.trim()):null);}
-  let ant=null; for(const v of arr){ if(v!=null){ if(ant!=null&&v<ant)return toast('As parciais acumuladas devem crescer (cada passagem ≥ a anterior).'); ant=v; } }
-  const parc=arr.slice(); while(parc.length&&parc[parc.length-1]==null)parc.pop();
-  if(!parc.some(x=>x!=null))return toast('Informe ao menos o tempo final.');
-  await mutarComp(cc=>{ cc.provas[ip].inscritos[ii].parciais=parc; });
-  fecharSheet(); toast('Tempo salvo ✓'); render();
+/* ⚠️ O ATLETA APAGA SÓ A LINHA DELE. O botão de apagar da prova, no painel do
+   técnico, limpa a prova inteira — na tela do atleta isso apagaria o trabalho
+   de toda a equipe por um toque errado. */
+async function apagarMeusTempos(ip,ii){
+  const c=S.comp,p=c&&c.provas[ip],i=p&&p.inscritos[ii]; if(!i)return;
+  if(!confirm(`Apagar os seus tempos em ${nomeProva(p)}?\n\nNão se desfaz. O tempo de inscrição e a sua raia ficam.`))return;
+  await mutarComp(cc=>{ const q=cc.provas[ip], j=q&&q.inscritos[ii]; if(!j)return;
+    j.parciais=[]; if(j.rev)j.rev=j.rev.map(L=>({nome:(L&&L.nome)||'',t:[null,null]})); });
+  toast('Tempos apagados');
 }
 function compartilharMinhasProvas(){
-  const c=S.comp; let t=`*${c.nome}* — ${brData(c.data)}\n${S.u.nome}\n`;
+  const c=S.comp; let t=`*${c.nome}* — ${periodoComp(c)}\n${S.u.nome}\n`;
   c.provas.forEach(p=>p.inscritos.forEach(i=>{
     if(i.atletaId!==S.u.id)return;
-    const np=nPassagens(p,c.piscina),passo=passoDe(p,c.piscina);
+    const passo=passoComp(p.dist);
     const ps=(i.parciais||[]).filter(x=>x!=null); if(!ps.length)return;
     const tr=ps.map((v,k)=>k===0?v:v-ps[k-1]);
     t+=`\n${nomeProva(p)} — ${fmt(ps[ps.length-1],true)}\n  ${tr.map((x,k)=>`${p.tipo==='rev'?(k+1)+'º':((k+1)*passo)+'m'} ${fmt(x,true)}`).join(' · ')}`;
   }));
   enviar(t+`\n\n${APP_NOME} ${VER}`,S.tecnico?[{nome:S.tecnico.nome+' (técnico)',tel:S.tecnico.telefone}]:[]);
 }
-
 /* ---------- competições lançadas pelo próprio atleta ---------- */
 async function salvarUsuario(){ await DB.set(kUser(S.u.email),S.u); }
 function telaMinhaComp(){
@@ -12160,12 +12510,16 @@ function ordemDaSerie(lista){
 function sgeMinhasProvas(txt,nome){
   const toks=tokensNome(nome); if(!toks.length)return[];
   const r=parseBalizamentoSGE(txt); const out=[];
-  for(const p of r.provas)for(const i of (p.inscritos||[])){
+  for(const p of r.provas){
+    /* a lista de provas do atleta é individual: no revezamento o inscrito é a
+       EQUIPE, e o nome dele não está no arquivo */
+    if(p.tipo==='rev')continue;
+    for(const i of (p.inscritos||[])){
     const n=normNome(i.nome);
     if(!toks.every(t=>n.includes(t)))continue;
     out.push({id:uid(),dist:p.dist,estilo:p.estilo,serie:i.serie||null,raia:i.raia||null,
       inscricao:i.inscricao,codigo:p.codigo,data:p.data||null});
-  }
+  }}
   return out;
 }
 function hytekMinhasProvas(txt,nome){

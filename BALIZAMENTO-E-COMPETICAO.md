@@ -179,3 +179,47 @@ o clube — o que vem antes é o nome, que o pdf.js pode ter partido em dois.
 
 E o fixture do teste passou a ter **a forma que o pdf.js entrega**. Teste que
 exercita um formato que a produção não produz não testa nada.
+
+---
+
+## 7. O que a v2.19.28 mudou
+
+**A competição abria sozinha.** `carregarDados` tinha um `else` que, quando
+nenhuma competição estava aberta, carregava a primeira do índice. Essa função
+roda a cada sincronização — então a tela abria uma competição a cada poucos
+segundos, sem ninguém tocar em nada. Atualizar a que está aberta é certo;
+escolher uma por conta própria, não.
+
+**A grade do atleta e a do técnico eram duas.** As duas escrevem em
+`i.parciais`, mas a folha do atleta usava `nPassagens`/`passoDe` (a régua do
+TREINO: 25m no 100m, quatro campos) e o painel do técnico usa
+`nPassComp`/`passoComp` (a régua da PROVA: 50m no 100m, dois campos). O mesmo
+vetor lido com duas réguas. Agora é a mesma função nas duas telas,
+`gradeProva(c,ip,soEu)`, e com `soEu` ela mostra só a linha do próprio usuário.
+
+**Confirmar e apagar.** Os campos gravam ao sair, o que é certo na borda da
+piscina, mas não havia como dizer "esta prova está pronta" nem como desfazer
+uma prova digitada errada. O rodapé é do técnico: na tela do atleta ele
+apagaria o trabalho de toda a equipe. O atleta apaga só a linha dele.
+
+**Revezamento.** O cabeçalho `4X50M` não casava com o padrão da prova
+individual e as equipes caíam fora. Agora:
+
+- `RE_REV` é testada **antes** de `RE_PROVA` — senão "4X50M" casaria como um
+  50 livre, com oito equipes inscritas nele.
+- No revezamento o registro CBDA não é obrigatório (o código da equipe varia de
+  federação para federação) e quem descarta o cabeçalho de página repetido é a
+  **raia**: equipe balizada tem, cabeçalho não.
+- `incorporar` compara **tipo + distância**: um 4x50m e um 200m livre têm os
+  mesmos 200m, e sem o tipo as equipes entrariam como inscritas do 200 livre.
+- Equipe de revezamento não vira atleta: `atletaId` fica nulo, o elenco da
+  competição a ignora e a lista de clubes a conta como inscrição, não como
+  pessoa.
+- O tempo é **de cada nadador**, não acumulado: `i.rev[k] = {nome, t:[passagem,
+  percurso]}`, 25m e 50m num 4x50, 50m e 100m num 4x100. `i.parciais` continua
+  existindo como acumulado da equipe, derivado — é o que o resto do app lê.
+
+**Datas.** A competição passa a ter início e encerramento (`dataFim`), e o
+período vem preenchido do próprio balizamento quando o arquivo o traz. As
+competições que já existem editam as datas pelo botão **datas**, sem precisar
+apagar e recriar.
