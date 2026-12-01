@@ -597,3 +597,51 @@ As caixas são estreitas (42px), então o número ocupa menos espaço que o camp
 largo de antes — era a queixa do ajuste 1 da v2.19.31, que eu só tinha podido
 atender encolhendo a caixa, porque a **fonte** não pode descer de 16px sem o
 Safari do iPhone dar zoom na página ao tocar o campo.
+
+---
+
+## 20. O tempo final é a última passagem (v2.19.36)
+
+`i.parciais` é um vetor de passagens **acumuladas**: num 200m são 50/100/150/
+200, e o tempo da prova mora no índice 3. A importação de resultados fazia
+`parc = [tempo]` quando o PDF não trazia passagens — e o tempo caía no índice
+0, que é a **primeira** passagem:
+
+- um 50m com 25.39 aparecia como passagem dos 25m, com o campo do final vazio;
+- um 200m com 2:21.18 virava passagem dos 50m, e como a caixa dos 50m não tem
+  minuto (`casasTempo(50)` é só `seg`+`cent`), o número aparecia como **141.18**
+  — 141 segundos espremidos numa caixa de dois dígitos.
+
+Agora cada passagem vai para o índice da **metragem dela**
+(`idx = m/passo - 1`) e o tempo final para `np-1`. Num 400m onde a súmula traz
+só os 50m e os 200m, as duas entram nos índices 0 e 3 e o final no 7.
+
+`provaCompleta` passou a contar quem tem **tempo final**, não quem tem todas as
+passagens: o técnico que cravou só o final não fica com 0/8 na sanfona.
+
+---
+
+## 21. O tempo final na linha, as passagens numa folha (v2.19.36)
+
+A v2.19.35 pôs `min:seg.cent` de **cada** passagem na mesma linha. Resolveu a
+digitação e estragou o resto: no 100m já ficava apertado, no 200m a terceira
+passagem saía pela borda da tela e no 400m eram vinte e quatro caixas numa
+linha só.
+
+O que o técnico crava na borda é o **tempo final** — as passagens
+intermediárias de um 400 vêm da súmula, não do cronômetro dele. Então:
+
+- **na linha**, uma caixa de tempo só, a do final, com `min:seg.cent` do
+  tamanho da prova;
+- **em `passagens`**, uma folha com uma linha por passagem — as oito de um 400
+  cabem sem empurrar nada;
+- a tabela de **detalhe da prova** virou leitura: mostra as passagens e manda
+  digitar na mesma folha. Um lugar só escreve no mesmo vetor.
+
+### Tempo oficial não se digita
+
+O que veio da súmula (`i.oficial`) aparece como número, com a colocação e a
+etiqueta **oficial** — sem campo. Campo editável ali só convida a estragar o
+dado por engano, e conferir com ✓ o que a federação apurou não é trabalho de
+ninguém. Quando a importação errar, a saída é o **✕**: ele apaga **e destrava**,
+limpando `oficial`, `oficialTempo` e `colocacao`, e a linha volta a ter campo.

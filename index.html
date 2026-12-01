@@ -486,6 +486,10 @@ nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
 .cp-c .casas{gap:1px}
 .cp-c .casas input{width:42px!important;padding:6px 1px!important;min-height:36px;
   font-family:var(--mono)}
+/* a linha cujo tempo veio da súmula: número grande, sem campo */
+.cp-of{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto}
+.cp-of-t{font-family:var(--mono);font-weight:800;font-size:18px;letter-spacing:-.02em}
+.cp-pass{width:auto!important;padding:0 12px;min-height:34px;flex:0 0 auto}
 .cp-c>label{font-size:10.5px;opacity:.8}
 .cp-l .cp-raia{font-size:var(--t-small)}
 /* assinatura do documento: logo + nome, acima do título */
@@ -732,8 +736,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.35"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.35"></script>
+<script src="./persistencia-segura.js?v=v2.19.36"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.36"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -754,7 +758,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.35';
+const VER='v2.19.36';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -7860,9 +7864,10 @@ teste('competição','a grade do atleta é a do técnico, com a linha dele só',
     const tudo=gradeProva(c,0,false), meu=gradeProva(c,0,true);
     /* uma caixa de centésimo por passagem: é o jeito de contar grupos de
        campo agora que cada tempo tem duas ou três caixas */
-    a.eq((tudo.match(/id="cp-0-\d-\d_cent"/g)||[]).length,4,'o técnico vê os dois atletas, duas passagens cada');
-    a.eq((meu.match(/id="cp-0-\d-\d_cent"/g)||[]).length,2,'o atleta vê só a linha dele');
-    a.ok(/cp-0-0-0_/.test(meu)&&!/cp-0-1-/.test(meu),'e são os campos do índice certo — gravar na linha do vizinho seria pior que não ter campo');
+    /* um campo de tempo final por raia */
+    a.eq((tudo.match(/id="cpf-0-\d_cent"/g)||[]).length,2,'o técnico vê os dois atletas');
+    a.eq((meu.match(/id="cpf-0-\d_cent"/g)||[]).length,1,'o atleta vê só a linha dele');
+    a.ok(/cpf-0-0_/.test(meu)&&!/cpf-0-1_/.test(meu),'e é o campo do índice certo — gravar na linha do vizinho seria pior que não ter campo');
     a.ok(!/Outro Atleta/.test(meu),'o nome do outro não aparece');
     /* ⚠️ O BOTÃO DE APAGAR A PROVA É DO TÉCNICO. Na tela do atleta ele limparia
        os tempos de toda a equipe com um toque errado. */
@@ -8201,58 +8206,88 @@ teste('resultados','o PDF de resultados do SGE é outro documento, e agora é li
     'nome que não casa não traz nada — e é aí que o seletor de clube entra');
   a.ok(parseResultadosSGEEquipe(_RES_SGE,['CLUBE ALFA']).length>0,'nome que casa traz');
 });
-teste('competição','o tempo da prova se digita em casas, como no treino',async a=>{
-  /* ⚠️ UM CAMPO SÓ COM `inputmode="decimal"` NÃO SERVE PARA TEMPO DE PROVA. O
-     teclado do celular abre com dígitos e UM separador: o técnico tentando
-     lançar 1:08.96 só conseguia escrever 108.96, que o leitor entende como 108
-     segundos. O lançamento de treino já tinha resolvido isso com uma caixa por
-     unidade; a competição estava com o campo antigo. */
-  const bk=[S.comp,S.u,S.elenco,S.acc,window.mutarCompQuieto];
+teste('competição','na linha fica o tempo final; as passagens abrem numa folha',async a=>{
+  /* ⚠️ UMA CAIXA POR UNIDADE VEZES OITO PASSAGENS NÃO CABE EM TELA NENHUMA. A
+     primeira tentativa pôs `min:seg.cent` de CADA passagem na mesma linha: no
+     100m já ficava apertado, no 200m a terceira saía pela borda, no 400m eram
+     vinte e quatro caixas. O que o técnico crava na borda é o tempo FINAL; as
+     passagens intermediárias de um 400 vêm da súmula, não do cronômetro. */
+  const bk=[S.comp,S.u,S.elenco,S.acc,window.mutarCompQuieto,window.mutarComp,S.provaSel];
   const div=document.createElement('div');
   try{
-    S.u={id:'T1',nome:'Treinador',perfil:'tecnico',equipe:'alfa'}; S.elenco=[]; S.acc={};
+    S.u={id:'T1',nome:'Treinador',perfil:'tecnico',equipe:'alfa'}; S.elenco=[]; S.acc={}; S.provaSel=null;
     const p={id:'pz',tipo:'ind',codigo:'4',dist:100,estilo:'peito',
       inscritos:[{nome:'Atleta Um',matr:'1',serie:1,raia:3,inscricao:69510,parciais:[]}]};
-    const c={id:'cz',piscina:'SC25',provas:[p]};
+    const p4={id:'pq',tipo:'ind',codigo:'11',dist:400,estilo:'livre',
+      inscritos:[{nome:'Atleta Dois',matr:'2',serie:1,raia:1,parciais:[]}]};
+    const c={id:'cz',piscina:'SC25',provas:[p,p4]};
     S.comp=c;
     window.mutarCompQuieto=async fn=>{ fn(S.comp); };
+    window.mutarComp=async fn=>{ fn(S.comp); };
     div.innerHTML=gradeProva(c,0,false);
     document.body.appendChild(div);
-    /* ⚠️ QUANTAS CAIXAS APARECEM DEPENDE DA PASSAGEM, não da prova: nos 50m de
-       um 100 não existe minuto; nos 100m, existe. */
-    a.ok(!document.getElementById('cp-0-0-0_min'),'a passagem dos 50m não tem caixa de minuto');
-    a.ok(!!document.getElementById('cp-0-0-0_s')&&!!document.getElementById('cp-0-0-0_cent'),
-      'tem segundo e centésimo');
-    a.ok(!!document.getElementById('cp-0-0-1_min'),'a dos 100m tem minuto');
-    /* 50m: 31.83 */
-    document.getElementById('cp-0-0-0_s').value='31';
-    document.getElementById('cp-0-0-0_cent').value='83';
-    await setParcialCampo(0,0,0,50);
-    /* 100m: 1:08.96 — o que era impossível de digitar antes */
-    document.getElementById('cp-0-0-1_min').value='1';
-    document.getElementById('cp-0-0-1_s').value='08';
-    document.getElementById('cp-0-0-1_cent').value='96';
-    await setParcialCampo(0,0,1,100);
-    a.eq(S.comp.provas[0].inscritos[0].parciais,[31830,68960],'os dois tempos entram em ms');
-    a.eq(fmt(68960,true),'1:08.96','e voltam como minuto e segundo');
-    /* a caixa vazia apaga o tempo, em vez de gravar zero */
-    document.getElementById('cp-0-0-1_min').value='';
-    document.getElementById('cp-0-0-1_s').value='';
-    document.getElementById('cp-0-0-1_cent').value='';
-    await setParcialCampo(0,0,1,100);
-    a.eq(S.comp.provas[0].inscritos[0].parciais,[31830],'campo limpo tira a passagem');
-    /* ⚠️ O PONTO PULA DE CAIXA, porque quem digita "1.08.96" de hábito não vai
-       parar de digitar assim na beira da piscina. */
-    const el=document.getElementById('cp-0-0-1_min'); el.value='1.'; avancaCasa(el);
-    a.eq(document.activeElement&&document.activeElement.id,'cp-0-0-1_s','o ponto leva para o segundo');
-    a.eq(el.value,'1','e o ponto não vira dígito');
-    /* ⚠️ "1:06.8" É OITO DÉCIMOS, como todo mundo escreve tempo */
-    const ce=document.getElementById('cp-0-0-1_cent'); ce.value='8'; fechaCent(ce);
-    a.eq(ce.value,'80','um dígito no centésimo fecha com zero à direita');
+    /* um grupo de caixas por LINHA, não por passagem */
+    a.eq((div.innerHTML.match(/id="cpf?-0-0[^"]*_cent"/g)||[]).length,1,'uma caixa de tempo por raia');
+    a.ok(!!document.getElementById('cpf-0-0_min'),'o 100m tem caixa de minuto');
+    a.ok(/abrirPassagensComp\(0,0\)/.test(div.innerHTML),'e um atalho para as passagens');
+    /* 1:08.96 — o que era impossível de digitar no campo único de antes */
+    document.getElementById('cpf-0-0_min').value='1';
+    document.getElementById('cpf-0-0_s').value='08';
+    document.getElementById('cpf-0-0_cent').value='96';
+    await setFinalComp(0,0);
+    /* ⚠️ O FINAL É A ÚLTIMA PASSAGEM, NUNCA A PRIMEIRA. Era isso que punha o
+       tempo da prova no campo dos 25m de um 50, e o 2:21.18 de um 200 na
+       passagem dos 50m — onde aparecia como “141.18”. */
+    a.eq(S.comp.provas[0].inscritos[0].parciais,[null,68960],'o final entra no último índice');
+    a.eq(tempoFinalComp(p,p.inscritos[0]),68960,'e é o tempo final da prova');
+    a.eq(provaCompleta(p),1,'com o final, a raia conta como lançada');
+    /* a folha de passagens: uma linha por passagem, inclusive num 400 */
+    abrirPassagensComp(1,0);
+    await new Promise(r=>setTimeout(r,60));
+    a.ok(!!document.getElementById('pg-7_cent'),'o 400m abre as oito passagens');
+    a.ok(!!document.getElementById('pg-0_s')&&!document.getElementById('pg-0_min'),
+      'a dos 50m não tem minuto');
+    document.getElementById('pg-0_s').value='36'; document.getElementById('pg-0_cent').value='88';
+    document.getElementById('pg-7_min').value='5'; document.getElementById('pg-7_s').value='30';
+    document.getElementById('pg-7_cent').value='00';
+    await salvarPassagensComp(1,0);
+    const pc=S.comp.provas[1].inscritos[0].parciais;
+    a.eq(pc.length,8,'as oito posições existem');
+    a.eq(pc[0],36880,'a dos 50m no índice 0');
+    a.eq(pc[7],330000,'e o final no índice 7');
+    a.eq(pc[3],null,'o que não foi pego fica em branco');
+    /* ⚠️ PASSAGEM ACUMULADA NÃO ANDA PARA TRÁS */
+    document.getElementById('pg-7_min').value=''; document.getElementById('pg-7_s').value='10';
+    document.getElementById('pg-7_cent').value='00';
+    await salvarPassagensComp(1,0);
+    a.eq(S.comp.provas[1].inscritos[0].parciais[7],330000,'final menor que a passagem é recusado');
   } finally {
     try{ document.body.removeChild(div); }catch(_){}
-    S.comp=bk[0]; S.u=bk[1]; S.elenco=bk[2]; S.acc=bk[3]; window.mutarCompQuieto=bk[4];
+    try{ fecharSheet(); }catch(_){}
+    S.comp=bk[0]; S.u=bk[1]; S.elenco=bk[2]; S.acc=bk[3];
+    window.mutarCompQuieto=bk[4]; window.mutarComp=bk[5]; S.provaSel=bk[6];
   }
+});
+teste('competição','tempo que veio da súmula não se digita, e o ✕ destrava',async a=>{
+  /* ⚠️ O QUE VEIO DA SÚMULA É O QUE VALEU NA PISCINA. Campo editável ali só
+     convida a estragar o dado por engano. A saída, quando a importação errar,
+     é o ✕: ele apaga E destrava, devolvendo o campo. */
+  const bk=[S.comp,S.u,S.elenco,S.acc];
+  try{
+    S.u={id:'T1',nome:'Treinador',perfil:'tecnico',equipe:'alfa'}; S.elenco=[]; S.acc={};
+    const p={id:'po',tipo:'ind',codigo:'2',dist:50,estilo:'livre',
+      inscritos:[{nome:'Atleta Um',matr:'1',serie:4,raia:6,inscricao:31580,
+        parciais:[null,25390],oficial:true,oficialTempo:25390,colocacao:'1º'}]};
+    const c={id:'co',piscina:'SC25',provas:[p]};
+    S.comp=c;
+    const h=gradeProva(c,0,false);
+    a.ok(!/id="cpf-0-0/.test(h),'a linha oficial não tem campo de tempo');
+    a.ok(h.indexOf('25.39')>=0,'mostra o tempo');
+    a.ok(h.indexOf('1º')>=0,'e a colocação');
+    a.ok(/limparLinhaComp\(0,0\)/.test(h),'e o ✕, que apaga e destrava');
+    a.ok(!/confirmarLinhaComp\(0,0\)/.test(h),'sem ✓: conferir o que a súmula diz não é trabalho de ninguém');
+    a.eq(tempoFinalComp(p,p.inscritos[0]),25390,'o final é o da súmula');
+  } finally { S.comp=bk[0]; S.u=bk[1]; S.elenco=bk[2]; S.acc=bk[3]; }
 });
 teste('extrato','o veredito do mês cobre o caso mais comum de todos',a=>{
   /* ⚠️ FALTAVA O RAMO DE “MAIS FAVORÁVEIS QUE CONTRÁRIOS, SEM SER UNÂNIME”, e
@@ -11441,9 +11476,21 @@ function passosDaProva(p){
   if(p.tipo==='rev')return revLegs(p);
   return nPassComp(p.dist);
 }
+/* ⚠️ O TEMPO FINAL É A ÚLTIMA PASSAGEM, NUNCA A PRIMEIRA. `i.parciais` é um
+   vetor de passagens acumuladas: num 200m são 50/100/150/200, e o tempo da
+   prova mora no índice 3. A importação de resultados fazia `parc=[tempo]`
+   quando o PDF não trazia passagens — e o 2:21.18 do 200 livre entrava como
+   passagem dos 50m, aparecendo na tela como “141.18” (141 segundos na caixa
+   que não tem minuto). O mesmo acontecia com todo 50m: o tempo da prova caía
+   no campo dos 25m. */
+function tempoFinalComp(p,i){
+  if(!i)return null;
+  if(i.oficialTempo!=null)return i.oficialTempo;
+  const np=passosDaProva(p), a=i.parciais||[];
+  return a[np-1]!=null?a[np-1]:null;
+}
 function provaCompleta(p){
-  const np=passosDaProva(p);
-  return (p.inscritos||[]).filter(i=>((i.parciais||[]).filter(x=>x!=null).length)>=np).length;
+  return (p&&p.inscritos||[]).filter(i=>tempoFinalComp(p,i)!=null).length;
 }
 /* ⚠️ NO REVEZAMENTO O TEMPO É DE CADA NADADOR, NÃO ACUMULADO. Quem está na borda
    crava a passagem e o percurso de cada um que entra na água; somar os quatro é
@@ -11515,10 +11562,7 @@ function atualizarContadorProva(ip){
    Quantas caixas aparecem depende da distância DA PASSAGEM: nos 25m de um 50
    não existe minuto; nos 350m de um 400, existe.
 
-   `setParcialCampo` lê as caixas; `setParcialComp` grava o valor em ms. */
-function setParcialCampo(ip,ii,k,m){
-  return setParcialComp(ip,ii,k,lerTempoCasas(`cp-${ip}-${ii}-${k}`,m,false));
-}
+   `setFinalComp` lê a caixa do final; `setParcialComp` grava o valor em ms. */
 async function setParcialComp(ip,ii,k,v){
   if(v!=null&&(typeof v!=='number'||isNaN(v)))v=parseTempo(String(v));
   await mutarCompQuieto(c=>{
@@ -11574,14 +11618,16 @@ function caixasDe(base){
 function limparCaixas(base){ for(const el of caixasDe(base)){ el.value=''; el.style.borderColor=''; } }
 function marcarParciaisTortas(ip,ii){
   const p=(S.comp.provas||[])[ip]; const i=p&&(p.inscritos||[])[ii]; if(!i)return;
-  const ar=i.parciais||[]; let ant=null;
-  for(let k=0;k<ar.length;k++){
-    const els=caixasDe(`cp-${ip}-${ii}-${k}`);
-    if(!els.length)continue;
-    const torto=ar[k]!=null&&ant!=null&&ar[k]<=ant;
-    for(const el of els){ el.style.borderColor=torto?'var(--clock)':'';
-      el.title=torto?'As passagens são acumuladas: cada uma deve ser maior que a anterior.':''; }
-    if(ar[k]!=null)ant=ar[k];
+  /* ⚠️ NA GRADE SÓ EXISTE O CAMPO DO FINAL. A marcação de passagem torta vive
+     na folha de passagens, onde elas são digitadas; aqui resta conferir se o
+     final é menor que alguma passagem anterior, que é impossível. */
+  const ar=i.parciais||[], np=passosDaProva(p);
+  const antes=ar.slice(0,np-1).filter(x=>x!=null);
+  const fin=ar[np-1];
+  const torto=fin!=null&&antes.length&&fin<=Math.max.apply(null,antes);
+  for(const el of caixasDe(`cpf-${ip}-${ii}`)){
+    el.style.borderColor=torto?'var(--clock)':'';
+    el.title=torto?'O tempo final tem de ser maior que as passagens anteriores.':'';
   }
 }
 /* ⚠️ O ✓ É DE UM ATLETA, NÃO DA PROVA INTEIRA. A primeira versão tinha um botão
@@ -11633,11 +11679,15 @@ async function limparLinhaComp(ip,ii){
   if(!confirm(`Apagar o tempo de ${i.nome||'quem está nesta raia'}?\n\nNão se desfaz. A raia e o tempo de inscrição ficam.`))return;
   await mutarCompQuieto(c=>{ const q=(c.provas||[])[ip], j=q&&(q.inscritos||[])[ii]; if(!j)return;
     j.parciais=[]; j.conf=null;
+    /* ⚠️ APAGAR É TAMBÉM DESTRAVAR. Sem limpar a marca de oficial, a linha
+       ficaria travada mostrando “—” para sempre, sem campo para digitar. */
+    j.oficial=false; j.oficialTempo=null; j.colocacao=null;
     if(j.rev)j.rev=j.rev.map(L=>({nome:(L&&L.nome)||'',t:[null,null]})); });
   /* limpa os campos na mão, pelo mesmo motivo de não redesenhar */
-  const n=p.tipo==='rev'?revLegs(p)*2:nPassComp(p.dist);
-  for(let k=0;k<n;k++)limparCaixas(p.tipo==='rev'
-    ?`rv-${ip}-${ii}-${Math.floor(k/2)}-${k%2}`:`cp-${ip}-${ii}-${k}`);
+  if(p.tipo==='rev'){ for(let k=0;k<revLegs(p);k++)for(let j=0;j<2;j++)limparCaixas(`rv-${ip}-${ii}-${k}-${j}`); }
+  else limparCaixas(`cpf-${ip}-${ii}`);
+  /* a linha oficial não tinha campo nenhum: só o render a traz de volta */
+  if(p.inscritos&&p.inscritos[ii]&&!document.getElementById(`cpf-${ip}-${ii}_cent`))render();
   const tt=document.getElementById(`rvt-${ip}-${ii}`); if(tt)tt.innerHTML='';
   pintarLinhaComp(ip,ii);
   toast('Tempo apagado');
@@ -11675,21 +11725,27 @@ async function apagarTemposProva(ip){
     const q=(c.provas||[])[ip]; if(!q)return;
     for(const i of (q.inscritos||[])){
       i.parciais=[]; i.conf=null;
+      i.oficial=false; i.oficialTempo=null; i.colocacao=null;
       if(i.rev)i.rev=i.rev.map(L=>({nome:(L&&L.nome)||'',t:[null,null]}));
     }
   });
   toast('Tempos apagados');
 }
-/* A grade de uma prova: séries, raias e um campo por passagem. É a planilha que
-   o técnico já desenhava à mão na beira da piscina. Com `soEu`, mostra apenas as
-   linhas do próprio usuário — é a mesma grade na tela do atleta.
+/* A grade de uma prova: uma linha por raia, com o TEMPO FINAL à mão e as
+   passagens atrás de um toque. Com `soEu`, mostra apenas as linhas do próprio
+   usuário — é a mesma grade na tela do atleta.
 
-   ⚠️ NADA DE `min-width:max-content` AQUI. A primeira versão era uma tabela com
-   rolagem horizontal, e no celular um nome como “ALESSANDRA GOMES FRAZAO”
-   esticava a linha inteira: a coluna dos 50m ficava fora da tela, e o técnico
-   tinha de rolar de lado a cada atleta. A linha agora QUEBRA: num monitor o
-   nome e os campos ficam lado a lado, num celular os campos descem para a
-   segunda linha, e nada sai da tela. */
+   ⚠️ UMA CAIXA POR UNIDADE VEZES OITO PASSAGENS NÃO CABE EM TELA NENHUMA. A
+   versão anterior punha `min:seg.cent` de CADA passagem na mesma linha: no
+   100m já ficava apertado, no 200m a terceira passagem saía pela borda e no
+   400m eram vinte e quatro caixas numa linha só.
+
+   O que o técnico crava na borda é o TEMPO FINAL — as passagens intermediárias
+   de um 400 vêm da súmula, não do cronômetro dele. Então o final fica na
+   linha, numa caixa só, e as passagens abrem numa folha com uma linha cada.
+
+   ⚠️ NADA DE `min-width:max-content`: a linha QUEBRA. Num monitor o nome e os
+   campos ficam lado a lado; num celular os campos descem. Sem rolagem lateral. */
 function gradeProva(c,ip,soEu){
   const p=(c.provas||[])[ip]; if(!p)return '';
   /* o rodapé de apagar a prova é do técnico: na tela do atleta ele apagaria
@@ -11702,29 +11758,92 @@ function gradeProva(c,ip,soEu){
   const porSerie={};
   alvos.forEach(o=>{ const sn=+o.i.serie||1; (porSerie[sn]=porSerie[sn]||[]).push(o); });
   const series=Object.keys(porSerie).map(Number).sort((a,b)=>a-b);
-  const cols=Array.from({length:np},(_,k)=>(k+1)*passo);
   const linha=(o)=>{
     const i=o.i, ii=o.ii;
-    const temTempo=(i.parciais||[]).some(x=>x!=null);
+    const fin=tempoFinalComp(p,i);
+    const ps=(i.parciais||[]);
+    const nPass=ps.filter(x=>x!=null).length;
+    const temTempo=fin!=null||nPass>0;
+    /* ⚠️ TEMPO OFICIAL NÃO SE DIGITA. O que veio da súmula é o que valeu na
+       piscina; campo editável ali só convida a estragar o dado por engano. A
+       saída, quando a importação errar, é o ✕: ele apaga E destrava. */
+    const of=!!i.oficial;
     return`<div class="cp-l">
       <div class="cp-at">
         <span class="cp-raia">${i.raia||'—'}</span>
         <span class="cp-nome"><b>${esc(i.nome||'')}</b>
-          <span class="xs muted" id="cps-${ip}-${ii}">${i.conf?'<b style="color:var(--ok)">conferido ✓</b>'
-            :(i.inscricao!=null?'tempo '+fmt(i.inscricao,true):'sem tempo')}</span></span>
+          <span class="xs muted" id="cps-${ip}-${ii}">${linhaStatusComp(p,i)}</span></span>
       </div>
-      <div class="cp-tt">
-        ${cols.map((m,k)=>`<span class="cp-c"><label class="xs muted">${m}m</label>
-          <span onchange="setParcialCampo(${ip},${ii},${k},${m})">${
-            campoTempoCasas(`cp-${ip}-${ii}-${k}`,(i.parciais||[])[k],m,false)}</span></span>`).join('')}
-        <span class="cp-c"><label class="xs muted">&nbsp;</label>
-          <span style="display:flex;gap:5px">${botoesLinhaComp(ip,ii,!!i.conf,temTempo)}</span></span>
-      </div>
+      ${of?`<div class="cp-of">
+          <span class="cp-of-t">${fin!=null?fmt(fin,true):'—'}</span>
+          ${i.colocacao?`<span class="tag o">${esc(String(i.colocacao))}</span>`:''}
+          <button class="sm" id="cpno-${ip}-${ii}" title="apagar e destravar"
+            style="width:auto;padding:0 11px;min-height:36px;font-weight:800;border:1px solid var(--clock);border-radius:10px;background:transparent;color:var(--clock)"
+            onclick="limparLinhaComp(${ip},${ii})">✕</button>
+        </div>`
+        :`<div class="cp-tt">
+          <span class="cp-c"><label class="xs muted">${np>1?'tempo final':passo+'m'}</label>
+            <span onchange="setFinalComp(${ip},${ii})">${campoTempoCasas(`cpf-${ip}-${ii}`,fin,p.dist,false)}</span></span>
+          <span class="cp-c"><label class="xs muted">&nbsp;</label>
+            <span style="display:flex;gap:5px">${botoesLinhaComp(ip,ii,!!i.conf,temTempo)}</span></span>
+        </div>
+        ${np>1?`<button class="sm ghost cp-pass" onclick="abrirPassagensComp(${ip},${ii})">${
+          nPass>1?`passagens · ${nPass} de ${np}`:'+ passagens'}</button>`:''}`}
     </div>`;};
   return`${series.map(sn=>`<div class="eyebrow" style="margin:10px 0 1px">${sn}ª série</div>
       ${porSerie[sn].sort((a,b)=>(a.i.raia||0)-(b.i.raia||0)).map(linha).join('')}`).join('')}
-  <div class="xs muted" style="margin-top:8px">Tempos <b>acumulados</b>: cada passagem é o cronômetro naquele ponto, e a última é o tempo final. Grava ao sair do campo; o <b style="color:var(--ok)">✓</b> é a sua conferência e o <b style="color:var(--clock)">✕</b> apaga aquela raia.</div>
+  <div class="xs muted" style="margin-top:8px">${(p.inscritos||[]).some(i=>i.oficial)
+    ?'Os tempos marcados como <b>oficiais</b> vieram da súmula e não se digitam. O <b style="color:var(--clock)">✕</b> apaga e destrava a raia.'
+    :`Na linha fica o <b>tempo final</b>. ${np>1?'As passagens de '+passo+' em '+passo+'m abrem em <b>passagens</b>.':''} Grava ao sair do campo; o <b style="color:var(--ok)">✓</b> é a sua conferência e o <b style="color:var(--clock)">✕</b> apaga aquela raia.`}</div>
   ${soEu?'':rodapeProva(ip)}`;
+}
+function linhaStatusComp(p,i){
+  if(i.conf)return '<b style="color:var(--ok)">conferido ✓</b>';
+  if(i.oficial)return '<b style="color:var(--rope)">oficial</b>';
+  return i.inscricao!=null?'tempo '+fmt(i.inscricao,true):'sem tempo';
+}
+/* ⚠️ O FINAL ENTRA NO ÚLTIMO ÍNDICE, e as passagens que já estavam ficam. */
+async function setFinalComp(ip,ii){
+  const p=(S.comp&&S.comp.provas||[])[ip]; if(!p)return;
+  const np=passosDaProva(p);
+  await setParcialComp(ip,ii,np-1,lerTempoCasas(`cpf-${ip}-${ii}`,p.dist,false));
+}
+/* as passagens intermediárias: uma linha cada, numa folha. É onde cabem as
+   oito de um 400 sem empurrar nada para fora da tela. */
+function abrirPassagensComp(ip,ii){
+  const c=S.comp, p=c&&c.provas[ip], i=p&&p.inscritos[ii]; if(!i)return;
+  const np=passosDaProva(p), passo=passoComp(p.dist);
+  const campos=Array.from({length:np},(_,k)=>{
+    const m=(k+1)*passo;
+    return`<div class="row" style="gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)">
+      <span class="grow"><b>${m}m</b>${k===np-1?'<span class="xs muted"> · tempo final</span>':''}</span>
+      ${campoTempoCasas(`pg-${k}`,(i.parciais||[])[k],m,false)}</div>`;
+  }).join('');
+  sheet(`<h2>Passagens — ${esc(prim(i.nome))}</h2>
+    <div class="small muted">${nomeProva(p)}${i.serie?' · série '+i.serie:''}${i.raia?' · raia '+i.raia:''}</div>
+    <div class="xs muted" style="margin-top:8px">Tempos <b>acumulados</b>: cada campo é o cronômetro naquele ponto, não o trecho. Deixe em branco o que não pegou.</div>
+    <div style="margin-top:6px">${campos}</div>
+    <button class="primary full" style="margin-top:12px" onclick="salvarPassagensComp(${ip},${ii})">Salvar</button>
+    <button class="ghost full" style="margin-top:8px" onclick="fecharSheet()">Cancelar</button>`);
+}
+async function salvarPassagensComp(ip,ii){
+  const p=(S.comp&&S.comp.provas||[])[ip]; if(!p)return;
+  const np=passosDaProva(p), passo=passoComp(p.dist);
+  const arr=[]; for(let k=0;k<np;k++)arr.push(lerTempoCasas(`pg-${k}`,(k+1)*passo,false));
+  let ant=null;
+  for(const v of arr){ if(v==null)continue;
+    if(ant!=null&&v<=ant)return toast('As passagens são acumuladas: cada uma tem de ser maior que a anterior.');
+    ant=v; }
+  await mutarComp(c=>{
+    const j=c.provas[ip]&&c.provas[ip].inscritos[ii]; if(!j)return;
+    j.parciais=arr.slice();
+    while(j.parciais.length&&j.parciais[j.parciais.length-1]==null)j.parciais.pop();
+    j.conf=null;
+  });
+  /* no painel de detalhe o atleta PRO lança no próprio Marcas, como já fazia;
+     a regra do servidor continua recusando que outro grave por ele */
+  if(S.provaSel===ip)try{ await gravarResultadoPro(ii); }catch(_){}
+  fecharSheet(); toast('Passagens salvas');
 }
 /* ⚠️ A GRADE DO REVEZAMENTO NÃO É UMA LINHA, SÃO QUATRO. No balizamento o
    inscrito é a EQUIPE e os nadadores só se decidem na hora — às vezes na borda,
@@ -12553,13 +12672,23 @@ async function incorporarResultados(resProvas){
       let p=(rp.codigo&&c.provas.find(x=>x.codigo&&String(x.codigo)===String(rp.codigo)))
           || c.provas.find(x=>+x.dist===+rp.dist&&x.estilo===rp.estilo&&(!x.genero||!rp.genero||x.genero===rp.genero));
       if(!p){p={id:uid(),tipo:'ind',codigo:rp.codigo||null,dist:+rp.dist,estilo:rp.estilo,genero:rp.genero||'',categoria:'',inscritos:[]};c.provas.push(p);}
+      /* ⚠️ A PASSAGEM VAI PARA O ÍNDICE DA METRAGEM DELA, e o tempo final para o
+         ÚLTIMO. Antes era posicional: sem passagens no PDF, `parc=[tempo]` punha
+         o tempo da prova no campo dos 25m de um 50 — e o 2:21.18 de um 200
+         virava a passagem dos 50m, exibida como “141.18”. */
+      const npP=passosDaProva(p), passoP=passoComp(p.dist);
       for(const ri of rp.inscritos){
-        let parc=(ri.splits&&ri.splits.length)?ri.splits.map(s=>s.t):[];
-        if(ri.tempo!=null){ if(!parc.length)parc=[ri.tempo]; else parc[parc.length-1]=ri.tempo; }
+        let parc=Array.from({length:npP},()=>null);
+        for(const sp of (ri.splits||[])){
+          const idx=Math.round((+sp.m||0)/passoP)-1;
+          if(idx>=0&&idx<npP&&sp.t!=null)parc[idx]=sp.t;
+        }
+        if(ri.tempo!=null)parc[npP-1]=ri.tempo;
+        while(parc.length&&parc[parc.length-1]==null)parc.pop();
         let ins=p.inscritos.find(x=>x.matr&&ri.matr&&String(x.matr)===String(ri.matr))
              || p.inscritos.find(x=>(x.nome||'').toLowerCase()===ri.nome.toLowerCase());
         if(!ins){ins={id:uid(),serie:0,raia:0,nome:ri.nome,matr:ri.matr,faixa:'',equipe:ri.equipe||'',inscricao:null,atletaId:acharAtleta(ri.nome),parciais:[]};p.inscritos.push(ins);}
-        if(ri.tempo!=null)ins.parciais=parc;
+        if(ri.tempo!=null||parc.some(x=>x!=null))ins.parciais=parc;
         ins.oficialTempo=ri.tempo; ins.colocacao=ri.colocacao; ins.oficial=true;
       }
     }
@@ -12816,11 +12945,16 @@ function telaProvaDetalhe(){
         const dif=(fin&&i.inscricao)?fin-i.inscricao:null;
         return`<tr><td class="n"><b>${i.raia||'—'}</b></td>
           <td class="nome">${esc(prim(i.nome))}<div class="xs muted" style="font-weight:400">${esc(i.equipe||'')}</div>
-            <button class="sm ghost" style="width:auto;min-height:0;padding:2px 7px;margin-top:3px;font-size:11px" onclick="abrirParciaisInscrito(${ix})">colar parciais</button></td>
-          ${cols.map((_,k)=>{ const m=p.tipo==='rev'?(k+1)*(+p.d||50):(k+1)*passo;
-            return`<td><span onchange="setParcialCasas(${ix},${k},${m})">${
-              campoTempoCasas(`pd-${ix}-${k}`,ps[k],m,false)}</span>
-            ${k>0&&ps[k]!=null&&ps[k-1]!=null?`<div class="xs t" style="color:var(--water)">${fmt(ps[k]-ps[k-1],true)}</div>`:''}</td>`}).join('')}
+            <div class="row" style="gap:4px;margin-top:3px">
+              ${p.tipo!=='rev'?`<button class="sm" style="width:auto;min-height:0;padding:3px 9px;font-size:11px" onclick="abrirPassagensComp(${S.provaSel},${ix})">lançar</button>`:''}
+              <button class="sm ghost" style="width:auto;min-height:0;padding:3px 7px;font-size:11px" onclick="abrirParciaisInscrito(${ix})">colar</button>
+            </div></td>
+          ${/* ⚠️ ESTA TABELA MOSTRA, NÃO DIGITA. Oito colunas de min:seg.cent num
+               400m não cabem em tela nenhuma — foi o que estragou a grade antes.
+               Quem digita é a folha de passagens, uma linha por passagem, e ela
+               é a MESMA da grade: um lugar só para o mesmo vetor. */''}
+          ${cols.map((_,k)=>`<td class="n">${ps[k]!=null?fmt(ps[k],true):'<span class="muted">—</span>'}
+            ${k>0&&ps[k]!=null&&ps[k-1]!=null?`<div class="xs t" style="color:var(--water)">${fmt(ps[k]-ps[k-1],true)}</div>`:''}</td>`).join('')}
           <td class="n" style="color:${dif==null?'inherit':(dif<0?'var(--ok)':'var(--clock)')}">${dif==null?'—':(dif<0?'':'+')+fmt(dif,true)}</td></tr>`}).join('')}
       </tbody></table></div>`}).join(''):
     `<div class="empty"><div class="big">Sem inscritos</div><p class="small">Inclua os atletas desta prova.</p></div>`}
@@ -12866,15 +13000,6 @@ async function salvarParciaisInscrito(ix,dist,np){
   await mutarComp(c=>{ c.provas[ip].inscritos[ix].parciais=p.acumuladas.slice(); });
   await gravarResultadoPro(ix);
   fecharSheet(); toast('Parciais salvas · '+fmt(p.total,true)); render();
-}
-/* a tela de detalhe lê as mesmas caixas de min:seg.cent da grade */
-function setParcialCasas(ix,k,m){ return setParcial(ix,k,lerTempoCasas(`pd-${ix}-${k}`,m,false)); }
-async function setParcial(ix,k,v){
-  const ms=(v==null||typeof v==='number')?v:parseTempo(v), ip=S.provaSel;
-  await mutarComp(c=>{const i=c.provas[ip].inscritos[ix]; i.parciais=i.parciais||[];
-    while(i.parciais.length<k)i.parciais.push(null);
-    i.parciais[k]=ms; while(i.parciais.length&&i.parciais[i.parciais.length-1]==null)i.parciais.pop()});
-  await gravarResultadoPro(ix);
 }
 function abrirInscricao(){
   const p=S.comp.provas[S.provaSel];
@@ -13077,7 +13202,7 @@ function telaCompAtleta(){
     const np=passosDaProva(p),passo=passoComp(p.dist);
     const ps=(i.parciais||[]).filter(x=>x!=null);
     const tr=ps.map((v,k)=>k===0?v:v-ps[k-1]);
-    const fin=ps.length>=np?ps[np-1]:(ps.length?ps[ps.length-1]:null);
+    const fin=tempoFinalComp(p,i);
     const dif=(fin&&i.inscricao)?fin-i.inscricao:null;
     const sub=[i.serie?'série '+i.serie:'',i.raia?'raia '+i.raia:'',
       fin!=null?'<b>'+fmt(fin,true)+'</b>':(i.inscricao!=null?'tempo '+fmt(i.inscricao,true):'sem tempo')].filter(Boolean).join(' · ');
