@@ -478,6 +478,14 @@ nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
    quem mexer precisa saber que está trocando uma coisa pela outra. */
 .cp-tt input{width:58px;text-align:center;padding:5px 2px;
   font-family:var(--mono);min-height:36px;letter-spacing:-.02em}
+/* ⚠️ `campoTempoCasas` traz largura e respiro NO PRÓPRIO ELEMENTO, porque é
+   compartilhado com o lançamento de treino, onde a linha é mais larga. Estilo
+   inline vence classe, então aqui — e só aqui, dentro da grade da prova — o
+   !important é o que permite apertar as caixas para caberem duas colunas num
+   celular. Mexer na largura lá mudaria as duas telas. */
+.cp-c .casas{gap:1px}
+.cp-c .casas input{width:42px!important;padding:6px 1px!important;min-height:36px;
+  font-family:var(--mono)}
 .cp-c>label{font-size:10.5px;opacity:.8}
 .cp-l .cp-raia{font-size:var(--t-small)}
 /* assinatura do documento: logo + nome, acima do título */
@@ -724,8 +732,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.34"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.34"></script>
+<script src="./persistencia-segura.js?v=v2.19.35"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.35"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -746,7 +754,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.34';
+const VER='v2.19.35';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -7850,9 +7858,11 @@ teste('competição','a grade do atleta é a do técnico, com a linha dele só',
     const c={id:'c9',piscina:'SC25',provas:[p]};
     S.comp=c; S.acc={};
     const tudo=gradeProva(c,0,false), meu=gradeProva(c,0,true);
-    a.eq((tudo.match(/id="cp-0-\d-\d"/g)||[]).length,4,'o técnico vê os dois atletas, duas passagens cada');
-    a.eq((meu.match(/id="cp-0-\d-\d"/g)||[]).length,2,'o atleta vê só a linha dele');
-    a.ok(/cp-0-0-0/.test(meu)&&!/cp-0-1-/.test(meu),'e são os campos do índice certo — gravar na linha do vizinho seria pior que não ter campo');
+    /* uma caixa de centésimo por passagem: é o jeito de contar grupos de
+       campo agora que cada tempo tem duas ou três caixas */
+    a.eq((tudo.match(/id="cp-0-\d-\d_cent"/g)||[]).length,4,'o técnico vê os dois atletas, duas passagens cada');
+    a.eq((meu.match(/id="cp-0-\d-\d_cent"/g)||[]).length,2,'o atleta vê só a linha dele');
+    a.ok(/cp-0-0-0_/.test(meu)&&!/cp-0-1-/.test(meu),'e são os campos do índice certo — gravar na linha do vizinho seria pior que não ter campo');
     a.ok(!/Outro Atleta/.test(meu),'o nome do outro não aparece');
     /* ⚠️ O BOTÃO DE APAGAR A PROVA É DO TÉCNICO. Na tela do atleta ele limparia
        os tempos de toda a equipe com um toque errado. */
@@ -8190,6 +8200,59 @@ teste('resultados','o PDF de resultados do SGE é outro documento, e agora é li
   a.eq(parseResultadosSGEEquipe(_RES_SGE,['Equipe Que Não Existe']).length,0,
     'nome que não casa não traz nada — e é aí que o seletor de clube entra');
   a.ok(parseResultadosSGEEquipe(_RES_SGE,['CLUBE ALFA']).length>0,'nome que casa traz');
+});
+teste('competição','o tempo da prova se digita em casas, como no treino',async a=>{
+  /* ⚠️ UM CAMPO SÓ COM `inputmode="decimal"` NÃO SERVE PARA TEMPO DE PROVA. O
+     teclado do celular abre com dígitos e UM separador: o técnico tentando
+     lançar 1:08.96 só conseguia escrever 108.96, que o leitor entende como 108
+     segundos. O lançamento de treino já tinha resolvido isso com uma caixa por
+     unidade; a competição estava com o campo antigo. */
+  const bk=[S.comp,S.u,S.elenco,S.acc,window.mutarCompQuieto];
+  const div=document.createElement('div');
+  try{
+    S.u={id:'T1',nome:'Treinador',perfil:'tecnico',equipe:'alfa'}; S.elenco=[]; S.acc={};
+    const p={id:'pz',tipo:'ind',codigo:'4',dist:100,estilo:'peito',
+      inscritos:[{nome:'Atleta Um',matr:'1',serie:1,raia:3,inscricao:69510,parciais:[]}]};
+    const c={id:'cz',piscina:'SC25',provas:[p]};
+    S.comp=c;
+    window.mutarCompQuieto=async fn=>{ fn(S.comp); };
+    div.innerHTML=gradeProva(c,0,false);
+    document.body.appendChild(div);
+    /* ⚠️ QUANTAS CAIXAS APARECEM DEPENDE DA PASSAGEM, não da prova: nos 50m de
+       um 100 não existe minuto; nos 100m, existe. */
+    a.ok(!document.getElementById('cp-0-0-0_min'),'a passagem dos 50m não tem caixa de minuto');
+    a.ok(!!document.getElementById('cp-0-0-0_s')&&!!document.getElementById('cp-0-0-0_cent'),
+      'tem segundo e centésimo');
+    a.ok(!!document.getElementById('cp-0-0-1_min'),'a dos 100m tem minuto');
+    /* 50m: 31.83 */
+    document.getElementById('cp-0-0-0_s').value='31';
+    document.getElementById('cp-0-0-0_cent').value='83';
+    await setParcialCampo(0,0,0,50);
+    /* 100m: 1:08.96 — o que era impossível de digitar antes */
+    document.getElementById('cp-0-0-1_min').value='1';
+    document.getElementById('cp-0-0-1_s').value='08';
+    document.getElementById('cp-0-0-1_cent').value='96';
+    await setParcialCampo(0,0,1,100);
+    a.eq(S.comp.provas[0].inscritos[0].parciais,[31830,68960],'os dois tempos entram em ms');
+    a.eq(fmt(68960,true),'1:08.96','e voltam como minuto e segundo');
+    /* a caixa vazia apaga o tempo, em vez de gravar zero */
+    document.getElementById('cp-0-0-1_min').value='';
+    document.getElementById('cp-0-0-1_s').value='';
+    document.getElementById('cp-0-0-1_cent').value='';
+    await setParcialCampo(0,0,1,100);
+    a.eq(S.comp.provas[0].inscritos[0].parciais,[31830],'campo limpo tira a passagem');
+    /* ⚠️ O PONTO PULA DE CAIXA, porque quem digita "1.08.96" de hábito não vai
+       parar de digitar assim na beira da piscina. */
+    const el=document.getElementById('cp-0-0-1_min'); el.value='1.'; avancaCasa(el);
+    a.eq(document.activeElement&&document.activeElement.id,'cp-0-0-1_s','o ponto leva para o segundo');
+    a.eq(el.value,'1','e o ponto não vira dígito');
+    /* ⚠️ "1:06.8" É OITO DÉCIMOS, como todo mundo escreve tempo */
+    const ce=document.getElementById('cp-0-0-1_cent'); ce.value='8'; fechaCent(ce);
+    a.eq(ce.value,'80','um dígito no centésimo fecha com zero à direita');
+  } finally {
+    try{ document.body.removeChild(div); }catch(_){}
+    S.comp=bk[0]; S.u=bk[1]; S.elenco=bk[2]; S.acc=bk[3]; window.mutarCompQuieto=bk[4];
+  }
 });
 teste('extrato','o veredito do mês cobre o caso mais comum de todos',a=>{
   /* ⚠️ FALTAVA O RAMO DE “MAIS FAVORÁVEIS QUE CONTRÁRIOS, SEM SER UNÂNIME”, e
@@ -11441,10 +11504,23 @@ function atualizarContadorProva(ip){
   const el=document.getElementById('cpn-'+p.id);
   if(el)el.textContent=provaCompleta(p)+'/'+(p.inscritos||[]).length;
 }
-async function setParcialComp(ip,ii,k,txt){
-  const bruto=String(txt==null?'':txt).trim();
-  const v=bruto?parseTempo(bruto):null;
-  if(bruto&&v==null)return toast('Não entendi “'+bruto+'”. Use 31.58 ou 1:09.51.');
+/* ⚠️ UM CAMPO SÓ COM `inputmode="decimal"` NÃO SERVE PARA TEMPO DE PROVA. O
+   teclado do celular abre com dígitos e UM separador, e o técnico tentando
+   lançar 1:08.96 só conseguia escrever 108.96 — que o leitor entende como
+   108 segundos. Na beira da piscina, com a mão molhada, isso é impossível.
+
+   O lançamento de treino já tinha resolvido isso: uma CAIXA POR UNIDADE
+   (`campoTempoCasas`), com o nome em cima, pulo automático ao completar dois
+   dígitos e o ponto servindo de pulo para quem digita “1.08.96” de hábito.
+   Quantas caixas aparecem depende da distância DA PASSAGEM: nos 25m de um 50
+   não existe minuto; nos 350m de um 400, existe.
+
+   `setParcialCampo` lê as caixas; `setParcialComp` grava o valor em ms. */
+function setParcialCampo(ip,ii,k,m){
+  return setParcialComp(ip,ii,k,lerTempoCasas(`cp-${ip}-${ii}-${k}`,m,false));
+}
+async function setParcialComp(ip,ii,k,v){
+  if(v!=null&&(typeof v!=='number'||isNaN(v)))v=parseTempo(String(v));
   await mutarCompQuieto(c=>{
     const p=(c.provas||[])[ip]; const i=p&&(p.inscritos||[])[ii]; if(!i)return;
     i.parciais=(i.parciais||[]).slice();
@@ -11469,10 +11545,11 @@ async function setRevNome(ip,ii,k,txt){
   });
   pintarPercursoRev(ip,ii,k);
 }
-async function setRevTempo(ip,ii,k,j,txt){
-  const bruto=String(txt==null?'':txt).trim();
-  const v=bruto?parseTempo(bruto):null;
-  if(bruto&&v==null)return toast('Não entendi “'+bruto+'”. Use 31.58 ou 1:09.51.');
+function setRevTempoCampo(ip,ii,k,j,m){
+  return setRevTempo(ip,ii,k,j,lerTempoCasas(`rv-${ip}-${ii}-${k}-${j}`,m,false));
+}
+async function setRevTempo(ip,ii,k,j,v){
+  if(v!=null&&(typeof v!=='number'||isNaN(v)))v=parseTempo(String(v));
   await mutarCompQuieto(c=>{
     const p=(c.provas||[])[ip]; const i=p&&(p.inscritos||[])[ii]; if(!i)return;
     i.rev=revNorm(p,i); if(i.rev[k]){ i.rev[k].t[j]=v; i.rev[k].conf=null; }
@@ -11484,20 +11561,26 @@ async function setRevTempo(ip,ii,k,j,txt){
   const tt=document.getElementById(`rvt-${ip}-${ii}`), tot=i?revTotal(i):null;
   if(tt)tt.innerHTML=tot!=null?`Soma dos ${revLegs(p)} percursos até agora: <b>${fmt(tot,true)}</b>.`:'';
   /* passagem maior que o percurso do mesmo nadador é erro de digitação */
-  const el=document.getElementById(`rv-${ip}-${ii}-${k}-0`), L=i&&i.rev&&i.rev[k];
-  if(el&&L){ const torto=L.t[0]!=null&&L.t[1]!=null&&L.t[0]>=L.t[1];
-    el.style.borderColor=torto?'var(--clock)':'';
-    el.title=torto?'A passagem do nadador tem de ser menor que o percurso dele.':''; }
+  const L=i&&i.rev&&i.rev[k];
+  if(L){ const torto=L.t[0]!=null&&L.t[1]!=null&&L.t[0]>=L.t[1];
+    for(const el of caixasDe(`rv-${ip}-${ii}-${k}-0`)){
+      el.style.borderColor=torto?'var(--clock)':'';
+      el.title=torto?'A passagem do nadador tem de ser menor que o percurso.':''; } }
 }
+/* as caixas de um mesmo tempo: `<base>_min`, `<base>_s`, `<base>_cent` */
+function caixasDe(base){
+  return ['h','min','s','cent'].map(k=>document.getElementById(base+'_'+k)).filter(Boolean);
+}
+function limparCaixas(base){ for(const el of caixasDe(base)){ el.value=''; el.style.borderColor=''; } }
 function marcarParciaisTortas(ip,ii){
   const p=(S.comp.provas||[])[ip]; const i=p&&(p.inscritos||[])[ii]; if(!i)return;
   const ar=i.parciais||[]; let ant=null;
   for(let k=0;k<ar.length;k++){
-    const el=document.getElementById(`cp-${ip}-${ii}-${k}`);
-    if(!el)continue;
+    const els=caixasDe(`cp-${ip}-${ii}-${k}`);
+    if(!els.length)continue;
     const torto=ar[k]!=null&&ant!=null&&ar[k]<=ant;
-    el.style.borderColor=torto?'var(--clock)':'';
-    el.title=torto?'As passagens são acumuladas: cada uma deve ser maior que a anterior.':'';
+    for(const el of els){ el.style.borderColor=torto?'var(--clock)':'';
+      el.title=torto?'As passagens são acumuladas: cada uma deve ser maior que a anterior.':''; }
     if(ar[k]!=null)ant=ar[k];
   }
 }
@@ -11553,11 +11636,8 @@ async function limparLinhaComp(ip,ii){
     if(j.rev)j.rev=j.rev.map(L=>({nome:(L&&L.nome)||'',t:[null,null]})); });
   /* limpa os campos na mão, pelo mesmo motivo de não redesenhar */
   const n=p.tipo==='rev'?revLegs(p)*2:nPassComp(p.dist);
-  for(let k=0;k<n;k++){
-    const el=p.tipo==='rev'?document.getElementById(`rv-${ip}-${ii}-${Math.floor(k/2)}-${k%2}`)
-      :document.getElementById(`cp-${ip}-${ii}-${k}`);
-    if(el){ el.value=''; el.style.borderColor=''; }
-  }
+  for(let k=0;k<n;k++)limparCaixas(p.tipo==='rev'
+    ?`rv-${ip}-${ii}-${Math.floor(k/2)}-${k%2}`:`cp-${ip}-${ii}-${k}`);
   const tt=document.getElementById(`rvt-${ip}-${ii}`); if(tt)tt.innerHTML='';
   pintarLinhaComp(ip,ii);
   toast('Tempo apagado');
@@ -11635,9 +11715,8 @@ function gradeProva(c,ip,soEu){
       </div>
       <div class="cp-tt">
         ${cols.map((m,k)=>`<span class="cp-c"><label class="xs muted">${m}m</label>
-          <input id="cp-${ip}-${ii}-${k}" inputmode="decimal" placeholder="—"
-            value="${(i.parciais||[])[k]!=null?fmt(i.parciais[k],true):''}"
-            onchange="setParcialComp(${ip},${ii},${k},this.value)"></span>`).join('')}
+          <span onchange="setParcialCampo(${ip},${ii},${k},${m})">${
+            campoTempoCasas(`cp-${ip}-${ii}-${k}`,(i.parciais||[])[k],m,false)}</span></span>`).join('')}
         <span class="cp-c"><label class="xs muted">&nbsp;</label>
           <span style="display:flex;gap:5px">${botoesLinhaComp(ip,ii,!!i.conf,temTempo)}</span></span>
       </div>
@@ -11682,11 +11761,9 @@ function gradeRev(c,ip,soEu){
           ${soEu?'':botoesPercursoRev(ip,ii,k,!!L.conf,!!(L.nome||L.t.some(x=>x!=null)))}
         </div>
         <div class="row" style="gap:6px;margin-top:5px">
-          ${ps.map((m,j)=>`<div class="field grow" style="margin:0"><label>${m}m</label>
-            <input id="rv-${ip}-${ii}-${k}-${j}" inputmode="decimal" placeholder="—"
-              style="text-align:center;font-family:var(--mono);min-height:36px;padding:5px 2px"
-              value="${L.t[j]!=null?fmt(L.t[j],true):''}"
-              onchange="setRevTempo(${ip},${ii},${k},${j},this.value)"></div>`).join('')}
+          ${ps.map((m,j)=>`<span class="cp-c"><label class="xs muted">${m}m</label>
+            <span onchange="setRevTempoCampo(${ip},${ii},${k},${j},${m})">${
+              campoTempoCasas(`rv-${ip}-${ii}-${k}-${j}`,L.t[j],m,false)}</span></span>`).join('')}
         </div>
       </div>`).join('');
     const pe=`<div class="row" style="gap:6px;margin-top:10px;align-items:center">
@@ -11734,8 +11811,7 @@ async function limparPercursoRev(ip,ii,k){
     j.rev=revNorm(q,j); j.rev[k]={nome:'',t:[null,null],conf:null};
     recalcRev(q,j); j.conf=null; });
   const nm=document.getElementById(`rv-${ip}-${ii}-${k}-n`); if(nm)nm.value='';
-  for(let j=0;j<2;j++){ const el=document.getElementById(`rv-${ip}-${ii}-${k}-${j}`);
-    if(el){ el.value=''; el.style.borderColor=''; } }
+  for(let j=0;j<2;j++)limparCaixas(`rv-${ip}-${ii}-${k}-${j}`);
   const tt=document.getElementById(`rvt-${ip}-${ii}`), tot=revTotal(S.comp.provas[ip].inscritos[ii]);
   if(tt)tt.innerHTML=tot!=null?`Soma dos ${revLegs(p)} percursos: <b>${fmt(tot,true)}</b>.`:'';
   pintarPercursoRev(ip,ii,k); pintarLinhaComp(ip,ii);
@@ -12713,9 +12789,13 @@ function blocoResultados(){
 }
 
 /* ---------- prova aberta: lançar parciais ---------- */
+/* ⚠️ ESTA TELA LIA O MESMO VETOR COM OUTRA RÉGUA. `nPassagens`/`passoDe` são a
+   régua do TREINO (25m no 100m, quatro colunas); a grade da prova usa
+   `nPassComp`/`passoComp` (50m no 100m, duas). O técnico lançava os 50m na
+   grade e via 25m aqui, no mesmo `i.parciais`. Uma régua só. */
 function telaProvaDetalhe(){
   const c=S.comp,p=c.provas[S.provaSel];
-  const np=nPassagens(p,c.piscina),passo=passoDe(p,c.piscina);
+  const np=passosDaProva(p),passo=p.tipo==='rev'?(+p.d||50):passoComp(p.dist);
   const cols=Array.from({length:np},(_,i)=>p.tipo==='rev'?`${i+1}º`:`${(i+1)*passo}m`);
   const series=[...new Set(p.inscritos.map(i=>i.serie||1))].sort((a,b)=>a-b);
   return`
@@ -12737,9 +12817,10 @@ function telaProvaDetalhe(){
         return`<tr><td class="n"><b>${i.raia||'—'}</b></td>
           <td class="nome">${esc(prim(i.nome))}<div class="xs muted" style="font-weight:400">${esc(i.equipe||'')}</div>
             <button class="sm ghost" style="width:auto;min-height:0;padding:2px 7px;margin-top:3px;font-size:11px" onclick="abrirParciaisInscrito(${ix})">colar parciais</button></td>
-          ${cols.map((_,k)=>`<td><input inputmode="decimal" placeholder="—" value="${ps[k]!=null?fmt(ps[k],true):''}"
-            onchange="setParcial(${ix},${k},this.value)">
-            ${k>0&&ps[k]!=null&&ps[k-1]!=null?`<div class="xs t" style="color:var(--water)">${fmt(ps[k]-ps[k-1],true)}</div>`:''}</td>`).join('')}
+          ${cols.map((_,k)=>{ const m=p.tipo==='rev'?(k+1)*(+p.d||50):(k+1)*passo;
+            return`<td><span onchange="setParcialCasas(${ix},${k},${m})">${
+              campoTempoCasas(`pd-${ix}-${k}`,ps[k],m,false)}</span>
+            ${k>0&&ps[k]!=null&&ps[k-1]!=null?`<div class="xs t" style="color:var(--water)">${fmt(ps[k]-ps[k-1],true)}</div>`:''}</td>`}).join('')}
           <td class="n" style="color:${dif==null?'inherit':(dif<0?'var(--ok)':'var(--clock)')}">${dif==null?'—':(dif<0?'':'+')+fmt(dif,true)}</td></tr>`}).join('')}
       </tbody></table></div>`}).join(''):
     `<div class="empty"><div class="big">Sem inscritos</div><p class="small">Inclua os atletas desta prova.</p></div>`}
@@ -12786,8 +12867,10 @@ async function salvarParciaisInscrito(ix,dist,np){
   await gravarResultadoPro(ix);
   fecharSheet(); toast('Parciais salvas · '+fmt(p.total,true)); render();
 }
+/* a tela de detalhe lê as mesmas caixas de min:seg.cent da grade */
+function setParcialCasas(ix,k,m){ return setParcial(ix,k,lerTempoCasas(`pd-${ix}-${k}`,m,false)); }
 async function setParcial(ix,k,v){
-  const ms=parseTempo(v),ip=S.provaSel;
+  const ms=(v==null||typeof v==='number')?v:parseTempo(v), ip=S.provaSel;
   await mutarComp(c=>{const i=c.provas[ip].inscritos[ix]; i.parciais=i.parciais||[];
     while(i.parciais.length<k)i.parciais.push(null);
     i.parciais[k]=ms; while(i.parciais.length&&i.parciais[i.parciais.length-1]==null)i.parciais.pop()});
@@ -12804,7 +12887,7 @@ function abrirInscricao(){
     <div class="grid3">
       <div class="field"><label>Série</label><input id="isSerie" inputmode="numeric" value="1"></div>
       <div class="field"><label>Raia</label><input id="isRaia" inputmode="numeric" placeholder="4"></div>
-      <div class="field"><label>Inscrição</label><input id="isInsc" inputmode="decimal" placeholder="30.21"></div>
+      <div class="field"><label>Inscrição</label>${campoTempoCasas('isInsc',null,p.dist||50,false)}</div>
     </div>
     <button class="primary full" onclick="salvarInscricao()">Incluir</button>`);
 }
@@ -12815,7 +12898,7 @@ async function salvarInscricao(){
   const ip=S.provaSel;
   await mutarComp(c=>{c.provas[ip].inscritos.push({id:uid(),atletaId:a?a.id:null,nome,
     equipe:a?S.eq.nome:'',serie:+val('isSerie')||1,raia:+val('isRaia')||0,
-    inscricao:parseTempo(val('isInsc')),parciais:[]});
+    inscricao:lerTempoCasas('isInsc',(c.provas[ip].dist||50),false),parciais:[]});
     c.provas[ip].inscritos.sort((x,y)=>(x.serie-y.serie)||(x.raia-y.raia))});
   fecharSheet(); toast('Incluído');
 }

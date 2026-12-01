@@ -560,3 +560,40 @@ que a federação registrou e quase nunca é o nome da equipe no app.
 resultados do clube do técnico, 90 atletas com passagens — todas em múltiplos
 de 25m. As seis provas do técnico saem com colocação, tempo e passagens; a que
 ele não nadou sai como `N/C`, sem tempo inventado.
+
+---
+
+## 19. O tempo de prova em casas separadas (v2.19.35)
+
+Os campos de tempo da competição eram **um input só** com
+`inputmode="decimal"`. No celular esse teclado abre com dígitos e **um**
+separador: quem tentava lançar `1:08.96` só conseguia escrever `108.96`, que o
+leitor entende como 108 segundos. Na beira da piscina, de mão molhada, era
+impossível.
+
+O lançamento de treino já tinha resolvido isso na v185, e a competição ficou
+para trás: `campoTempoCasas` dá **uma caixa por unidade** — `min : seg . cent`
+— com o nome em cima, pulo automático ao completar dois dígitos, o ponto
+servindo de pulo para quem digita "1.08.96" de hábito, e um dígito no centésimo
+fechando com zero à direita (`1:06.8` é oito décimos, como todo mundo escreve).
+
+**Quantas caixas aparecem depende da passagem, não da prova**: nos 25m de um
+50 não existe minuto; nos 350m de um 400, existe. Por isso o que se passa a
+`campoTempoCasas` é a metragem daquela passagem.
+
+Entrou nas três telas que pedem tempo de competição: a grade da prova (técnico
+e atleta), os dois campos de cada percurso do revezamento, a tabela de detalhe
+da prova e o campo de inscrição ao incluir um atleta à mão.
+
+**E a tela de detalhe lia o mesmo vetor com outra régua.** `nPassagens`/
+`passoDe` são a régua do TREINO (25m no 100m, quatro colunas); a grade usa
+`nPassComp`/`passoComp` (50m no 100m, duas). O técnico lançava os 50m na grade
+e via 25m aqui, no mesmo `i.parciais` — o mesmo defeito que já havia entre a
+tela do técnico e a do atleta (§12 da v2.19.31). Agora é uma régua só nas três.
+
+### Efeito colateral bem-vindo
+
+As caixas são estreitas (42px), então o número ocupa menos espaço que o campo
+largo de antes — era a queixa do ajuste 1 da v2.19.31, que eu só tinha podido
+atender encolhendo a caixa, porque a **fonte** não pode descer de 16px sem o
+Safari do iPhone dar zoom na página ao tocar o campo.
