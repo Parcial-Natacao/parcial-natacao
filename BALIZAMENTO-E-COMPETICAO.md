@@ -645,3 +645,79 @@ etiqueta **oficial** — sem campo. Campo editável ali só convida a estragar o
 dado por engano, e conferir com ✓ o que a federação apurou não é trabalho de
 ninguém. Quando a importação errar, a saída é o **✕**: ele apaga **e destrava**,
 limpando `oficial`, `oficialTempo` e `colocacao`, e a linha volta a ter campo.
+
+---
+
+## 22. Quando o pdf.js engole letras (v2.19.37)
+
+Um balizamento do SGE chegou com o texto furado:
+
+```
+"BALIZAMENTO"        →  " A L   A M E N T O"
+"100 METROS PEITO"   →  " 1   M E T R O S   P E   T O"
+"RAFAELA JUNQUEIRA"  →  "R A   A E L A   U N   U E   R A"
+```
+
+Não era PDF escaneado, nem arquivo corrompido: **ele imprime perfeito**. A
+fonte marca cada glifo com um **separador invisível** (U+2063) colado ao
+caractere, e o `getTextContent` do pdf.js trata glifo com marca invisível como
+glifo a descartar — jogando a letra fora junto. Trezentos e oito dos mil e
+quatrocentos pedaços da primeira página voltavam vazios.
+
+Testado e descartado antes de achar a saída: `cMapUrl` + `standardFontDataUrl`,
+`disableNormalization`, `normalizeWhitespace`, `includeMarkedContent`, e as
+versões 4.10 e 5.4 do pdf.js. Todas devolvem exatamente os mesmos 2111
+caracteres furados — o comportamento é deliberado e estável na biblioteca.
+
+**A saída é a `getOperatorList`**, que entrega os mesmos glifos sem esse filtro
+e com o unicode certo em cada um. O que ela não dá de graça é a posição: é
+preciso andar com a matriz de texto à mão (`Tm`, `Tlm`, `Td`, `TD`, `T*`, `Tz`,
+`Tc`, `Tw`) e somar a largura de cada glifo para saber onde o pedaço seguinte
+começa. É o que `textoViaOperadores` faz, devolvendo o mesmo `{linhas,colunas}`
+de sempre — inclusive os três espaços de coluna que os leitores já esperam.
+
+Ela é cara, então só roda quando a leitura normal se mostra furada: **mais de
+12% dos pedaços de texto vazios**. E só substitui se o resultado for ao menos
+10% maior, para nunca piorar um arquivo que já ia bem.
+
+### E o SGE tem DOIS layouts de balizamento
+
+O que já era lido põe tudo no cabeçalho (`2 ª PROVA  50M LIVRE MASC.`); este
+põe o número numa linha, a prova na seguinte, e espalha o inscrito por até
+quatro linhas em ordem que muda de atleta para atleta:
+
+```
+Prova nº 1
+100 METROS PEITO FEMININO
+Etapa: 1 (03/12/2026)
+R   Atleta   Patrocínio   Reg.   Cl.   País   Nasc.   Entidade   T. Baliz.
+Série 1
+3
+SR   BRA   1966   PB 2:01.71
+ATLETA UMA DE TESTE   CLUBE ALFA   NT
+```
+
+Não há regex de linha possível. O que é estável é que a **raia abre um
+registro** e tudo até a próxima raia pertence a ele. Depois se resolve o saco
+de pedaços: nascimento, `T. Baliz.` (o `PB`/`SB` é recorde pessoal, não
+inscrição), nome e clube.
+
+**Qual texto é o clube não se sabe numa linha só.** Na maioria dos registros
+ele vem logo antes do tempo, mas em alguns a ordem troca e a regra pegaria o
+nome do atleta — foi o que encheu a lista de clubes de gente. O arquivo inteiro
+resolve: clube é o que se repete, ou o que nunca aparece como nome de ninguém,
+nem como pedaço de um nome (`HENRIQUE CASTRO` saiu da linha de
+`PEDRO HENRIQUE CASTRO`, que quebrou em duas).
+
+`parseSGE` é o ponto único: o resto do app não precisa saber qual layout veio.
+
+### Conferência contra o arquivo real
+
+36 provas (30 individuais + 6 revezamentos), 334 inscrições, 7 clubes — todos
+de verdade, nenhum nome de atleta entre eles —, 138 inscrições do clube do
+técnico, e as provas do atleta achadas pelo nome com série, raia, dia e tempo
+de inscrição.
+
+**O que isto não resolve:** PDF escaneado, que é imagem e não tem camada de
+texto nenhuma. Para esse caso só OCR serve, e OCR é outra conversa — alguns
+megabytes de biblioteca e de dados de idioma para baixar.

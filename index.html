@@ -736,8 +736,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.36"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.36"></script>
+<script src="./persistencia-segura.js?v=v2.19.37"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.37"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -758,7 +758,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.36';
+const VER='v2.19.37';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -8289,6 +8289,82 @@ teste('competição','tempo que veio da súmula não se digita, e o ✕ destrava
     a.eq(tempoFinalComp(p,p.inscritos[0]),25390,'o final é o da súmula');
   } finally { S.comp=bk[0]; S.u=bk[1]; S.elenco=bk[2]; S.acc=bk[3]; }
 });
+/* ⚠️ NOMES INVENTADOS, como nos outros fixtures. */
+const _BAL_SGE2=[
+'CAMPEONATO ESTADUAL MASTER DE VERÃO',
+'Local: CLUBE DE TESTE  |  Data: 03/12/2026 a 05/12/2026  |  Piscina de 25m, 8 raias',
+'BALIZAMENTO',
+'ABSOLUTO   Balizamento da Final',
+'Prova nº 1',
+'25m',
+'100 METROS PEITO FEMININO',
+'Etapa: 1 (03/12/2026)',
+'R   Atleta   Patrocínio   Reg.   Cl.   País   Nasc.   Entidade   T. Baliz.   Obs.',
+'Série 1',
+'3',
+'SR   BRA   1966   PB 2:01.71',
+'ATLETA UMA DE TESTE   CLUBE ALFA   NT',
+'4',
+'MARIA DE LURDES AMERICO DOS ',
+'SR   BRA   1954',
+'CLUBE BETA   NT',
+'SANTOS',
+'Série 2',
+'3   PB 1:51.77',
+'ATLETA TRES   SR   BRA   1978',
+'CLUBE ALFA   01:51.77',
+'SB 1:51.77',
+'4   PB 1:35.04',
+'ATLETA QUATRO',
+'SR   BRA   1972',
+'CLUBE BETA   01:35.96',
+'SB 1:35.96',
+'Prova nº 9',
+'REV. 4 X 50 METROS LIVRE FEMININO',
+'Etapa: 2 (04/12/2026)',
+'Série 1',
+'5',
+'CLUBE ALFA A   CLUBE ALFA   02:15.21'
+].join('\n');
+teste('balizamento','o SGE tem dois layouts de balizamento, e os dois são lidos',a=>{
+  /* ⚠️ O MESMO SGE EXPORTA DE DOIS JEITOS. O que já era lido põe tudo no
+     cabeçalho (“2 ª PROVA 50M LIVRE MASC.”); este põe o número numa linha, a
+     prova na seguinte e espalha o inscrito por até quatro linhas, em ordem que
+     muda de atleta para atleta. O app respondia “não reconheci o formato”. */
+  const r=parseSGE(_BAL_SGE2);
+  a.eq(r.comp.piscina,'SC25','a piscina sai do cabeçalho');
+  a.eq(r.comp.de,'2026-12-03','primeiro dia'); a.eq(r.comp.ate,'2026-12-05','último dia');
+  a.eq(r.provas.length,2,'a prova individual e o revezamento');
+  const p=r.provas[0];
+  a.eq(p.codigo,'1','o número vem de “Prova nº 1”, uma linha antes');
+  a.eq(p.dist,100,'distância'); a.eq(p.estilo,'peito','estilo'); a.eq(p.sexo,'F','sexo');
+  a.eq(p.data,'2026-12-03','a data sai da etapa');
+  a.eq(p.inscritos.length,4,'os quatro inscritos');
+  a.eq(p.inscritos[0].nome,'ATLETA UMA DE TESTE','nome');
+  a.eq(p.inscritos[0].clube,'CLUBE ALFA','clube');
+  a.eq(p.inscritos[0].nasc,1966,'nascimento, que vem colado no país');
+  /* ⚠️ “NT” NÃO É TEMPO, e “PB 2:01.71” é o recorde pessoal, não a inscrição */
+  a.eq(p.inscritos[0].inscricao,null,'quem entrou sem índice não ganha tempo');
+  a.eq(p.inscritos[2].inscricao,parseTempo('1:51.77'),'o T. Baliz. é o tempo de inscrição');
+  /* ⚠️ NOME COMPRIDO QUEBRA EM DUAS LINHAS, e a segunda vem depois do clube */
+  a.eq(p.inscritos[1].nome,'MARIA DE LURDES AMERICO DOS SANTOS','o nome quebrado volta inteiro');
+  a.eq(p.inscritos[1].clube,'CLUBE BETA','e o clube não leva o resto do nome junto');
+  a.eq(p.inscritos[1].serie,1,'série 1'); a.eq(p.inscritos[2].serie,2,'e a 2ª série');
+  /* revezamento também */
+  const rv=r.provas[1];
+  a.eq(rv.tipo,'rev','o REV. 4 X 50 entra como revezamento');
+  a.eq(rv.r,4,'quatro percursos'); a.eq(rv.d,50,'de 50m');
+  a.eq(rv.estilo,'livre','estilo'); a.eq(rv.sexo,'F','sexo');
+  a.eq(rv.inscritos[0].nome,'CLUBE ALFA A','a equipe');
+  /* o seletor de clube e o filtro funcionam igual nos dois layouts */
+  const cl=clubesDoBalizamento(r.provas);
+  a.eq(cl.length,2,'os dois clubes do arquivo');
+  a.ok(!cl.some(c=>/ATLETA|MARIA|SANTOS/i.test(c.clube)),'nenhum nome de atleta virou clube');
+  a.ok(parseBalizamentoSGEEquipe(_BAL_SGE2,['CLUBE ALFA']).length>0,'a equipe do técnico é achada');
+  /* ⚠️ O LAYOUT ANTIGO CONTINUA INDO PELO LEITOR ANTIGO */
+  a.eq(parseSGE(_BAL_SGE).provas.length,4,'o primeiro layout não mudou de caminho');
+  a.eq(parseBalizamentoSGE2(_BAL_SGE).provas.length,0,'e o leitor novo não rouba o formato do outro');
+});
 teste('extrato','o veredito do mês cobre o caso mais comum de todos',a=>{
   /* ⚠️ FALTAVA O RAMO DE “MAIS FAVORÁVEIS QUE CONTRÁRIOS, SEM SER UNÂNIME”, e
      o mês caía no fundo do poço: “dados insuficientes para uma leitura de
@@ -12098,7 +12174,7 @@ function blocoBalizamento(){
    os clubes QUE ESTÃO no arquivo, com quantos atletas cada um. Ele reconhece o
    dele de relance. */
 function escolherClubeSGE(txt,ondeStatus){
-  const r=parseBalizamentoSGE(txt);
+  const r=parseSGE(txt);
   if(!r.provas.length)return false;
   const cl=clubesDoBalizamento(r.provas);
   if(!cl.length)return false;
@@ -12120,7 +12196,7 @@ function escolherClubeSGE(txt,ondeStatus){
 async function importarClubeSGE(k){
   const cl=(window._sgeClubes||[])[k], txt=window._sgeTxt;
   if(!cl||!txt)return;
-  const r=parseBalizamentoSGE(txt);
+  const r=parseSGE(txt);
   const lista=sgeParaIncorporar(filtrarPorClube(r.provas,cl.clube));
   const st=window._sgeStatus;
   window._sgeTxt=null; window._sgeClubes=null; window._sgeStatus=null;
@@ -12334,6 +12410,124 @@ function parseBalizamentoSGE(txt){
   fechar();
   return {comp:comp,provas:provas.filter(p=>p.inscritos.length)};
 }
+/* ⚠️ O MESMO SGE EXPORTA O BALIZAMENTO EM DOIS LAYOUTS. O que já era lido põe
+   tudo no cabeçalho ("2 ª PROVA  50M LIVRE MASC."); este põe o número numa
+   linha, a prova na seguinte e espalha o inscrito por até quatro linhas, em
+   ordem que muda de atleta para atleta:
+
+       Prova nº 1
+       100 METROS PEITO FEMININO
+       Etapa: 1 (03/12/2026)
+       R   Atleta   Patrocínio   Reg.   Cl.   País   Nasc.   Entidade   T. Baliz.
+       Série 1
+       3
+       SR   BRA   1966   PB 2:01.71
+       AUDREY BARBOSA MARTINS   SEST SENAT/A3   NT
+
+   Não há regex de linha possível: a raia vem sozinha, o nascimento vem junto
+   do país, o PB (melhor tempo de sempre) se mistura com o T. Baliz., e o nome
+   quebra em duas linhas quando é comprido. O que é estável: a RAIA abre um
+   registro, e tudo que vier até a próxima raia pertence a ele. */
+function parseBalizamentoSGE2(txt){
+  const comp={nome:null,local:null,piscina:null,raias:null,de:null,ate:null};
+  const RE_NUM=/^\s*Prova\s*n[º°o]?\s*(\d+)/i;
+  const RE_REV=/^\s*REV\.?\s*(\d)\s*X\s*(\d{2,4})\s*M(?:ETROS)?\s+([A-Za-zÀ-ú]+)\s+(FEMININO|MASCULINO|MISTO)/i;
+  const RE_IND=/^\s*(\d{2,4})\s*METROS\s+([A-Za-zÀ-ú]+)\s+(FEMININO|MASCULINO|MISTO)/i;
+  const RE_SERIE=/^\s*S[ée]rie\s*(\d+)/i;
+  const RE_T=/^\d{1,2}:\d{2}\.\d{2}$/;
+  /* ⚠️ O CABEÇALHO DA TABELA SE PARECE COM UM ATLETA. Filtrar por “Atleta ”
+     solto engoliria uma linha de inscrito cujo nome comece com essa palavra;
+     o cabeçalho se reconhece pelo PAR de colunas, não por uma palavra. */
+  const RE_LIXO=/^\s*(?:R\s{2,}Atleta|Atleta\s{2,}Patroc|Etapa:|ABSOLUTO|Desenvolvido|CAMPEONATO|Local:|BALIZAMENTO|SGE|\d+\s*m$|Página)/i;
+  const provas=[]; let cur=null, serie=0, codigo=null, rec=null;
+  const fechar=()=>{ if(cur&&rec&&rec.toks.length&&rec.raia!=null)cur.brutos.push(rec); rec=null; };
+  for(const raw of String(txt||'').split(/\r?\n/)){
+    const l=String(raw).replace(/\s+$/,'');
+    if(!l.trim())continue;
+    if(comp.piscina==null){ const mp=l.match(/piscina\s+de\s+(\d{2})\s*m/i);
+      if(mp){ comp.piscina=(+mp[1]===50)?'LC50':'SC25';
+        const mr=l.match(/(\d+)\s*raias/i); if(mr)comp.raias=+mr[1];
+        const md=l.match(/(\d{2}\/\d{2}\/\d{4})\s*[aà]\s*(\d{2}\/\d{2}\/\d{4})/);
+        if(md){comp.de=brParaISO(md[1]); comp.ate=brParaISO(md[2]);} } }
+    if(comp.local==null){ const ml=l.match(/local:\s*([^|]+)/i); if(ml)comp.local=ml[1].trim(); }
+    if(comp.nome==null&&/campeonato|torneio|copa|trof[eé]u|meeting/i.test(l)&&l.trim().length>12)
+      comp.nome=l.replace(/\s{2,}/g,' ').trim();
+    const mn=l.match(RE_NUM);
+    if(mn){ fechar(); codigo=mn[1]; cur=null; serie=0; continue; }
+    const mr2=l.match(RE_REV);
+    if(mr2){ fechar();
+      const est=(BAL_ESTILOS.find(r=>r[0].test(mr2[3]))||[0,null])[1];
+      cur=est?{codigo:codigo,tipo:'rev',r:+mr2[1],d:+mr2[2],dist:(+mr2[1])*(+mr2[2]),estilo:est,
+        sexo:sexoSGE2(mr2[4]),data:null,brutos:[],inscritos:[]}:null;
+      if(cur)provas.push(cur); serie=0; continue; }
+    const mi=l.match(RE_IND);
+    if(mi&&!/REV/i.test(l)){ fechar();
+      const est=(BAL_ESTILOS.find(r=>r[0].test(mi[2]))||[0,null])[1];
+      cur=est?{codigo:codigo,tipo:'ind',dist:+mi[1],estilo:est,
+        sexo:sexoSGE2(mi[3]),data:null,brutos:[],inscritos:[]}:null;
+      if(cur)provas.push(cur); serie=0; continue; }
+    if(cur&&cur.data==null){ const me=l.match(/Etapa:[^(]*\((\d{2}\/\d{2}\/\d{4})\)/i);
+      if(me)cur.data=brParaISO(me[1]); }
+    const ms=l.match(RE_SERIE); if(ms){ fechar(); serie=+ms[1]; continue; }
+    if(!cur||RE_LIXO.test(l))continue;
+    for(const tk of l.split(/\s{2,}/).map(x=>x.trim()).filter(Boolean)){
+      if(/^\d{1,2}$/.test(tk)){ fechar(); rec={raia:+tk,serie:serie,toks:[]}; continue; }
+      if(rec)rec.toks.push(tk);
+    }
+  }
+  fechar();
+  /* ⚠️ QUAL DOS TEXTOS É O CLUBE NÃO SE SABE NUMA LINHA SÓ. Na maioria dos
+     registros o clube vem logo antes do tempo, mas em alguns a ordem troca e a
+     regra pegaria o NOME DO ATLETA como clube — foi o que encheu a lista de
+     clubes de gente. O arquivo inteiro resolve: clube é o que se repete, ou o
+     que nunca aparece como nome de ninguém. */
+  const antes={}, nomes={};
+  for(const p of provas)for(const b of p.brutos){
+    const r=_resolveSGE2(b,null);
+    if(r.clube)antes[r.clube]=(antes[r.clube]||0)+1;
+    if(r.nome)nomes[r.nome]=(nomes[r.nome]||0)+1;
+  }
+  /* e nome que é PEDAÇO de outro nome também não é clube: “HENRIQUE CASTRO”
+     saiu da linha de “PEDRO HENRIQUE CASTRO”, que quebrou em duas */
+  const todosNomes=Object.keys(nomes);
+  const voc=new Set(Object.keys(antes).filter(c=>
+    antes[c]>=2||!todosNomes.some(n=>n.indexOf(c)>=0)));
+  for(const p of provas){
+    for(const b of p.brutos){
+      const r=_resolveSGE2(b,voc);
+      if(r.nome)p.inscritos.push({serie:b.serie,raia:b.raia,reg:r.reg,nasc:r.nasc,
+        nome:r.nome,clube:r.clube,inscricao:r.tempo});
+    }
+    delete p.brutos;
+  }
+  return {comp:comp,provas:provas.filter(p=>p.inscritos.length)};
+}
+function sexoSGE2(x){ const u=String(x||'').toUpperCase();
+  return u.slice(0,4)==='MIST'?'X':(u.slice(0,4)==='MASC'?'M':'F'); }
+function _resolveSGE2(b,voc){
+  const RE_T=/^\d{1,2}:\d{2}\.\d{2}$/;
+  const t=b.toks;
+  const ehTexto=x=>/[A-Za-zÀ-ú]/.test(x)&&!/^(SR|BRA|NT|PB|SB|S\/C)$/i.test(x)&&!/^(PB|SB)\s/i.test(x);
+  let nasc=null, reg=null, tempo=null, iT=-1;
+  t.forEach((x,k)=>{
+    if(/^(19|20)\d{2}$/.test(x)&&nasc==null){ nasc=+x; return; }
+    if(/^\d{5,7}$/.test(x)&&reg==null){ reg=x; return; }
+    if(iT<0&&(RE_T.test(x)||/^NT$/i.test(x))){ iT=k; if(RE_T.test(x))tempo=parseTempo(x); }
+  });
+  const textos=t.filter(ehTexto);
+  let clube=null;
+  if(voc){ for(let k=(iT<0?t.length:iT)-1;k>=0;k--)if(ehTexto(t[k])&&voc.has(t[k])){ clube=t[k]; break; }
+    if(!clube)for(const x of textos)if(voc.has(x)){ clube=x; break; } }
+  else { for(let k=(iT<0?t.length:iT)-1;k>=0;k--)if(ehTexto(t[k])){ clube=t[k]; break; } }
+  const nome=textos.filter(x=>x!==clube).join(' ').replace(/\s+/g,' ').trim();
+  return {nasc:nasc,reg:reg,tempo:tempo,clube:clube||null,nome:nome||(clube&&!voc?null:null)};
+}
+/* ponto único: o app não precisa saber qual dos layouts do SGE veio */
+function parseSGE(txt){
+  const a=parseBalizamentoSGE(txt);
+  if(a.provas.length)return a;
+  return parseBalizamentoSGE2(txt);
+}
 /* o pdf.js devolve espaço duplo onde a coluna era larga: “BRUNO  BARBATO” */
 function limparNomeBal(n){ return String(n||'').replace(/\s{2,}/g,' ').trim(); }
 const brParaISO=d=>{const m=String(d||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m?`${m[3]}-${m[2]}-${m[1]}`:null;};
@@ -12380,7 +12574,7 @@ function sgeParaIncorporar(provas){
    os outros leitores já usam. Quando nenhum casa, quem escolhe é ele, numa
    lista do que existe no arquivo: digitar sigla à mão erra. */
 function parseBalizamentoSGEEquipe(txt,alvos){
-  const r=parseBalizamentoSGE(txt);
+  const r=parseSGE(txt);
   if(!r.provas.length)return [];
   for(const alvo of (alvos||[])){
     const f=filtrarPorClube(r.provas,alvo);
@@ -13588,7 +13782,7 @@ function ordemDaSerie(lista){
    sheet nunca teve. */
 function sgeMinhasProvas(txt,nome){
   const toks=tokensNome(nome); if(!toks.length)return[];
-  const r=parseBalizamentoSGE(txt); const out=[];
+  const r=parseSGE(txt); const out=[];
   for(const p of r.provas){
     /* a lista de provas do atleta é individual: no revezamento o inscrito é a
        EQUIPE, e o nome dele não está no arquivo */
@@ -14090,6 +14284,99 @@ function carregarPdfJs(){
    Bruno no balizamento de Buenos Aires: a linha dele estava lá, mas sem prova
    a que pertencer. Lendo coluna por coluna, a ordem de leitura volta a ser a
    do documento. */
+/* ⚠️ QUANDO O pdf.js ENGOLE LETRAS, O TEXTO AINDA ESTÁ LÁ — NA LISTA DE
+   OPERADORES. Um balizamento do SGE chegou com o texto furado:
+
+       "BALIZAMENTO"            →  " A L   A M E N T O"
+       "100 METROS PEITO"       →  " 1   M E T R O S   P E   T O"
+       "RAFAELA JUNQUEIRA"      →  "R A   A E L A   U N   U E   R A"
+
+   A fonte do PDF marca cada glifo com um SEPARADOR INVISÍVEL (U+2063) colado
+   ao caractere. O `getTextContent` do pdf.js trata glifo com marca invisível
+   como glifo a descartar — e joga fora a letra junto. Trezentos e oito dos mil
+   e quatrocentos pedaços da primeira página saíam vazios. Não é defeito do
+   arquivo: ele IMPRIME perfeito, e versão nova do pdf.js faz igual.
+
+   A `getOperatorList` entrega os mesmos glifos SEM esse filtro, com o unicode
+   certo em cada um. O que ela não dá de graça é a posição: é preciso andar com
+   a matriz de texto à mão (Tm, Tlm, Td, TD, T*, Tz, Tc, Tw) e somar a largura
+   de cada glifo para saber onde o próximo pedaço começa. É o que esta função
+   faz — e é o que devolve "Série 1", "100 METROS PEITO FEMININO" e os nomes
+   inteiros, com os três espaços de coluna que os leitores já esperam.
+
+   Ela é CARA (percorre a lista de operadores inteira), então só roda quando a
+   leitura normal se mostra furada. */
+function _mulMat(m,n){
+  return [m[0]*n[0]+m[1]*n[2], m[0]*n[1]+m[1]*n[3],
+          m[2]*n[0]+m[3]*n[2], m[2]*n[1]+m[3]*n[3],
+          m[4]*n[0]+m[5]*n[2]+n[4], m[4]*n[1]+m[5]*n[3]+n[5]];
+}
+async function textoViaOperadores(pdf,lib){
+  const O=lib.OPS;
+  let linhas='', colunas='';
+  for(let np=1;np<=pdf.numPages;np++){
+    const pg=await pdf.getPage(np), ol=await pg.getOperatorList();
+    const larg=(pg.getViewport({scale:1}).width)||612;
+    let ctm=[1,0,0,1,0,0], pilha=[], Tm=[1,0,0,1,0,0], Tlm=[1,0,0,1,0,0];
+    let size=10, tc=0, tw=0, th=1, leading=0;
+    const runs=[];
+    const mostra=(gl)=>{
+      let txt='', avanco=0;
+      for(const g of (gl||[])){
+        if(typeof g==='number'){ avanco-=(g/1000)*size*th; continue; }
+        if(!g||typeof g!=='object')continue;
+        txt+=(g.unicode||'');
+        avanco+=(((g.width||0)/1000)*size + tc + (g.isSpace?tw:0))*th;
+      }
+      const m=_mulMat(Tm,ctm);
+      const esc=Math.abs(ctm[0])||1;
+      if(txt)runs.push({x:m[4],y:m[5],s:txt,w:Math.abs(avanco*esc),size:Math.abs(size*esc)||10});
+      Tm=_mulMat([1,0,0,1,avanco,0],Tm);
+    };
+    for(let i=0;i<ol.fnArray.length;i++){
+      const f=ol.fnArray[i], a=ol.argsArray[i];
+      if(f===O.save)pilha.push(ctm.slice());
+      else if(f===O.restore)ctm=pilha.pop()||[1,0,0,1,0,0];
+      else if(f===O.transform)ctm=_mulMat(a,ctm);
+      else if(f===O.beginText){ Tm=[1,0,0,1,0,0]; Tlm=Tm.slice(); }
+      else if(f===O.setTextMatrix){ Tm=[a[0],a[1],a[2],a[3],a[4],a[5]]; Tlm=Tm.slice(); }
+      else if(f===O.moveText){ Tlm=_mulMat([1,0,0,1,a[0],a[1]],Tlm); Tm=Tlm.slice(); }
+      else if(f===O.setLeadingMoveText){ leading=-a[1]; Tlm=_mulMat([1,0,0,1,a[0],a[1]],Tlm); Tm=Tlm.slice(); }
+      else if(f===O.setLeading)leading=a[0];
+      else if(f===O.nextLine){ Tlm=_mulMat([1,0,0,1,0,-leading],Tlm); Tm=Tlm.slice(); }
+      else if(f===O.setFont)size=a[1];
+      else if(f===O.setCharSpacing)tc=a[0];
+      else if(f===O.setWordSpacing)tw=a[0];
+      else if(f===O.setHScale)th=(a[0]||100)/100;
+      else if(f===O.showText)mostra(a[0]);
+      else if(f===O.nextLineShowText){ Tlm=_mulMat([1,0,0,1,0,-leading],Tlm); Tm=Tlm.slice(); mostra(a[0]); }
+      else if(f===O.nextLineSetSpacingShowText){ tw=a[0]; tc=a[1]; Tlm=_mulMat([1,0,0,1,0,-leading],Tlm); Tm=Tlm.slice(); mostra(a[2]); }
+    }
+    /* ⚠️ TRÊS ESPAÇOS SÃO UMA COLUNA, UM ESPAÇO É UMA PALAVRA. Os leitores de
+       balizamento separam campos por DOIS OU MAIS espaços — a largura da
+       coluna no PDF. Aqui a distância entre pedaços é medida em corpo de
+       fonte: menos de 0,18 é continuação da mesma palavra, mais de 0,9 é
+       outra coluna. */
+    const junta=(g)=>Object.keys(g).map(Number).sort((a,b)=>b-a).map(y=>{
+      const l=g[y].sort((p,q)=>p.x-q.x); let out='', fim=null;
+      for(const r of l){
+        if(fim!=null){ const d=r.x-fim; out+= d>r.size*0.9?'   ':(d>r.size*0.18?' ':''); }
+        out+=r.s; fim=r.x+r.w;
+      }
+      return out.replace(/[⁠-⁤­]/g,'');
+    });
+    const porY={}, porCol=[{},{},{}];
+    for(const r of runs){
+      const y=Math.round(r.y);
+      (porY[y]=porY[y]||[]).push(r);
+      const c=r.x<larg/3?0:r.x<larg*2/3?1:2;
+      (porCol[c][y]=porCol[c][y]||[]).push(r);
+    }
+    linhas+=junta(porY).join('\n')+'\n';
+    for(const c of porCol){ const t=junta(c).filter(x=>x.trim()).join('\n'); if(t)colunas+=t+'\n'; }
+  }
+  return {linhas,colunas};
+}
 async function pdfTextos(file){
   const lib=await carregarPdfJs();
   const pdf=await lib.getDocument({data:await file.arrayBuffer()}).promise;
@@ -14097,12 +14384,13 @@ async function pdfTextos(file){
     .map(y=>{const l=g[y].sort((a,b)=>a.x-b.x).map(o=>o.s).join(' ');
              return colapsa?l.replace(/\s+/g,' ').trim():l})
     .filter(l=>!colapsa||l).join('\n');
-  let linhas='', colunas='';
+  let linhas='', colunas='', itens=0, vazios=0;
   for(let p=1;p<=pdf.numPages;p++){
     const pg=await pdf.getPage(p), larg=(pg.getViewport({scale:1}).width)||612;
     const tc=await pg.getTextContent();
     const porY={}, porCol=[{},{},{}];
     for(const it of tc.items){
+      itens++; if(!String(it.str||'').trim())vazios++;
       const x=it.transform[4], y=Math.round(it.transform[5]);
       (porY[y]=porY[y]||[]).push({x,s:it.str});
       const c=x<larg/3?0:x<larg*2/3?1:2;
@@ -14110,6 +14398,18 @@ async function pdfTextos(file){
     }
     linhas+=junta(porY,false)+'\n';
     for(const c of porCol){const t=junta(c,true); if(t)colunas+=t+'\n';}
+  }
+  /* ⚠️ PEDAÇO VAZIO DEMAIS É LETRA ENGOLIDA. Num PDF são, quase todo pedaço de
+     texto tem texto; quando um terço deles volta em branco, o `getTextContent`
+     está descartando glifo com marca invisível (ver `textoViaOperadores`). Aí
+     vale pagar o preço de reler pela lista de operadores — e só troca se o
+     resultado for mesmo maior, para nunca piorar um arquivo que já ia bem. */
+  if(itens>40&&vazios/itens>0.12){
+    try{
+      const alt=await textoViaOperadores(pdf,lib);
+      if((alt.linhas||'').replace(/\s/g,'').length>(linhas||'').replace(/\s/g,'').length*1.1)
+        return alt;
+    }catch(e){ console.warn('textoViaOperadores',e&&e.message); }
   }
   return{linhas,colunas};
 }
