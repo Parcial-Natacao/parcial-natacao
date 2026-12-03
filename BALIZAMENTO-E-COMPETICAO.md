@@ -767,3 +767,44 @@ com um caractere de BACKSPACE literal no lugar de `\b`, porque um escape foi
 comido pelo shell numa edição anterior. O filtro nunca casava. Está corrigido,
 e é mais um motivo para os patches passarem por arquivo `.py` em vez de linha
 de comando.
+
+---
+
+## 24. O nome do cadastro é mais curto que o da federação (v2.19.39)
+
+Um atleta cadastrado como **"Alexandre Maluf"** não casava com
+**"ALEXANDRE MALUF BARCELOS"** do balizamento. A regra olhava primeiro nome +
+**último** sobrenome: `barcelos ≠ maluf`. Quem perdia era ele, que ficava sem
+vínculo, sem a etiqueta e sem ver a própria prova na tela.
+
+`nomesCompativeis(a,b)` agora diz que são a mesma pessoa quando:
+
+1. o nome inteiro é igual; **ou**
+2. o primeiro nome bate **e** o último sobrenome bate; **ou**
+3. o primeiro nome bate **e** um dos nomes está **inteiro dentro** do outro.
+
+O caso 3 é o do Alexandre, e vale nos dois sentidos — o arquivo também pode vir
+mais curto que o cadastro.
+
+**O que continua não casando**, e o técnico concordou: "Rafael Cordeiro" (app)
+e "RAFAEL MARTINEZ SOUZA" (balizamento). Primeiro nome igual e nada mais;
+`cordeiro` não aparece do outro lado. Nome de uma palavra também nunca casa, e
+com **mais de um candidato compatível, nenhum** é escolhido — pôr o tempo na
+ficha de um irmão seria pior que deixar sem vínculo.
+
+A mesma função passou a validar o vínculo gravado em `ehMeuInscrito`: sem isso,
+o Alexandre ganharia o vínculo e ainda assim não veria a prova, porque a
+validação da tela usava a regra antiga. `vincV` foi para 4, e o passe de
+conserto refaz os vínculos quando quem administra abre a competição.
+
+### A etiqueta
+
+Era `<span class="tag" style="border-color:var(--rope);color:var(--rope)">`.
+`.tag` nasce com **fundo `--ink`** — quase preto no tema claro, quase branco no
+escuro. Trocando só a cor da letra, o resultado era âmbar sobre preto num tema
+e âmbar sobre branco no outro: ilegível nos dois.
+
+Agora é uma classe de verdade, `.tag.app`: sem fundo, contorno e letra em
+`--ok`, que já é calibrado para os três temas (claro, escuro e alto contraste).
+E o texto virou **"usa o app"** — em caixa alta, "NO APP" se lia como *sem* o
+app, que é o contrário do que a etiqueta quer dizer.

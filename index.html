@@ -373,6 +373,13 @@ td input{padding:7px 5px;font-family:var(--mono);font-size:15px;text-align:cente
   padding:3px 8px;border-radius:6px;display:inline-block}
 .tag.w{background:var(--water);color:var(--sobre-acento)} .tag.r{background:var(--clock);color:var(--sobre-acento)} .tag.y{background:var(--rope);color:var(--sobre-amarelo)}
 .tag.o{background:none;border:1.5px solid var(--line);color:var(--ink-2)}
+/* ⚠️ A ETIQUETA SÓ TROCAVA A COR DO TEXTO, NÃO A DO FUNDO. `.tag` nasce com
+   fundo `--ink` (quase preto no tema claro, quase branco no escuro); pintar
+   só a letra de âmbar dava letra âmbar sobre preto num tema e âmbar sobre
+   branco no outro — ilegível nos dois. Aqui o fundo sai, e fica o contorno:
+   verde quer dizer “está no app” sem gritar, e o token --ok já é calibrado
+   para os três temas (claro, escuro e alto contraste). */
+.tag.app{background:none;border:1.5px solid var(--ok);color:var(--ok);letter-spacing:.05em}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);z-index:40;
   padding-bottom:var(--sab);box-shadow:0 -2px 14px rgba(0,0,0,.05)}
 .navin{max-width:560px;margin:0 auto;display:flex}
@@ -736,8 +743,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.38"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.38"></script>
+<script src="./persistencia-segura.js?v=v2.19.39"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.39"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -758,7 +765,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.38';
+const VER='v2.19.39';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -7962,6 +7969,26 @@ teste('competição','o primeiro nome não identifica atleta nenhum',a=>{
     /* ⚠️ HOMÔNIMO NÃO SE ADIVINHA. Com duas Anas iguais no elenco, chutar uma
        delas seria pôr o tempo na ficha errada — melhor sem vínculo. */
     a.eq(acharAtleta('ANA SOUZA LIMA'),null,'duas iguais no elenco: nenhuma');
+    /* ⚠️ O NOME DO CADASTRO COSTUMA SER MAIS CURTO QUE O DA FEDERAÇÃO. O
+       técnico viu “Alexandre Maluf” (app) ficar sem vínculo com “ALEXANDRE
+       MALUF BARCELOS” (balizamento), porque a regra olhava o ÚLTIMO sobrenome:
+       barcelos ≠ maluf. Um nome inteiro dentro do outro é a mesma pessoa. */
+    S.elenco=S.elenco.concat([{id:'A5',nome:'Alexandre Maluf'},{id:'A6',nome:'Rafael Cordeiro'}]);
+    a.eq(acharAtleta('ALEXANDRE MALUF BARCELOS'),'A5','nome do app inteiro dentro do nome do arquivo');
+    a.eq(acharAtleta('ALEXANDRE MALUF'),'A5','e o contrário também, se o arquivo vier curto');
+    /* ⚠️ MAS SOBRENOME QUE NÃO APARECE DO OUTRO LADO NÃO É A MESMA PESSOA.
+       “Rafael Cordeiro” no app e “RAFAEL MARTINEZ SOUZA” no arquivo têm o
+       primeiro nome igual e nada mais — casar ali seria chute. */
+    a.eq(acharAtleta('RAFAEL MARTINEZ SOUZA'),null,'primeiro nome igual não basta');
+    a.ok(nomesCompativeis('Alexandre Maluf','ALEXANDRE MALUF BARCELOS'),'compatíveis');
+    a.ok(!nomesCompativeis('Rafael Cordeiro','RAFAEL MARTINEZ SOUZA'),'incompatíveis');
+    a.ok(!nomesCompativeis('Bruno','BRUNO BARBATO'),'nome de uma palavra não identifica ninguém');
+    /* e o vínculo do Alexandre passa a valer na tela dele */
+    S.u={id:'A5',nome:'Alexandre Maluf'};
+    a.ok(ehMeuInscrito({nome:'ALEXANDRE MALUF BARCELOS',atletaId:'A5'}),
+      'a prova dele aparece na tela dele');
+    a.ok(!ehMeuInscrito({nome:'RAFAEL MARTINEZ SOUZA',atletaId:'A5'}),
+      'e a de outro continua sem aparecer, mesmo com vínculo gravado');
     /* o vínculo gravado não vale contra o nome do balizamento */
     S.u={id:'A1',nome:'Bruno Barbato'};
     a.ok(ehMeuInscrito({nome:'BRUNO BARBATO',atletaId:'A1'}),'o meu é meu');
@@ -8380,6 +8407,19 @@ teste('balizamento','o SGE tem dois layouts de balizamento, e os dois são lidos
   const cl=clubesDoBalizamento(r.provas);
   a.eq(cl.length,2,'os dois clubes do arquivo');
   a.ok(!cl.some(c=>/ATLETA|MARIA|SANTOS/i.test(c.clube)),'nenhum nome de atleta virou clube');
+  /* ⚠️ A ETIQUETA SÓ TROCAVA A COR DA LETRA. `.tag` nasce com fundo `--ink`,
+     quase preto no tema claro e quase branco no escuro; pintar só o texto de
+     âmbar dava âmbar sobre preto num tema e âmbar sobre branco no outro. */
+  const bkE=[S.elenco,S.comp,S.acc];
+  try{
+    S.elenco=[{id:'A1',nome:'Atleta Uma De Teste'}];
+    S.comp={id:'cx',piscina:'SC25',provas:[{id:'px',tipo:'ind',dist:50,estilo:'livre',
+      inscritos:[{nome:'ATLETA UMA DE TESTE',atletaId:'A1',matr:'1',serie:1,raia:1,parciais:[]}]}]};
+    S.acc={cmp_elenco:true};   /* a sanfona fechada não desenha o corpo */
+    const h=rosterCard(S.comp);
+    a.ok(/class="tag app"/.test(h),'a etiqueta tem classe própria, com cor nos dois temas');
+    a.ok(!/border-color:var\(--rope\)/.test(h),'e não pinta só a letra por cima do fundo escuro');
+  } finally { S.elenco=bkE[0]; S.comp=bkE[1]; S.acc=bkE[2]; }
   a.ok(parseBalizamentoSGEEquipe(_BAL_SGE2,['CLUBE ALFA']).length>0,'a equipe do técnico é achada');
   /* ⚠️ O LAYOUT ANTIGO CONTINUA INDO PELO LEITOR ANTIGO */
   a.eq(parseSGE(_BAL_SGE).provas.length,4,'o primeiro layout não mudou de caminho');
@@ -11501,7 +11541,8 @@ function rosterCard(c){
   const corpoRoster=`
     <p class="xs muted" style="margin:2px 0 6px">Toque no atleta para ver as provas dele${info('Elenco na competição',
       `Os atletas da sua equipe encontrados no balizamento, e as provas de cada um. O tempo mostrado é o lançado; quando ainda não há, é o de inscrição.`
-      +`<br><br>Quem aparece sem a etiqueta <b>no app</b> está no PDF mas não tem cadastro — o nome foi lido do balizamento.`)}</p>
+      +`<br><br>Quem aparece sem a etiqueta <b>usa o app</b> está no PDF mas não tem cadastro no Meros — o nome foi lido do balizamento, e você cronometra igual.`
+      +`<br><br>O cadastro casa com o balizamento quando o nome inteiro bate, quando o primeiro nome e o último sobrenome batem, ou quando um nome está inteiro dentro do outro (“Alexandre Maluf” e “Alexandre Maluf Barcelos”). Se dois atletas da equipe servirem, nenhum é escolhido: pôr o tempo na ficha errada é pior.`)}</p>
     ${/* ⚠️ VINTE E NOVE ATLETAS COM SEIS PROVAS CADA SÃO CENTO E SETENTA FICHAS
          soltas numa coluna de celular. Cada atleta vira uma linha fechada: o
          técnico procura o nome, abre um, e só aquele. */''}
@@ -11509,7 +11550,7 @@ function rosterCard(c){
       const feitas=a.provas.filter(({i})=>i.oficialTempo!=null||(i.parciais||[]).some(x=>x!=null)).length;
       return`<details class="ficha" id="rc-${esc(a.matr||a.nome)}" ${S.acc&&S.acc['rc-'+(a.matr||a.nome)]?'open':''} ontoggle="lembraDetails(this)">
       <summary><span class="ficha-linha">
-        <span class="ficha-nome" style="font-size:var(--t-small);min-width:0"><b>${esc(a.nome)}</b>${a.atletaId?' <span class="tag" style="border-color:var(--rope);color:var(--rope)">no app</span>':''}
+        <span class="ficha-nome" style="font-size:var(--t-small);min-width:0"><b>${esc(a.nome)}</b>${a.atletaId?' <span class="tag app">usa o app</span>':''}
           <span class="xs muted" style="display:block">${a.provas.length} prova(s)${feitas?` · <b style="color:var(--ok)">${feitas} com tempo</b>`:''}</span></span>
         ${/* ⚠️ O BOTÃO VIVE NA LINHA DO NOME, e dentro de um <summary>: sem
              `preventDefault` o toque nele abriria a ficha em vez de abrir o
@@ -11627,9 +11668,7 @@ function ehMeuInscrito(i){
   const vinc=!!(i.atletaId&&S.u.id&&i.atletaId===S.u.id);
   if(!a||!b)return vinc;
   if(a===b)return true;
-  const ta=a.split(' ').filter(Boolean), tb=b.split(' ').filter(Boolean);
-  const combina=ta.length>=2&&tb.length>=2&&ta[0]===tb[0]&&ta[ta.length-1]===tb[tb.length-1];
-  return vinc&&combina;
+  return vinc&&nomesCompativeis(i.nome,S.u.nome);
 }
 /* ⚠️ GRAVAR SEM REDESENHAR. `mutarComp` chama `render()` duas vezes, e isso
    apagaria o foco e a rolagem no meio da digitação — com oito campos numa
@@ -12858,16 +12897,37 @@ async function incorporar(lista){
    Agora: nome inteiro igual, ou primeiro nome + último sobrenome iguais E um
    candidato só. Homônimo de verdade não se adivinha: fica sem vínculo, e o
    técnico cronometra do mesmo jeito. */
+/* ⚠️ O NOME DO CADASTRO COSTUMA SER MAIS CURTO QUE O DA FEDERAÇÃO. “Alexandre
+   Maluf” no app é “ALEXANDRE MALUF BARCELOS” no balizamento, e a regra de
+   primeiro-nome-mais-último-sobrenome dizia que não eram a mesma pessoa:
+   barcelos ≠ maluf. Quem perdia era o atleta, que ficava sem o vínculo e sem
+   ver a própria prova.
+
+   São compatíveis quando: o nome inteiro é igual; ou o primeiro nome bate E o
+   último sobrenome bate; ou o primeiro nome bate E um dos nomes está INTEIRO
+   dentro do outro. O terceiro caso é o do Alexandre.
+
+   NÃO são compatíveis “Rafael Cordeiro” e “RAFAEL MARTINEZ SOUZA” — primeiro
+   nome igual, mas “cordeiro” não aparece do outro lado. Nome de uma palavra
+   também nunca casa: “Bruno” não identifica ninguém. */
+function nomesCompativeis(a,b){
+  const x=normNome(a||'').split(' ').filter(Boolean);
+  const y=normNome(b||'').split(' ').filter(Boolean);
+  if(!x.length||!y.length)return false;
+  if(x.join(' ')===y.join(' '))return true;
+  if(x.length<2||y.length<2||x[0]!==y[0])return false;
+  if(x[x.length-1]===y[y.length-1])return true;
+  return x.every(t=>y.indexOf(t)>=0)||y.every(t=>x.indexOf(t)>=0);
+}
 function acharAtleta(nome){
   const n=normNome(nome||''); if(!n)return null;
   const el=S.elenco||[];
   const exatos=el.filter(x=>normNome(x.nome)===n);
   if(exatos.length===1)return exatos[0].id;
   if(exatos.length>1)return null;   /* dois com o MESMO nome: chutar é pior que nada */
-  const t=n.split(' ').filter(Boolean); if(t.length<2)return null;
-  const chave=t[0]+'|'+t[t.length-1];
-  const cand=el.filter(x=>{ const u=normNome(x.nome).split(' ').filter(Boolean);
-    return u.length>=2&&(u[0]+'|'+u[u.length-1])===chave; });
+  /* ⚠️ COM MAIS DE UM COMPATÍVEL, NENHUM. Homônimo e irmão de nome parecido
+     existem, e pôr o tempo na ficha errada é pior que deixar sem vínculo. */
+  const cand=el.filter(x=>nomesCompativeis(x.nome,nome));
   return cand.length===1?cand[0].id:null;
 }
 /* ⚠️ OS VÍNCULOS ERRADOS JÁ ESTÃO GRAVADOS. Consertar a função não desfaz o que
@@ -12888,7 +12948,7 @@ function limparNomeImportado(n){
   if(x.length>60)x=x.slice(0,60).replace(/\s+\S*$/,'').trim();
   return x;
 }
-const VINC_V=3;
+const VINC_V=4;
 async function revincularInscritos(){
   if(!S.comp)return 0;
   let n=0;
