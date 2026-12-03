@@ -736,8 +736,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.37"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.37"></script>
+<script src="./persistencia-segura.js?v=v2.19.38"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.38"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -758,7 +758,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.37';
+const VER='v2.19.38';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -8319,12 +8319,21 @@ const _BAL_SGE2=[
 'SR   BRA   1972',
 'CLUBE BETA   01:35.96',
 'SB 1:35.96',
+'ACESSE PELO CELULAR',
+'O APLICATIVO OFICIAL DA NATAÇÃO BRASILEIRA',
+'Página 1 / 12',
+'cbda.org.br/vida-atleta',
+'Documento de acesso restrito. Uso exclusivo do destinatário autorizado. Não é permitida a redistribuição.',
+'\f',
 'Prova nº 9',
 'REV. 4 X 50 METROS LIVRE FEMININO',
 'Etapa: 2 (04/12/2026)',
 'Série 1',
 '5',
-'CLUBE ALFA A   CLUBE ALFA   02:15.21'
+'CLUBE ALFA A   CLUBE ALFA   02:15.21',
+'TABELA DE RECORDES',
+'NÍVEL   CLASSE   TEMPO   RECORDISTA   CLUBE/ENTIDADE   DATA / LOCAL',
+'REAMS   ABSOLUTO   02:14.26   CLUBE ALFA A   CLUBE ALFA   18/06/2022 · CIDADE/MS'
 ].join('\n');
 teste('balizamento','o SGE tem dois layouts de balizamento, e os dois são lidos',a=>{
   /* ⚠️ O MESMO SGE EXPORTA DE DOIS JEITOS. O que já era lido põe tudo no
@@ -8356,6 +8365,17 @@ teste('balizamento','o SGE tem dois layouts de balizamento, e os dois são lidos
   a.eq(rv.r,4,'quatro percursos'); a.eq(rv.d,50,'de 50m');
   a.eq(rv.estilo,'livre','estilo'); a.eq(rv.sexo,'F','sexo');
   a.eq(rv.inscritos[0].nome,'CLUBE ALFA A','a equipe');
+  a.eq(rv.inscritos.length,1,'e a tabela de recordes depois dela não vira equipe nenhuma');
+  /* ⚠️ O RODAPÉ DE PÁGINA GRUDAVA NO ÚLTIMO INSCRITO. O registro só fecha na
+     raia seguinte, e na última raia da página a seguinte é o rodapé da CBDA:
+     o nome virava “ATLETA QUATRO ACESSE PELO CELULAR O APLICATIVO OFICIAL …” e
+     o atleta aparecia duas vezes no elenco da competição. */
+  a.ok(!r.provas.some(x=>x.inscritos.some(i=>i.nome.length>44)),'nenhum nome com rodapé grudado');
+  a.ok(!r.provas.some(x=>x.inscritos.some(i=>/ACESSE|cbda|RECORDES|Documento/i.test(i.nome))),
+    'nem com pedaço do rodapé no meio');
+  a.eq(limparNomeImportado('ATLETA QUATRO ACESSE PELO CELULAR O APLICATIVO OFICIAL'),'ATLETA QUATRO',
+    'e o que já entrou sujo é cortado no conserto');
+  a.eq(limparNomeImportado('ATLETA QUATRO'),'ATLETA QUATRO','nome limpo passa inteiro');
   /* o seletor de clube e o filtro funcionam igual nos dois layouts */
   const cl=clubesDoBalizamento(r.provas);
   a.eq(cl.length,2,'os dois clubes do arquivo');
@@ -11513,7 +11533,7 @@ function rosterCard(c){
 async function abrirComp(id){
   push(); S.comp=await DB.get(kCmp(S.u.equipe,id)); S.provaSel=null;
   if(S.comp&&ehGestor()&&S.comp.vincV!==VINC_V){
-    try{ const n=await revincularInscritos(); if(n)toast(`${n} vínculo(s) de atleta corrigidos`); }catch(_){}
+    try{ const n=await revincularInscritos(); if(n)toast(`${n} correção(ões) de nome e vínculo`); }catch(_){}
   }
   render(); window.scrollTo(0,0);
 }
@@ -12330,6 +12350,7 @@ function parseBalizamentoSGE(txt){
     rec=null; };
   for(const raw of String(txt||'').split(/\r?\n/)){
     const l=String(raw).replace(/\s+$/,'');
+    if(l.indexOf(PG_FIM)>=0){ fechar(); continue; }
     if(!l.trim())continue;
     if(comp.piscina==null){ const mp=l.match(/piscina\s+de\s+(\d{2})\s*metros/i);
       if(mp){ comp.piscina=(+mp[1]===50)?'LC50':'SC25';
@@ -12438,12 +12459,18 @@ function parseBalizamentoSGE2(txt){
   /* ⚠️ O CABEÇALHO DA TABELA SE PARECE COM UM ATLETA. Filtrar por “Atleta ”
      solto engoliria uma linha de inscrito cujo nome comece com essa palavra;
      o cabeçalho se reconhece pelo PAR de colunas, não por uma palavra. */
-  const RE_LIXO=/^\s*(?:R\s{2,}Atleta|Atleta\s{2,}Patroc|Etapa:|ABSOLUTO|Desenvolvido|CAMPEONATO|Local:|BALIZAMENTO|SGE|\d+\s*m$|Página)/i;
-  const provas=[]; let cur=null, serie=0, codigo=null, rec=null;
+  const RE_LIXO=/^\s*(?:R\s{2,}Atleta\b|Atleta\s{2,}Patroc|Etapa:|ABSOLUTO|Desenvolvido|CAMPEONATO|Local:|BALIZAMENTO|SGE|\d+\s*m$|P[áa]gina\s*\d|ACESSE PELO CELULAR|O APLICATIVO OFICIAL|cbda\.org\.br|Tempos,\s*rankings|Documento de acesso|N[ÍI]VEL\s{2,}CLASSE|TABELA DE RECORDES)/i;
+  const provas=[]; let cur=null, serie=0, codigo=null, rec=null, pulando=false;
   const fechar=()=>{ if(cur&&rec&&rec.toks.length&&rec.raia!=null)cur.brutos.push(rec); rec=null; };
   for(const raw of String(txt||'').split(/\r?\n/)){
     const l=String(raw).replace(/\s+$/,'');
+    if(l.indexOf(PG_FIM)>=0){ fechar(); pulando=false; continue; }
     if(!l.trim())continue;
+    /* ⚠️ A TABELA DE RECORDES VEM NO MEIO DO ARQUIVO, depois da última série de
+       uma prova, e as linhas dela caiam no registro aberto. */
+    if(/TABELA DE RECORDES/i.test(l)){ fechar(); pulando=true; continue; }
+    if(pulando&&!/^\s*(Prova\s*n|S[\u00e9e]rie\s*\d)/i.test(l)&&!RE_IND.test(l)&&!RE_REV.test(l))continue;
+    pulando=false;
     if(comp.piscina==null){ const mp=l.match(/piscina\s+de\s+(\d{2})\s*m/i);
       if(mp){ comp.piscina=(+mp[1]===50)?'LC50':'SC25';
         const mr=l.match(/(\d+)\s*raias/i); if(mr)comp.raias=+mr[1];
@@ -12507,7 +12534,10 @@ function sexoSGE2(x){ const u=String(x||'').toUpperCase();
 function _resolveSGE2(b,voc){
   const RE_T=/^\d{1,2}:\d{2}\.\d{2}$/;
   const t=b.toks;
-  const ehTexto=x=>/[A-Za-zÀ-ú]/.test(x)&&!/^(SR|BRA|NT|PB|SB|S\/C)$/i.test(x)&&!/^(PB|SB)\s/i.test(x);
+  /* ⚠️ NOME DE GENTE NÃO TEM 160 CARACTERES. O corte por tamanho é a rede que
+     segura o rodapé que eu ainda não conheço: o mais comprido que este arquivo
+     tem de verdade é um nome de 31. */
+  const ehTexto=x=>/[A-Za-z\u00c0-\u00fa]/.test(x)&&x.length<=44&&!/^(SR|BRA|NT|PB|SB|S\/C)$/i.test(x)&&!/^(PB|SB)\s/i.test(x);
   let nasc=null, reg=null, tempo=null, iT=-1;
   t.forEach((x,k)=>{
     if(/^(19|20)\d{2}$/.test(x)&&nasc==null){ nasc=+x; return; }
@@ -12845,12 +12875,27 @@ function acharAtleta(nome){
    ajuda (o inscrito já existe e não é tocado). Então o conserto roda uma vez
    por competição, quando quem administra a abre: refaz todos os vínculos com a
    regra nova e marca `vincV`. */
-const VINC_V=2;
+/* ⚠️ O NOME SUJO JÁ ESTÁ GRAVADO. Consertar o leitor não desfaz o que ele
+   escreveu: quem importou antes tem “ADRIANA PITTA RONDON DE SOUZA ACESSE PELO
+   CELULAR …” guardado como nome, e o atleta aparece duas vezes no elenco.
+   Reimportar não resolve (o inscrito já existe e não é tocado), então a
+   limpeza anda junto com o conserto de vínculos, uma vez por competição. */
+function limparNomeImportado(n){
+  let x=String(n||'').replace(/\s+/g,' ').trim();
+  const corte=x.search(/\s*(ACESSE PELO CELULAR|O APLICATIVO OFICIAL|cbda\.org\.br|Tempos,\s*rankings|Documento de acesso|TABELA DE RECORDES|N[ÍI]VEL\s+CLASSE|Página\s*\d)/i);
+  if(corte>0)x=x.slice(0,corte).trim();
+  /* e o que sobrar comprido demais para ser nome de gente se corta na palavra */
+  if(x.length>60)x=x.slice(0,60).replace(/\s+\S*$/,'').trim();
+  return x;
+}
+const VINC_V=3;
 async function revincularInscritos(){
   if(!S.comp)return 0;
   let n=0;
   await mutarCompQuieto(c=>{
     for(const p of (c.provas||[]))for(const i of (p.inscritos||[])){
+      const limpo=limparNomeImportado(i.nome);
+      if(limpo&&limpo!==i.nome){ i.nome=limpo; n++; }
       const novo=(p.tipo==='rev')?null:acharAtleta(i.nome);
       if((i.atletaId||null)!==(novo||null)){ i.atletaId=novo||null; n++; }
     }
@@ -12947,6 +12992,7 @@ function parseResultadosSGE(txt){
   const fechar=()=>{ if(cur&&rec&&rec.nome&&rec.reg)cur.inscritos.push(limparSplits(rec)); rec=null; };
   for(const raw of String(txt||'').split(/\r?\n/)){
     const l=String(raw).replace(/\s+$/,'');
+    if(l.indexOf(PG_FIM)>=0){ fechar(); pulando=false; continue; }
     if(!l.trim())continue;
     if(comp.piscina==null){ const mp=l.match(/piscina\s+(\d{2})\s*m\b/i);
       if(mp)comp.piscina=(+mp[1]===50)?'LC50':'SC25'; }
@@ -14306,6 +14352,13 @@ function carregarPdfJs(){
 
    Ela é CARA (percorre a lista de operadores inteira), então só roda quando a
    leitura normal se mostra furada. */
+/* ⚠️ O FIM DE PÁGINA PRECISA SER VISÍVEL PARA QUEM LÊ. Um registro de inscrito
+   se espalha por várias linhas e só fecha na raia seguinte — então o ÚLTIMO da
+   página engolia o rodapé inteiro: “ADRIANA PITTA RONDON DE SOUZA ACESSE PELO
+   CELULAR O APLICATIVO OFICIAL DA NATAÇÃO BRASILEIRA cbda.org.br/vida-atleta
+   …” virava o nome dela, e o atleta aparecia duas vezes no elenco. Página que
+   acaba fecha o registro; \f é espaço em branco para todo o resto do app. */
+const PG_FIM='\f';
 function _mulMat(m,n){
   return [m[0]*n[0]+m[1]*n[2], m[0]*n[1]+m[1]*n[3],
           m[2]*n[0]+m[3]*n[2], m[2]*n[1]+m[3]*n[3],
@@ -14372,8 +14425,8 @@ async function textoViaOperadores(pdf,lib){
       const c=r.x<larg/3?0:r.x<larg*2/3?1:2;
       (porCol[c][y]=porCol[c][y]||[]).push(r);
     }
-    linhas+=junta(porY).join('\n')+'\n';
-    for(const c of porCol){ const t=junta(c).filter(x=>x.trim()).join('\n'); if(t)colunas+=t+'\n'; }
+    linhas+=junta(porY).join('\n')+'\n'+PG_FIM+'\n';
+    for(const c of porCol){ const t=junta(c).filter(x=>x.trim()).join('\n'); if(t)colunas+=t+'\n'+PG_FIM+'\n'; }
   }
   return {linhas,colunas};
 }
@@ -14396,8 +14449,8 @@ async function pdfTextos(file){
       const c=x<larg/3?0:x<larg*2/3?1:2;
       (porCol[c][y]=porCol[c][y]||[]).push({x,s:it.str});
     }
-    linhas+=junta(porY,false)+'\n';
-    for(const c of porCol){const t=junta(c,true); if(t)colunas+=t+'\n';}
+    linhas+=junta(porY,false)+'\n'+PG_FIM+'\n';
+    for(const c of porCol){const t=junta(c,true); if(t)colunas+=t+'\n'+PG_FIM+'\n';}
   }
   /* ⚠️ PEDAÇO VAZIO DEMAIS É LETRA ENGOLIDA. Num PDF são, quase todo pedaço de
      texto tem texto; quando um terço deles volta em branco, o `getTextContent`

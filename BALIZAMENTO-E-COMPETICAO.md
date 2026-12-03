@@ -721,3 +721,49 @@ de inscrição.
 **O que isto não resolve:** PDF escaneado, que é imagem e não tem camada de
 texto nenhuma. Para esse caso só OCR serve, e OCR é outra conversa — alguns
 megabytes de biblioteca e de dados de idioma para baixar.
+
+---
+
+## 23. O rodapé da CBDA grudado no nome (v2.19.38)
+
+Dois atletas apareceram duas vezes no elenco da competição, um deles com o
+nome assim (nome trocado por um inventado):
+
+> ATLETA QUATRO DE TESTE ACESSE PELO CELULAR O APLICATIVO OFICIAL DA NATAÇÃO
+> BRASILEIRA cbda.org.br/vida-atleta Tempos, rankings e resultados sempre com
+> você. Documento de acesso restrito. (…)
+
+**A causa.** No layout 2 o registro de um inscrito se espalha por várias linhas
+e só fecha quando aparece a **raia seguinte**. Na última raia de cada página a
+linha seguinte não é uma raia: é o rodapé. Tudo aquilo entrava no saco de
+pedaços do registro e virava parte do nome. Com o nome diferente, o elenco —
+que agrupa por nome — listava a mesma pessoa duas vezes.
+
+Não eram dois: eram **treze**, em dois sabores — o rodapé da CBDA e a **tabela
+de recordes**, que aparece no meio do arquivo depois da última série de uma
+prova.
+
+**Três barreiras, porque uma só não basta:**
+
+1. **Fim de página é fim de registro.** `pdfTextos` passou a marcar o fim de
+   cada página (`\f`), e os três leitores do SGE fecham o registro ali. É a
+   correção estrutural: vale para qualquer rodapé, inclusive os que eu não
+   conheço.
+2. **A tabela de recordes liga o modo "pulando"**, que só desliga na próxima
+   prova, série ou página.
+3. **Pedaço com mais de 44 caracteres não é nome nem clube.** O mais comprido
+   de verdade neste arquivo tem 31. É a rede que segura o próximo rodapé novo.
+
+**E o que já entrou sujo** não se conserta reimportando — o inscrito já existe
+e não é tocado. `limparNomeImportado` corta o nome no primeiro marcador de
+rodapé e anda junto com o conserto de vínculos, uma vez por competição, quando
+quem administra a abre (`vincV` foi para 3 para o passe rodar de novo).
+
+Conferência: 36 provas, 334 inscrições, **nenhum nome com mais de 44
+caracteres**, 7 clubes e 85 atletas distintos — cada um aparecendo uma vez só.
+
+**Um erro meu no caminho:** a linha do filtro de cabeçalho tinha sido gravada
+com um caractere de BACKSPACE literal no lugar de `\b`, porque um escape foi
+comido pelo shell numa edição anterior. O filtro nunca casava. Está corrigido,
+e é mais um motivo para os patches passarem por arquivo `.py` em vez de linha
+de comando.
