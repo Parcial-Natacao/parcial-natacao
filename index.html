@@ -746,8 +746,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.40"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.40"></script>
+<script src="./persistencia-segura.js?v=v2.19.41"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.41"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -768,7 +768,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.40';
+const VER='v2.19.41';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -3988,6 +3988,7 @@ function calendarioTreinos(lista,cardFn,criarFn,saude){
   const inicioSemana=new Date(Y,M-1,1).getDay(), diasNoMes=new Date(Y,M,0).getDate(), hj=hoje();
   const nav=dl=>{let y=Y,m=M+dl; if(m<1){m=12;y--} if(m>12){m=1;y++} return y+'-'+String(m).padStart(2,'0');};
   const comp=diasDeCompeticao();
+  const atv=saude?diasComAtividade():{};
   const cell=d=>{const ds=`${Y}-${String(M).padStart(2,'0')}-${String(d).padStart(2,'0')}`, arr=porDia[ds]||[], sel=S.calDia===ds, eHoje=ds===hj;
     const emComp=!!comp[ds];
     const bg=sel?'var(--ink)':emComp?'var(--rope)':arr.length?'var(--deck)':'transparent';
@@ -3997,7 +3998,8 @@ function calendarioTreinos(lista,cardFn,criarFn,saude){
        espaço de 307 — o calendário saía torto e vazando para fora do cartão. */
     return`<button class="cal-d" title="${emComp?esc(comp[ds]):''}" onclick="S.calDia='${ds}';render()" style="border-color:${eHoje?'var(--water)':'var(--line)'};background:${bg};color:${cor}">
       <span style="font-size:13px;font-weight:${arr.length?'800':'400'}">${d}</span>
-      ${arr.length?`<span style="font-size:8px;line-height:1;color:${sel?'var(--deck)':'var(--water)'}">●${arr.length>1?arr.length:''}</span>`:''}</button>`;};
+      ${arr.length?`<span style="font-size:8px;line-height:1;color:${sel?'var(--deck)':'var(--water)'}">●${arr.length>1?arr.length:''}</span>`
+        :(atv[ds]?`<span style="font-size:9px;line-height:1;color:${sel?'var(--deck)':(emComp?'var(--sobre-amarelo)':'var(--ink-3)')}">○</span>`:'')}</button>`;};
   let cells=''; for(let i=0;i<inicioSemana;i++)cells+='<div></div>'; for(let d=1;d<=diasNoMes;d++)cells+=cell(d);
   const doDia=S.calDia?(porDia[S.calDia]||[]):null;
   return`<div class="card">
@@ -4010,13 +4012,14 @@ function calendarioTreinos(lista,cardFn,criarFn,saude){
     ${(()=>{const c=diasDeCompeticao(); const noMes=Object.keys(c).filter(d=>d.slice(0,7)===S.calYM);
       if(!noMes.length)return'';
       const nomes=[...new Set(noMes.map(d=>c[d]))];
-      return`<div class="xs muted" style="margin-top:8px"><span style="display:inline-block;width:10px;height:10px;background:var(--rope);border-radius:3px;vertical-align:-1px;margin-right:5px"></span>${noMes.length} dia(s) de competição: ${nomes.map(esc).join(' · ')}.</div>`;})()}</div>
+      return`<div class="xs muted" style="margin-top:8px"><span style="display:inline-block;width:10px;height:10px;background:var(--rope);border-radius:3px;vertical-align:-1px;margin-right:5px"></span>${noMes.length} dia(s) de competição: ${nomes.map(esc).join(' · ')}.</div>`;})()}
+    ${Object.keys(atv).some(d=>d.slice(0,7)===S.calYM)?`<div class="xs muted" style="margin-top:4px">○ dia com atividade do relógio, sem treino escrito.</div>`:''}</div>
   ${/* O extrato mora AQUI, preso ao mes que o calendario esta mostrando: e
        esta a vista padrao, e e nela que o atleta navega mes a mes. Botei na
        lista primeiro e ele ficou invisivel para quem nunca troca de vista. */''}
   ${botaoExtrato(S.calYM)}
   ${S.calDia?`<div class="blk" style="margin-top:12px"><h3 style="text-transform:capitalize">${brData(S.calDia)}</h3><div class="ln"></div></div>
-    ${doDia.length?doDia.map(cardFn).join(''):`<div class="small muted" style="margin:10px 0;text-align:center">Nenhum treino nesse dia.${criarFn?`<br><button class="sm ghost" style="margin-top:6px" onclick="${criarFn}('${S.calDia}')">+ Adicionar treino nesse dia</button>`:''}</div>`}
+    ${doDia.length?doDia.map(cardFn).join(''):`<div class="small muted" style="margin:10px 0;text-align:center">${atv[S.calDia]?'Sem treino escrito — o que o relógio mediu está abaixo.':'Nenhum treino nesse dia.'}${criarFn?`<br><button class="sm ghost" style="margin-top:6px" onclick="${criarFn}('${S.calDia}')">+ Adicionar treino nesse dia</button>`:''}</div>`}
     ${saude?detalhesDoDia(S.calDia,{soExtra:true}):''}`
     :`<div class="small muted" style="margin-top:12px;text-align:center">Toque num dia para ver o treino e o que o relógio mediu.</div>`}`;
 }
@@ -8439,6 +8442,43 @@ teste('balizamento','o SGE tem dois layouts de balizamento, e os dois são lidos
   /* ⚠️ O LAYOUT ANTIGO CONTINUA INDO PELO LEITOR ANTIGO */
   a.eq(parseSGE(_BAL_SGE).provas.length,4,'o primeiro layout não mudou de caminho');
   a.eq(parseBalizamentoSGE2(_BAL_SGE).provas.length,0,'e o leitor novo não rouba o formato do outro');
+});
+teste('calendário','atividade do relógio tem nome e aparece no dia',a=>{
+  /* ⚠️ DIA COM ATIVIDADE E SEM TREINO ESCRITO SUMIA DO CALENDÁRIO. O
+     aquecimento da competição veio do relógio, entrou na metragem do dia e no
+     painel de detalhes — mas a grade do mês só marcava treino escrito, e o dia
+     aparecia vazio. Quem nadou concluiu que o app não tinha pego nada. */
+  const bk=[S.pro,S.u,S.cidx,S.calYM,S.calDia,S.tridx];
+  try{
+    S.u={id:'A1',nome:'Atleta Um',competicoes:[]};
+    S.pro={garmin:[
+      {data:'2026-12-03',ativs:[{k:'a1',tipo:'lap_swimming',dist:500,min:18,fix:{nome:'Aquecimento'}}]},
+      {data:'2026-12-04',ativs:[{k:'a2',tipo:'lap_swimming',dist:800,min:25,fix:{fora:true}}]},
+      {data:'2026-12-06',ativs:[]}],
+      seco:[{data:'2026-12-07',tipo:'Funcional',dur:40}]};
+    const d=diasComAtividade();
+    a.eq(d['2026-12-03'],1,'o dia da atividade entra');
+    a.ok(!d['2026-12-04'],'atividade fora da conta não marca o dia');
+    a.ok(!d['2026-12-06'],'dia sem atividade nenhuma não marca');
+    a.eq(d['2026-12-07'],1,'e a sessão fora d’água lançada à mão também marca');
+    /* ⚠️ O NOME É DO ATLETA, NÃO DO RELÓGIO. “Natação 0,5 km” no dia da
+       competição é “aquecimento”, e só quem nadou sabe disso. Ele mora em
+       `fix` junto das correções, porque o reenvio da Garmin sobrescreve o
+       pacote cru e levaria o nome junto. */
+    const x=atividadeEfetiva({tipo:'lap_swimming',dist:500,fix:{nome:'Aquecimento'}});
+    a.eq(x.nome,'Aquecimento','o nome sobrevive ao efetivo');
+    a.eq(x.dist,500,'sem mexer no que o relógio mediu');
+    a.ok(atividadeEfetiva({tipo:'lap_swimming',dist:500}).nome===undefined,'sem nome, nada é inventado');
+    /* ⚠️ A COMPETIÇÃO DA EQUIPE TAMBÉM OCUPA O CALENDÁRIO. Só as cadastradas
+       pelo próprio atleta eram marcadas; o estadual que o técnico abriu para a
+       equipe passava em branco — e é ele que tira todo mundo do treino. */
+    S.cidx=[{id:'c1',nome:'Estadual de Verão',data:'2026-12-03',dataFim:'2026-12-05'}];
+    const c=diasDeCompeticao();
+    a.eq(Object.keys(c).length,3,'os três dias do estadual da equipe');
+    a.eq(c['2026-12-04'],'Estadual de Verão','com o nome da competição');
+    S.u.competicoes=[{id:'m1',nome:'Minha Copa',data:'2026-12-10',dataFim:'2026-12-10'}];
+    a.eq(Object.keys(diasDeCompeticao()).length,4,'e as do atleta continuam valendo');
+  } finally { S.pro=bk[0]; S.u=bk[1]; S.cidx=bk[2]; S.calYM=bk[3]; S.calDia=bk[4]; S.tridx=bk[5]; }
 });
 teste('extrato','o veredito do mês cobre o caso mais comum de todos',a=>{
   /* ⚠️ FALTAVA O RAMO DE “MAIS FAVORÁVEIS QUE CONTRÁRIOS, SEM SER UNÂNIME”, e
@@ -13654,10 +13694,32 @@ function periodoComp(c){
   const f=fimComp(c);
   return f&&f!==c.data?`${brData(c.data)} a ${brData(f)}`:brData(c.data);
 }
+/* ⚠️ DIA COM ATIVIDADE E SEM TREINO ESCRITO SUMIA DO CALENDÁRIO. O aquecimento
+   da competição veio do relógio, entrou na metragem do dia e no painel de
+   detalhes — mas a grade do mês só marcava treino escrito, e o dia aparecia
+   vazio. Agora ele ganha uma marca própria: círculo vazado, para não se
+   confundir com o ponto cheio do treino. */
+function diasComAtividade(){
+  const m={};
+  for(const g of ((S.pro&&S.pro.garmin)||[])){
+    if(!g||!g.data)continue;
+    const n=((g.ativs)||[]).filter(x=>x&&!ativAdotada(x.k)&&!atividadeEfetiva(x).fora).length;
+    if(n)m[g.data]=(m[g.data]||0)+n;
+  }
+  for(const k of ((S.pro&&S.pro.seco)||[])){
+    if(k&&k.data)m[k.data]=(m[k.data]||0)+1;
+  }
+  return m;
+}
 /* dias ocupados por competição, para o calendário de Treinos */
 function diasDeCompeticao(){
   const m={};
-  for(const c of ((S.u&&S.u.competicoes)||[])){
+  /* ⚠️ A COMPETIÇÃO DA EQUIPE TAMBÉM OCUPA O CALENDÁRIO. Só as cadastradas
+     pelo próprio atleta eram marcadas; o estadual, que o técnico abriu para a
+     equipe inteira, passava em branco — e é justamente o que tira todo mundo
+     do treino por três dias. */
+  const fontes=[...((S.u&&S.u.competicoes)||[]),...(S.cidx||[])];
+  for(const c of fontes){
     if(!c||!c.data)continue;
     const f=fimComp(c); let d=c.data, n=0;
     while(d<=f&&n<60){ m[d]=c.nome||'competição';
@@ -15283,7 +15345,7 @@ function detalhesDoDia(ds,opt){
         x.kcal?Math.round(x.kcal)+' kcal':'',x.rpe!=null?'RPE '+x.rpe:'']
       .filter(Boolean).join(' · ');
       return`<div class="row" style="gap:8px;padding:7px 0;border-top:1px solid var(--line);${x.fora?'opacity:.55':''}">
-        <span class="grow"><b>${esc(rotuloAtividade(x.tipo))}</b>${x.fora?' <span class="xs" style="color:var(--clock)">fora da conta</span>':''}
+        <span class="grow"><b>${esc(x.nome||rotuloAtividade(x.tipo))}</b>${x.nome?`<span class="xs muted"> · ${esc(rotuloAtividade(x.tipo))}</span>`:''}${x.fora?' <span class="xs" style="color:var(--clock)">fora da conta</span>':''}
         ${det?`<span class="xs muted" style="display:block">${det}${(x.min&&x.rpe!=null)?` · carga <b>${Math.round(x.min*x.rpe)}</b>`:''}${mex?' · <b>corrigido por você</b>':''}</span>`:''}
         ${(!x.fora&&x.rpe==null&&x.min)?`<span class="xs" style="display:block;color:var(--clock)">${ehNado(x.tipo)?'sem RPE — entra só por estimativa':'ainda não lançada como treino'}</span>`:''}</span>
         ${ehNado(x.tipo)
@@ -15340,13 +15402,17 @@ function abrirEditarAtividade(ds,k){
   const x0=r.x0, x=atividadeEfetiva(x0), tem=!!x0.fix;
   const cru=[x0.min?Math.round(x0.min)+' min':'',x0.dist?Math.round(x0.dist)+' m':'',x0.fc?x0.fc+' bpm':'']
     .filter(Boolean).join(' · ')||'sem números';
-  sheet(`<h2>${esc(rotuloAtividade(x.tipo))}</h2>
-    <div class="small muted" style="text-transform:capitalize">${brData(ds)}</div>
+  sheet(`<h2>${esc(x.nome||rotuloAtividade(x.tipo))}</h2>
+    <div class="small muted" style="text-transform:capitalize">${brData(ds)}${x.nome?' · '+esc(rotuloAtividade(x.tipo)):''}</div>
     <div class="note" style="margin:10px 0"><div class="xs"><b>O relógio mediu:</b> ${cru}.${info('Corrigir uma atividade',
       `O número do relógio <b>não é apagado</b>. A sua correção fica ao lado dele, e a tela passa a mostrar a sua — marcada como <i>corrigido por você</i>.`
       +`<br><br>Isso importa porque a Garmin <b>reenvia</b> a atividade quando você a edita no aplicativo dela. Se a correção tivesse sido gravada por cima da medida, o reenvio a apagaria sem avisar.`
       +`<br><br>A distância corrigida entra na <b>metragem do dia</b>; a duração e a FC média entram na <b>carga estimada</b>.`
       +`<br><br><b>Não contar</b> serve para a atividade que o relógio inventou — ela sai da metragem e da carga, mas continua listada, para você saber que existe.`)}</div></div>
+    <div class="field"><label>Nome <span class="xs muted">opcional</span>${info('Dar nome à atividade',
+      `O relógio diz o TIPO (natação, corrida, força); o nome é o que aquilo foi para você: “aquecimento”, “soltura”, “volta à calma do segundo dia”.`
+      +`<br><br>Com nome, a atividade aparece no calendário com o seu rótulo — é assim que o aquecimento da competição deixa de ser só “natação 0,5 km”.`)}</label>
+      <input id="eaN" autocapitalize="sentences" maxlength="40" placeholder="${esc(rotuloAtividade(x.tipo))}" value="${esc(x.nome||'')}"></div>
     <div class="grid2">
       <div class="field" style="margin:0"><label>Distância <span class="xs muted">metros</span></label>
         <input id="eaD" inputmode="numeric" placeholder="—" value="${x.dist!=null?Math.round(x.dist):''}"></div>
@@ -15378,6 +15444,10 @@ async function salvarAtividadeEditada(ds,k){
      atualizar aquele campo, calado. */
   const por=(campo,val)=>{ if(val===undefined)return;
     if(val===null||val===x0[campo])delete fix[campo]; else fix[campo]=val; };
+  /* o nome é texto, não número: não passa pelo `por`, e campo vazio apaga */
+  const elN=document.getElementById('eaN');
+  if(elN){ const nm=String(elN.value||'').trim().slice(0,40);
+    if(nm)fix.nome=nm; else delete fix.nome; }
   por('dist',ler('eaD')); por('min',ler('eaM')); por('fc',ler('eaF'));
   /* o RPE não tem valor cru do relógio para comparar: ou existe, ou sai */
   const rp=ler('eaR'); if(rp!==undefined){ if(rp==null)delete fix.rpe; else fix.rpe=rp; }
@@ -16702,6 +16772,11 @@ function atividadeEfetiva(x){
   /* `rpe` só existe aqui: relógio nenhum mede esforço percebido, então ele
      nunca chega no pacote e nunca tem valor cru para comparar. */
   for(const c of ['tipo','dist','min','fc','kcal','rpe'])if(x.fix[c]!=null)o[c]=x.fix[c];
+  /* ⚠️ O NOME É DO ATLETA, NÃO DO RELÓGIO. “Natação 0,5 km” no dia da
+     competição é “aquecimento”, e só quem nadou sabe disso. Fica junto das
+     correções, em `fix`, pelo mesmo motivo delas: o reenvio da Garmin
+     sobrescreve o pacote cru e não pode levar o nome junto. */
+  if(x.fix.nome)o.nome=String(x.fix.nome);
   if(x.fix.fora)o.fora=true;
   return o;
 }
