@@ -264,3 +264,42 @@ entrando só pelo ZIP do export. Nenhum destes três mecanismos muda isso.
 ~~A `main` está na v2.19.3 e não lê `ativs`.~~ **Resolvido:** a v2.19.6 foi
 mesclada em 23/11 (PR #136), e a `main` passou a ler `ativs`. A v2.19.7 e esta
 v2.19.8 seguem na `relatorio-marca`, esperando o próximo merge.
+
+---
+
+## O aquecimento da competição (v2.19.41)
+
+O técnico nadou 0,5 km de aquecimento no dia da competição. O relógio mandou,
+o app recebeu — e o dia continuou **em branco no calendário**. Ele concluiu,
+com razão, que a atividade não tinha entrado.
+
+Ela tinha. A metragem do dia contava os 500 m, e o painel de detalhes mostrava
+a atividade. O que faltava eram duas coisas:
+
+**1. A grade do mês só marcava treino escrito.** O ponto cheio (●) vem de
+`S.tridx`; um dia que só tem atividade do relógio não tinha marca nenhuma.
+Agora tem um **círculo vazado (○)** — marca própria, para não se confundir com
+treino escrito, e explicada na legenda do calendário. `diasComAtividade()`
+conta as atividades que não foram adotadas nem marcadas como fora da conta, e
+também as sessões fora d'água lançadas à mão.
+
+E o painel do dia, que dizia "Nenhum treino nesse dia", passa a dizer **"Sem
+treino escrito — o que o relógio mediu está abaixo"** quando há atividade.
+
+**2. A atividade não tinha nome.** O relógio diz o TIPO (natação em piscina);
+o nome é o que aquilo foi para quem nadou: *aquecimento*, *soltura*, *volta à
+calma do segundo dia*. O campo **Nome** entrou na folha de edição da atividade,
+e o rótulo passa a ser dele, com o tipo ao lado em letra miúda.
+
+O nome mora em `fix`, junto das correções, e **não** no pacote cru — pelo mesmo
+motivo que as correções moram lá: a Garmin **reenvia** a atividade quando ela é
+editada no aplicativo dela, e o reenvio sobrescreve o cru. Nome gravado ali
+sumiria sem aviso.
+
+## Os dias de competição no calendário
+
+`diasDeCompeticao()` só olhava `S.u.competicoes` — as que o próprio atleta
+cadastrou. O estadual, que o técnico abriu para a equipe inteira, passava em
+branco: justamente a competição que tira todo mundo do treino por três dias.
+Agora a função soma `S.cidx` às do atleta, e os dias saem em âmbar com o nome
+na legenda.
