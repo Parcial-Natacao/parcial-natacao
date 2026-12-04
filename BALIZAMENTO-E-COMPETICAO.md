@@ -808,3 +808,42 @@ Agora é uma classe de verdade, `.tag.app`: sem fundo, contorno e letra em
 `--ok`, que já é calibrado para os três temas (claro, escuro e alto contraste).
 E o texto virou **"usa o app"** — em caixa alta, "NO APP" se lia como *sem* o
 app, que é o contrário do que a etiqueta quer dizer.
+
+---
+
+## 25. A passagem é a rotina, não a exceção (v2.19.40)
+
+A v2.19.36 pôs o tempo final na linha e mandou as passagens para uma folha.
+Partiu de uma premissa errada minha: que o técnico crava o final e as passagens
+são eventuais. É o contrário — ele anota os 25m e o final num 50, e os 50 em
+50 num 100. **Abrir uma folha a cada raia trava a mão dele no meio da série**,
+e competição não espera.
+
+Agora **tudo o que cabe fica na linha**:
+
+| prova | campos na linha |
+|---|---|
+| 50m | 25m + final — uma linha só no celular |
+| 100m | 50m + final — uma linha só |
+| 200m | quatro passagens, quebra em duas linhas |
+| 400m e acima | tempo final na linha, passagens na folha (são oito) |
+
+O limite é `PASS_LINHA = 4`. De 400 para cima nenhuma tela segura os campos, e
+aí a folha — uma linha por passagem — continua sendo o lugar certo.
+
+Duas correções de layout que faltavam: a faixa de campos **quebra**
+(`flex-wrap`), em vez de sair pela borda como saía no 200m; e as caixas
+encolheram de 42 para 38px, o que faz um 100m inteiro caber numa linha de
+375px.
+
+### O teclado anda sozinho até a raia de baixo
+
+É o que devolve a velocidade de verdade. `avancaCasa` já pulava de casa em casa
+dentro de um tempo; agora, fechado o centésimo, o salto continua para o
+**próximo tempo**: a passagem seguinte e, no fim da raia, a primeira casa da
+raia de baixo. A série inteira vira uma digitação só, sem tocar em campo
+nenhum.
+
+O salto entre tempos vale apenas dentro de um bloco marcado com `data-fluxo`,
+que é a grade da prova. No lançamento de treino cada linha é uma série
+diferente e tem um ✓ próprio — pular sozinho lá atrapalharia.
