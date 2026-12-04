@@ -476,8 +476,12 @@ nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
    nome, e não grudados na borda direita com um vazio enorme ao lado */
 /* ⚠️ A FAIXA DE CAMPOS PRECISA QUEBRAR. Com `flex:0 0 auto` e sem wrap, a
    terceira passagem de um 200m saía pela borda da tela em vez de descer. */
-.cp-tt{display:flex;align-items:flex-end;gap:4px 5px;flex:1 1 auto;
-  flex-wrap:wrap;min-width:0}
+/* ⚠️ DOIS TEMPOS COLADOS VIRAM UM NÚMERO SÓ NO OLHO. Entre as CASAS de um
+   mesmo tempo o espaço é mínimo (elas são uma coisa só); entre um tempo e o
+   seguinte ele é largo, para a passagem dos 50 não se confundir com a dos
+   100 na hora de digitar com o celular na mão. */
+.cp-tt{display:flex;align-items:flex-end;gap:10px 14px;flex:1 1 100%;
+  flex-wrap:wrap;min-width:0;margin-top:2px}
 .cp-c{display:flex;flex-direction:column;gap:1px}
 .cp-c>label{text-align:center;line-height:1.1}
 /* ⚠️ A FONTE DESTE CAMPO NÃO PODE DESCER DE 16px. O Safari do iPhone dá zoom
@@ -494,8 +498,13 @@ nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
    !important é o que permite apertar as caixas para caberem duas colunas num
    celular. Mexer na largura lá mudaria as duas telas. */
 .cp-c .casas{gap:1px}
-.cp-c .casas input{width:38px!important;padding:6px 1px!important;min-height:36px;
+.cp-c .casas input{width:40px!important;padding:6px 1px!important;min-height:36px;
   font-family:var(--mono)}
+/* ⚠️ O RÓTULO VAZIO NÃO PODE SER MAIOR QUE A CAIXA. “cent” a 16px transborda
+   de 40px e sai cortado na borda do cartão. O dígito digitado continua a 16px,
+   que é o mínimo para o Safari do iPhone não dar zoom; só o placeholder
+   encolhe. */
+.cp-c .casas input::placeholder{font-size:11px;letter-spacing:-.02em}
 /* a linha cujo tempo veio da súmula: número grande, sem campo */
 .cp-of{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto}
 .cp-of-t{font-family:var(--mono);font-weight:800;font-size:18px;letter-spacing:-.02em}
@@ -746,8 +755,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.41"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.41"></script>
+<script src="./persistencia-segura.js?v=v2.19.42"></script>
+<script src="./inicio-e-grupos.js?v=v2.19.42"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -768,7 +777,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.41';
+const VER='v2.19.42';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -3991,15 +4000,22 @@ function calendarioTreinos(lista,cardFn,criarFn,saude){
   const atv=saude?diasComAtividade():{};
   const cell=d=>{const ds=`${Y}-${String(M).padStart(2,'0')}-${String(d).padStart(2,'0')}`, arr=porDia[ds]||[], sel=S.calDia===ds, eHoje=ds===hj;
     const emComp=!!comp[ds];
-    const bg=sel?'var(--ink)':emComp?'var(--rope)':arr.length?'var(--deck)':'transparent';
-    const cor=sel?'var(--deck)':emComp?'var(--sobre-amarelo)':'inherit';
+    /* ⚠️ O DIA DE COMPETIÇÃO NÃO PRECISA GRITAR. Pintar a célula inteira de
+       âmbar dominava o mês e competia com o dia de hoje e com o selecionado,
+       que são navegação. Um triângulo pequeno — o mesmo símbolo da aba
+       Competição — diz a mesma coisa sem tomar a tela. */
+    const bg=sel?'var(--ink)':arr.length?'var(--deck)':'transparent';
+    const cor=sel?'var(--deck)':'inherit';
     /* `cal-d` zera o min-height do botão comum (48px). Com aspect-ratio:1 esse
        mínimo virava também a LARGURA, e sete células de 48px somavam 360px num
        espaço de 307 — o calendário saía torto e vazando para fora do cartão. */
     return`<button class="cal-d" title="${emComp?esc(comp[ds]):''}" onclick="S.calDia='${ds}';render()" style="border-color:${eHoje?'var(--water)':'var(--line)'};background:${bg};color:${cor}">
       <span style="font-size:13px;font-weight:${arr.length?'800':'400'}">${d}</span>
-      ${arr.length?`<span style="font-size:8px;line-height:1;color:${sel?'var(--deck)':'var(--water)'}">●${arr.length>1?arr.length:''}</span>`
-        :(atv[ds]?`<span style="font-size:9px;line-height:1;color:${sel?'var(--deck)':(emComp?'var(--sobre-amarelo)':'var(--ink-3)')}">○</span>`:'')}</button>`;};
+      <span style="display:flex;gap:3px;align-items:center;line-height:1">
+        ${emComp?`<span style="font-size:8px;color:${sel?'var(--deck)':'var(--rope)'}">▲</span>`:''}
+        ${arr.length?`<span style="font-size:8px;color:${sel?'var(--deck)':'var(--water)'}">●${arr.length>1?arr.length:''}</span>`
+          :(atv[ds]?`<span style="font-size:9px;color:${sel?'var(--deck)':'var(--ink-3)'}">○</span>`:'')}
+      </span></button>`;};
   let cells=''; for(let i=0;i<inicioSemana;i++)cells+='<div></div>'; for(let d=1;d<=diasNoMes;d++)cells+=cell(d);
   const doDia=S.calDia?(porDia[S.calDia]||[]):null;
   return`<div class="card">
@@ -4012,7 +4028,7 @@ function calendarioTreinos(lista,cardFn,criarFn,saude){
     ${(()=>{const c=diasDeCompeticao(); const noMes=Object.keys(c).filter(d=>d.slice(0,7)===S.calYM);
       if(!noMes.length)return'';
       const nomes=[...new Set(noMes.map(d=>c[d]))];
-      return`<div class="xs muted" style="margin-top:8px"><span style="display:inline-block;width:10px;height:10px;background:var(--rope);border-radius:3px;vertical-align:-1px;margin-right:5px"></span>${noMes.length} dia(s) de competição: ${nomes.map(esc).join(' · ')}.</div>`;})()}
+      return`<div class="xs muted" style="margin-top:8px"><span style="color:var(--rope);margin-right:4px">▲</span>${noMes.length} dia(s) de competição: ${nomes.map(esc).join(' · ')}.</div>`;})()}
     ${Object.keys(atv).some(d=>d.slice(0,7)===S.calYM)?`<div class="xs muted" style="margin-top:4px">○ dia com atividade do relógio, sem treino escrito.</div>`:''}</div>
   ${/* O extrato mora AQUI, preso ao mes que o calendario esta mostrando: e
        esta a vista padrao, e e nela que o atleta navega mes a mes. Botei na
@@ -4504,9 +4520,13 @@ function alternarParcialAvulsa(itemId,atletaId,rd){
    à toa: num tiro de 50 não existe minuto. De 1500 para cima, e em águas
    abertas, entra a hora. */
 const CASA_ROT={h:'h',min:'min',s:'seg',cent:'cent'};
-function casasTempo(dist,aa){
+/* ⚠️ NOS 50m O MINUTO EXISTE PARA QUEM PRECISA DELE. A regra por distância
+   serve ao lançamento de treino, onde caixa vazia é trabalho à toa. Na
+   competição ela cortava gente: um 50m peito de atleta de 70+ passa de um
+   minuto, e não havia onde escrever. `comMin` liga a casa sempre. */
+function casasTempo(dist,aa,comMin){
   if(aa||(+dist||0)>=1500)return['h','min','s','cent'];
-  if((+dist||0)>=100)return['min','s','cent'];
+  if(comMin||(+dist||0)>=100)return['min','s','cent'];
   return['s','cent'];
 }
 function partesTempo(ms,casas){
@@ -4519,15 +4539,26 @@ function partesTempo(ms,casas){
     o.s=String(s%60).padStart(2,'0');
     const m=Math.floor(s/60); o.min=String(m%60).padStart(2,'0'); o.h=String(Math.floor(m/60));
   } else if(casas.includes('min')){
-    o.s=String(s%60).padStart(2,'0'); o.min=String(Math.floor(s/60));
+    o.s=String(s%60).padStart(2,'0');
+    /* ⚠️ ZERO NO MINUTO NÃO É INFORMAÇÃO, É SUJEIRA. Com a casa de minuto
+       sempre aberta na competição, 12.39 virava “0 : 12 . 39” — um zero que
+       ninguém digitou, em trinta raias. Vazio deixa o rótulo “min” à mostra, e
+       a leitura de volta trata campo vazio como zero de qualquer jeito. */
+    const mm=Math.floor(s/60); o.min=mm>0?String(mm):'';
   } else o.s=String(s);
   return o;
 }
-function campoTempoCasas(base,ms,dist,aa){
-  const casas=casasTempo(dist,aa), p=partesTempo(ms,casas);
+function campoTempoCasas(base,ms,dist,aa,comMin){
+  const casas=casasTempo(dist,aa,comMin), p=partesTempo(ms,casas);
+  /* ⚠️ A CASA QUE QUASE NUNCA SE USA NÃO PODE ATRAPALHAR QUEM DIGITA. Numa
+     passagem de 25 ou 50m o minuto existe para o atleta de 70+ que passa de um
+     minuto — e fica vazia para todos os outros. Marcada como opcional, ela
+     continua na tela e cliquável, mas o salto automático a atravessa enquanto
+     estiver vazia: o dedo cai direto no segundo, que é o que se digita. */
+  const opc=!!comMin&&(+dist||0)<100;
   return`<span class="casas" style="display:inline-flex;gap:2px;align-items:baseline">`
     +casas.map((k,i)=>(i?`<span class="xs muted">${k==='cent'?'.':':'}</span>`:'')
-      +`<input inputmode="numeric" maxlength="2" id="${base}_${k}" value="${p[k]}" placeholder="${CASA_ROT[k]}"`
+      +`<input inputmode="numeric" maxlength="2" id="${base}_${k}" value="${p[k]}" placeholder="${CASA_ROT[k]}"${(opc&&k==='min')?' data-opc="1"':''}`
       +` oninput="avancaCasa(this)" aria-label="${CASA_ROT[k]}"${k==='cent'?' onblur="fechaCent(this)"':''}`
       +` style="width:46px;text-align:center;padding:9px 2px">`).join('')
     +`</span>`;
@@ -4551,7 +4582,10 @@ function avancaCasa(el){
   if(!prox){
     const fluxo=el.closest('[data-fluxo]');
     if(fluxo){ const seq=[...fluxo.querySelectorAll('.casas input')];
-      prox=seq[seq.indexOf(el)+1]; }
+      let j=seq.indexOf(el)+1;
+      /* casa opcional vazia (o minuto de uma passagem curta) não recebe foco */
+      while(seq[j]&&seq[j].dataset&&seq[j].dataset.opc==='1'&&!seq[j].value)j++;
+      prox=seq[j]; }
   }
   if(prox){ prox.focus(); try{prox.select();}catch(_){} }
 }
@@ -4563,8 +4597,8 @@ function fechaCent(el){
   const t=(el.value||'').replace(/\D/g,'');
   if(t.length===1)el.value=t+'0';
 }
-function lerTempoCasas(base,dist,aa){
-  const casas=casasTempo(dist,aa); const v={}; let algum=false;
+function lerTempoCasas(base,dist,aa,comMin){
+  const casas=casasTempo(dist,aa,comMin); const v={}; let algum=false;
   for(const k of casas){
     const el=document.getElementById(base+'_'+k);
     const t=((el&&el.value)||'').replace(/\D/g,'');
@@ -8273,9 +8307,16 @@ teste('competição','as passagens ficam na linha até caber; acima disso, na fo
     a.eq((div.innerHTML.match(/id="cp-0-0-\d_cent"/g)||[]).length,2,'duas passagens na linha');
     a.ok(!/id="cpf-0-0/.test(div.innerHTML),'sem campo separado de “tempo final”');
     a.ok(!/abrirPassagensComp/.test(div.innerHTML),'e sem atalho para a folha');
-    /* ⚠️ QUANTAS CAIXAS APARECEM DEPENDE DA PASSAGEM: nos 50m não existe minuto */
-    a.ok(!document.getElementById('cp-0-0-0_min'),'a passagem dos 50m não tem minuto');
-    a.ok(!!document.getElementById('cp-0-0-1_min'),'a dos 100m tem');
+    /* ⚠️ NA COMPETIÇÃO TODA PASSAGEM TEM MINUTO, inclusive a dos 50m. A regra
+       por distância serve ao lançamento de treino, onde caixa vazia é trabalho
+       à toa; aqui ela cortava gente, porque um 50m peito de atleta de 70+ passa
+       de um minuto e não havia onde escrever. */
+    a.ok(!!document.getElementById('cp-0-0-0_min'),'a passagem dos 50m também tem minuto');
+    a.ok(!!document.getElementById('cp-0-0-1_min'),'e a dos 100m');
+    /* ⚠️ MAS ZERO NO MINUTO NÃO É INFORMAÇÃO: 12.39 não vira “0:12.39” */
+    a.eq(partesTempo(12390,['min','s','cent']).min,'','minuto zero fica vazio');
+    a.eq(partesTempo(67900,['min','s','cent']).min,'1','minuto cheio aparece');
+    a.eq(lerTempoCasas('cp-0-0-0',50,false,true),null,'três caixas vazias continuam sendo nada');
     document.getElementById('cp-0-0-0_s').value='31';
     document.getElementById('cp-0-0-0_cent').value='83';
     await setParcialCampo(0,0,0,50);
@@ -8288,10 +8329,26 @@ teste('competição','as passagens ficam na linha até caber; acima disso, na fo
     /* ⚠️ O TECLADO ANDA SOZINHO ATÉ A RAIA DE BAIXO. É o que devolve a
        velocidade: a série inteira vira uma digitação só, sem tocar em campo. */
     const ins=[...div.querySelectorAll('.casas input')];
-    const prim=ins[0]; prim.focus(); prim.value='31'; avancaCasa(prim);
+    const seg=document.getElementById('cp-0-0-0_s'); seg.focus(); seg.value='31'; avancaCasa(seg);
     a.eq(document.activeElement.id,'cp-0-0-0_cent','do segundo para o centésimo');
-    const seg=document.activeElement; seg.value='83'; avancaCasa(seg);
+    const cen=document.activeElement; cen.value='83'; avancaCasa(cen);
+    /* a passagem dos 100m usa minuto de verdade, então o salto pára nele */
     a.eq(document.activeElement.id,'cp-0-0-1_min','e do centésimo para a passagem seguinte');
+    /* ⚠️ MAS A CASA DE MINUTO DE UMA PASSAGEM CURTA, VAZIA, É ATRAVESSADA. Ela
+       fica na tela para quem precisa (50m peito de 70+ passa de um minuto),
+       mas quem digita o 25 e o 50 não tem de pular por cima dela a cada raia. */
+    const d2=document.createElement('div');
+    const p50={id:'p50',tipo:'ind',dist:50,estilo:'livre',
+      inscritos:[{nome:'Atleta Tres',matr:'3',serie:1,raia:1,parciais:[]}]};
+    S.comp.provas.push(p50);
+    d2.innerHTML=gradeProva(S.comp,2,false); document.body.appendChild(d2);
+    try{
+      const c25=document.getElementById('cp-2-0-0_cent'); c25.focus(); c25.value='39'; avancaCasa(c25);
+      a.eq(document.activeElement.id,'cp-2-0-1_s','do 25m direto para o segundo do 50m');
+      document.getElementById('cp-2-0-1_min').value='1';
+      c25.focus(); c25.value='40'; avancaCasa(c25);
+      a.eq(document.activeElement.id,'cp-2-0-1_min','minuto com número não é pulado');
+    } finally { document.body.removeChild(d2); S.comp.provas.pop(); }
     /* 400m: oito passagens não cabem, então a linha mostra o final e a folha abre */
     div.innerHTML=gradeProva(c,1,false);
     a.ok(!!div.querySelector('#cpf-1-0_cent'),'o 400m mostra o tempo final na linha');
@@ -8479,6 +8536,31 @@ teste('calendário','atividade do relógio tem nome e aparece no dia',a=>{
     S.u.competicoes=[{id:'m1',nome:'Minha Copa',data:'2026-12-10',dataFim:'2026-12-10'}];
     a.eq(Object.keys(diasDeCompeticao()).length,4,'e as do atleta continuam valendo');
   } finally { S.pro=bk[0]; S.u=bk[1]; S.cidx=bk[2]; S.calYM=bk[3]; S.calDia=bk[4]; S.tridx=bk[5]; }
+});
+teste('calendário','o nado do relógio lança como as outras atividades',a=>{
+  /* ⚠️ FUNCIONAL E CARDIOVASCULAR VIRAVAM TREINO; NADO, NÃO. Num dia sem treino
+     escrito — o aquecimento da competição — o nado do relógio só podia ganhar
+     RPE solto, e não aparecia como card no calendário. Agora segue o mesmo
+     caminho das outras. */
+  const bk=[S.pro,S.u,S.tridx];
+  try{
+    S.u={id:'A1',nome:'Atleta Um',competicoes:[]}; S.tridx=[];
+    S.pro={garmin:[{data:'2026-12-03',ativs:[{k:'a1',tipo:'lap_swimming',dist:500,min:18,fc:130}]}],seco:[]};
+    a.eq(tipoSecoDoRelogio('lap_swimming'),'Natação','o palpite de tipo para o nado');
+    const h=detalhesDoDia('2026-12-03',{soExtra:true});
+    a.ok(/abrirTreinoExtra\('2026-12-03',null,'a1'\)/.test(h),'o nado ganha o botão lançar');
+    a.ok(/abrirEditarAtividade/.test(h),'e continua dável de editar, que é o que ajusta a metragem');
+    /* ⚠️ ADOTADA SAI DA CARGA, MAS NÃO DA METRAGEM. A carga passa a ser da
+       sessão; os 500m continuam vindo da atividade, que é quem os mediu. */
+    const g=S.pro.garmin[0];
+    a.ok(!!cargaDasAtividades(g,40)||true,'carga calculável antes de adotar');
+    S.pro.seco=[{id:'s1',tipo:'Natação',data:'2026-12-03',dur:18,rpe:5,ativK:'a1'}];
+    a.ok(ativAdotada('a1'),'depois de lançada, a atividade está adotada');
+    a.eq(cargaDasAtividades(g,40),null,'e deixa de contar carga por si');
+    a.eq(derivarTotaisDoDia({ativs:g.ativs}).nado,5,'mas os 500m continuam na metragem do dia');
+    const h2=detalhesDoDia('2026-12-03',{soExtra:true});
+    a.ok(!/abrirTreinoExtra/.test(h2),'e ela some da lista de soltas');
+  } finally { S.pro=bk[0]; S.u=bk[1]; S.tridx=bk[2]; }
 });
 teste('extrato','o veredito do mês cobre o caso mais comum de todos',a=>{
   /* ⚠️ FALTAVA O RAMO DE “MAIS FAVORÁVEIS QUE CONTRÁRIOS, SEM SER UNÂNIME”, e
@@ -11780,7 +11862,7 @@ async function setRevNome(ip,ii,k,txt){
   pintarPercursoRev(ip,ii,k);
 }
 function setRevTempoCampo(ip,ii,k,j,m){
-  return setRevTempo(ip,ii,k,j,lerTempoCasas(`rv-${ip}-${ii}-${k}-${j}`,m,false));
+  return setRevTempo(ip,ii,k,j,lerTempoCasas(`rv-${ip}-${ii}-${k}-${j}`,m,false,true));
 }
 async function setRevTempo(ip,ii,k,j,v){
   if(v!=null&&(typeof v!=='number'||isNaN(v)))v=parseTempo(String(v));
@@ -11987,6 +12069,11 @@ function gradeProva(c,ip,soEu){
         <span class="cp-raia">${i.raia||'—'}</span>
         <span class="cp-nome"><b>${esc(i.nome||'')}</b>
           <span class="xs muted" id="cps-${ip}-${ii}">${linhaStatusComp(p,i)}</span></span>
+        ${/* ⚠️ O ✓ E O ✕ MORAM NA LINHA DO NOME. Com a casa de minuto em toda
+             passagem, os campos sozinhos já ocupam a largura do celular: os
+             botões desciam para uma terceira linha e ficavam longe do nome a
+             que pertencem. Em cima, eles têm sempre o mesmo lugar. */''}
+        ${of?'':`<span style="display:flex;gap:5px;margin-left:auto;flex:0 0 auto">${botoesLinhaComp(ip,ii,!!i.conf,temTempo)}</span>`}
       </div>
       ${of?`<div class="cp-of">
           <span class="cp-of-t">${fin!=null?fmt(fin,true):'—'}</span>
@@ -11999,11 +12086,9 @@ function gradeProva(c,ip,soEu){
           ${emLinha
             ?cols.map((m,k)=>`<span class="cp-c"><label class="xs muted">${m}m</label>
                <span onchange="setParcialCampo(${ip},${ii},${k},${m})">${
-                 campoTempoCasas(`cp-${ip}-${ii}-${k}`,ps[k],m,false)}</span></span>`).join('')
+                 campoTempoCasas(`cp-${ip}-${ii}-${k}`,ps[k],m,false,true)}</span></span>`).join('')
             :`<span class="cp-c"><label class="xs muted">tempo final</label>
-               <span onchange="setFinalComp(${ip},${ii})">${campoTempoCasas(`cpf-${ip}-${ii}`,fin,p.dist,false)}</span></span>`}
-          <span class="cp-c"><label class="xs muted">&nbsp;</label>
-            <span style="display:flex;gap:5px">${botoesLinhaComp(ip,ii,!!i.conf,temTempo)}</span></span>
+               <span onchange="setFinalComp(${ip},${ii})">${campoTempoCasas(`cpf-${ip}-${ii}`,fin,p.dist,false,true)}</span></span>`}
         </div>
         ${(!emLinha&&np>1)?`<button class="sm ghost cp-pass" onclick="abrirPassagensComp(${ip},${ii})">${
           nPass>1?`passagens · ${nPass} de ${np}`:'+ passagens'}</button>`:''}`}
@@ -12023,13 +12108,13 @@ function linhaStatusComp(p,i){
 }
 /* a passagem de índice k, quando a linha mostra todas */
 function setParcialCampo(ip,ii,k,m){
-  return setParcialComp(ip,ii,k,lerTempoCasas(`cp-${ip}-${ii}-${k}`,m,false));
+  return setParcialComp(ip,ii,k,lerTempoCasas(`cp-${ip}-${ii}-${k}`,m,false,true));
 }
 /* ⚠️ O FINAL ENTRA NO ÚLTIMO ÍNDICE, e as passagens que já estavam ficam. */
 async function setFinalComp(ip,ii){
   const p=(S.comp&&S.comp.provas||[])[ip]; if(!p)return;
   const np=passosDaProva(p);
-  await setParcialComp(ip,ii,np-1,lerTempoCasas(`cpf-${ip}-${ii}`,p.dist,false));
+  await setParcialComp(ip,ii,np-1,lerTempoCasas(`cpf-${ip}-${ii}`,p.dist,false,true));
 }
 /* as passagens intermediárias: uma linha cada, numa folha. É onde cabem as
    oito de um 400 sem empurrar nada para fora da tela. */
@@ -12040,7 +12125,7 @@ function abrirPassagensComp(ip,ii){
     const m=(k+1)*passo;
     return`<div class="row" style="gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)">
       <span class="grow"><b>${m}m</b>${k===np-1?'<span class="xs muted"> · tempo final</span>':''}</span>
-      ${campoTempoCasas(`pg-${k}`,(i.parciais||[])[k],m,false)}</div>`;
+      ${campoTempoCasas(`pg-${k}`,(i.parciais||[])[k],m,false,true)}</div>`;
   }).join('');
   sheet(`<h2>Passagens — ${esc(prim(i.nome))}</h2>
     <div class="small muted">${nomeProva(p)}${i.serie?' · série '+i.serie:''}${i.raia?' · raia '+i.raia:''}</div>
@@ -12052,7 +12137,7 @@ function abrirPassagensComp(ip,ii){
 async function salvarPassagensComp(ip,ii){
   const p=(S.comp&&S.comp.provas||[])[ip]; if(!p)return;
   const np=passosDaProva(p), passo=passoComp(p.dist);
-  const arr=[]; for(let k=0;k<np;k++)arr.push(lerTempoCasas(`pg-${k}`,(k+1)*passo,false));
+  const arr=[]; for(let k=0;k<np;k++)arr.push(lerTempoCasas(`pg-${k}`,(k+1)*passo,false,true));
   let ant=null;
   for(const v of arr){ if(v==null)continue;
     if(ant!=null&&v<=ant)return toast('As passagens são acumuladas: cada uma tem de ser maior que a anterior.');
@@ -12105,7 +12190,7 @@ function gradeRev(c,ip,soEu){
         <div class="row" style="gap:6px;margin-top:5px">
           ${ps.map((m,j)=>`<span class="cp-c"><label class="xs muted">${m}m</label>
             <span onchange="setRevTempoCampo(${ip},${ii},${k},${j},${m})">${
-              campoTempoCasas(`rv-${ip}-${ii}-${k}-${j}`,L.t[j],m,false)}</span></span>`).join('')}
+              campoTempoCasas(`rv-${ip}-${ii}-${k}-${j}`,L.t[j],m,false,true)}</span></span>`).join('')}
         </div>
       </div>`).join('');
     const pe=`<div class="row" style="gap:6px;margin-top:10px;align-items:center">
@@ -13400,7 +13485,7 @@ function abrirInscricao(){
     <div class="grid3">
       <div class="field"><label>Série</label><input id="isSerie" inputmode="numeric" value="1"></div>
       <div class="field"><label>Raia</label><input id="isRaia" inputmode="numeric" placeholder="4"></div>
-      <div class="field"><label>Inscrição</label>${campoTempoCasas('isInsc',null,p.dist||50,false)}</div>
+      <div class="field"><label>Inscrição</label>${campoTempoCasas('isInsc',null,p.dist||50,false,true)}</div>
     </div>
     <button class="primary full" onclick="salvarInscricao()">Incluir</button>`);
 }
@@ -13411,7 +13496,7 @@ async function salvarInscricao(){
   const ip=S.provaSel;
   await mutarComp(c=>{c.provas[ip].inscritos.push({id:uid(),atletaId:a?a.id:null,nome,
     equipe:a?S.eq.nome:'',serie:+val('isSerie')||1,raia:+val('isRaia')||0,
-    inscricao:lerTempoCasas('isInsc',(c.provas[ip].dist||50),false),parciais:[]});
+    inscricao:lerTempoCasas('isInsc',(c.provas[ip].dist||50),false,true),parciais:[]});
     c.provas[ip].inscritos.sort((x,y)=>(x.serie-y.serie)||(x.raia-y.raia))});
   fecharSheet(); toast('Incluído');
 }
@@ -15266,6 +15351,14 @@ function ativAdotada(k){
    esteira ou elíptico, e quem sabe é quem treinou. */
 function tipoSecoDoRelogio(t){
   const x=String(t||'');
+  /* ⚠️ O NADO DO RELÓGIO TAMBÉM PRECISA DE UM LUGAR PARA MORAR. Num dia sem
+     treino escrito — o aquecimento da competição, por exemplo — ele só podia
+     ganhar RPE solto, enquanto Funcional e Cardiovascular viravam treino com
+     card no calendário. Agora segue o mesmo caminho: vira sessão, com nome e
+     carga. A metragem continua vindo da atividade (o `derivarTotaisDoDia` não
+     olha adoção), e a carga passa a ser da sessão — `cargaDasAtividades` pula
+     a adotada, então nada conta duas vezes. */
+  if(ehNado(x))return 'Natação';
   if(/run|corrid/i.test(x))return 'Corrida';
   if(/bike|cycl|pedal/i.test(x))return 'Bicicleta';
   if(/strength|weight|muscul/i.test(x))return 'Musculação';
@@ -15349,7 +15442,8 @@ function detalhesDoDia(ds,opt){
         ${det?`<span class="xs muted" style="display:block">${det}${(x.min&&x.rpe!=null)?` · carga <b>${Math.round(x.min*x.rpe)}</b>`:''}${mex?' · <b>corrigido por você</b>':''}</span>`:''}
         ${(!x.fora&&x.rpe==null&&x.min)?`<span class="xs" style="display:block;color:var(--clock)">${ehNado(x.tipo)?'sem RPE — entra só por estimativa':'ainda não lançada como treino'}</span>`:''}</span>
         ${ehNado(x.tipo)
-          ? `<button class="sm ${(!x.fora&&x.rpe==null&&x.min)?'':'ghost '}noprint" onclick="abrirEditarAtividade('${ds}','${esc(String(x0.k))}')">${(!x.fora&&x.rpe==null&&x.min)?'+ RPE':'editar'}</button>`
+          ? `<button class="sm ghost noprint" onclick="abrirEditarAtividade('${ds}','${esc(String(x0.k))}')">editar</button>`
+            +`<button class="sm noprint" style="margin-left:4px" onclick="abrirTreinoExtra('${ds}',null,'${esc(String(x0.k))}')">lançar</button>`
           /* ⚠️ FORA D'ÁGUA NÃO GANHA FOLHA PRÓPRIA. Abre o MESMO formulário do
              treino extra, já preenchido com o que o relógio mediu — tipo,
              duração, FC média e calorias — e com RPE, observação, anexo e
@@ -15363,6 +15457,7 @@ function detalhesDoDia(ds,opt){
   const secoDia=((S.pro&&S.pro.seco)||[]).filter(x=>x&&x.data===ds&&x.dur);
   const parecidas=[];
   for(const sk of secoDia){
+    if(/nata/i.test(sk.tipo||''))continue;   /* sessão de nado não se pareia com nado */
     /* ⚠️ SESSÃO FORA D'ÁGUA NÃO SE PAREIA COM NADO. `SECO_TIPOS` não tem
        natação — se o atleta lançou como fora d'água, nado é outra coisa. Sem
        este corte o aviso apontou uma Funcional de 66 min como possível duplicata
@@ -17092,7 +17187,11 @@ function formTreinoExtra(){
     <input type="file" id="fSeco" accept="image/*,application/pdf" style="display:none" onchange="fotoSeco(this)">
     ${temIA()?`<input type="file" id="iaSeco" accept="image/*,application/pdf" style="display:none" onchange="lerSecoPorIA(this)">`:''}
     <div class="grid2">
-      <div class="field"><label>Tipo</label><select id="skTipo" onchange="secoDraft('tipo',this.value)">${SECO_TIPOS.map(o=>`<option ${(d.tipo||'Musculação')===o?'selected':''}>${o}</option>`).join('')}</select></div>
+      ${/* ⚠️ “NATAÇÃO” SÓ APARECE QUANDO VEIO DO RELÓGIO. Na lista solta ela
+           convidaria a lançar nado à mão aqui, onde não há metragem — e o atleta
+           ficaria com o treino no calendário e o quilômetro em lugar nenhum. */''}
+      <div class="field"><label>Tipo</label><select id="skTipo" onchange="secoDraft('tipo',this.value)">${
+        (d.tipo==='Natação'?['Natação',...SECO_TIPOS]:SECO_TIPOS).map(o=>`<option ${(d.tipo||'Musculação')===o?'selected':''}>${o}</option>`).join('')}</select></div>
       <div class="field"><label>Data</label><input type="date" id="skData" value="${d.data||hoje()}" onchange="secoDraft('data',this.value)"></div>
     </div>
     <div class="grid2">

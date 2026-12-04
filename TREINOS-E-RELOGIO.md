@@ -303,3 +303,20 @@ cadastrou. O estadual, que o técnico abriu para a equipe inteira, passava em
 branco: justamente a competição que tira todo mundo do treino por três dias.
 Agora a função soma `S.cidx` às do atleta, e os dias saem em âmbar com o nome
 na legenda.
+
+## O nado do relógio lança como as outras atividades (v2.19.42)
+
+Funcional e Cardiovascular ganhavam um botão **lançar** que abre o formulário
+de treino fora d'água já preenchido, e viram card no calendário. O nado, não:
+num dia sem treino escrito — o aquecimento da competição — ele só podia ganhar
+RPE solto.
+
+Agora segue o mesmo caminho. `tipoSecoDoRelogio` devolve **Natação** para
+atividade de nado, e o tipo aparece na lista **apenas** quando veio do relógio:
+solto ele convidaria a lançar nado à mão ali, onde não há campo de metragem — e
+o atleta ficaria com o treino no calendário e o quilômetro em lugar nenhum.
+
+A conta não dobra: `cargaDasAtividades` pula a atividade adotada, então a carga
+passa a ser da sessão; e `derivarTotaisDoDia` não olha adoção, então os 500 m
+continuam vindo da atividade, que é quem os mediu. O botão **editar** continua
+ao lado, porque é ele que corrige a distância.
