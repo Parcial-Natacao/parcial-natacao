@@ -847,3 +847,42 @@ nenhum.
 O salto entre tempos vale apenas dentro de um bloco marcado com `data-fluxo`,
 que é a grade da prova. No lançamento de treino cada linha é uma série
 diferente e tem um ✓ próprio — pular sozinho lá atrapalharia.
+
+---
+
+## 26. Casa de minuto em toda passagem, e respiro entre os tempos (v2.19.42)
+
+Dois pedidos da beira da piscina, e uma armadilha entre eles.
+
+**A casa de minuto some nos 50m.** `casasTempo` decide por distância: abaixo de
+100m, só segundo e centésimo. Serve ao lançamento de treino, onde caixa vazia é
+trabalho à toa — mas na competição cortava gente: **um 50m peito de atleta de
+70+ passa de um minuto**, e não havia onde escrever. `comMin` liga a casa
+sempre, e só a competição a liga.
+
+**Os tempos estavam colados.** Entre as casas de um mesmo tempo o espaço é
+mínimo (elas são uma coisa só); entre um tempo e o seguinte agora é largo, para
+a passagem dos 50 não se confundir com a dos 100 na hora de digitar. Os botões
+✓ e ✕ subiram para a linha do nome: com seis caixas por raia eles desciam para
+uma terceira linha, longe do nome a que pertencem.
+
+**A armadilha:** com o minuto sempre aberto, `12.39` virava **"0 : 12 . 39"** —
+um zero que ninguém digitou, em trinta raias. Minuto zero passou a ficar vazio,
+com o rótulo `min` à mostra; a leitura de volta já tratava campo vazio como
+zero.
+
+**E a segunda:** o salto automático do teclado passava a parar numa casa de
+minuto que quase nunca se usa. Agora a casa de minuto de uma passagem **curta**
+(abaixo de 100m) é marcada como opcional: fica na tela e continua clicável para
+quem precisa dela, mas o salto a atravessa **enquanto estiver vazia**. Nos 100m
+e acima o salto pára nela, porque ali ela é a regra.
+
+---
+
+## 27. O dia de competição não precisa gritar (v2.19.42)
+
+A célula inteira pintada de âmbar dominava o mês e competia com o dia de hoje e
+com o selecionado, que são navegação. Virou um **triângulo pequeno** — o mesmo
+símbolo da aba Competição —, e a legenda acompanha. O círculo vazado continua
+marcando o dia que tem atividade do relógio sem treino escrito; os dois cabem
+na mesma célula sem brigar.
