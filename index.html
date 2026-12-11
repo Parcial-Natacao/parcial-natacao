@@ -94,6 +94,20 @@
   --ink:#141A1F; --ink-2:#5E6A74; --ink-3:#8C959D;
   /* acentos */
   --clock:#D92D23; --rope:#E8A900; --water:#0E6E8C; --ok:#157F58;
+  /* ── ACAO vs DOMINIO ──────────────────────────────────────────────
+     Os quatro acentos acima sao cor de DADO: dizem de que assunto o
+     cartao fala (prova, perf, carga, corpo). Nao servem para dizer
+     "clique aqui" — quando serviam, o vermelho queria dizer "carga" num
+     canto da tela e "aba ativa" no outro, e o olho nao tem como saber.
+
+     Os tres abaixo sao cor de ACAO, e sao os unicos que podem.
+     --acao        : o sinal (aba ativa, link, contorno de selecao)
+     --acao-fundo  : o preenchimento do botao principal
+     No claro os dois coincidem. No ESCURO nao: la o azul e so sinal e
+     nunca preenche nada, entao o botao principal fica branco. */
+  --acao:#0E6E8C; --acao-fundo:#0E6E8C; --sobre-acao:#fff;
+  --foco:#141A1F;               /* contorno de foco: contrasta com cartao E com botao cheio */
+  --card-borda:#E4E0D8;         /* no escuro vira a aresta de elevacao, nao uma linha */
   --rope-ink:#8A6700;            /* amarelo não tem contraste como TEXTO no claro */
   /* fundos dos avisos e destaques */
   --water-bg:#EFF6FA; --clock-bg:#FDF3F2; --ok-bg:#EFF8F3; --rope-bg:#FDF8E8;
@@ -111,9 +125,12 @@
      O amarelo é claro nos dois temas, então tem valor fixo. */
   --sobre-acento:#fff; --sobre-amarelo:#1B1406;
   /* elevação e raios */
-  --sh:0 1px 2px rgba(20,26,31,.04),0 6px 18px rgba(20,26,31,.05);
+  /* UMA sombra no sistema inteiro, e ela e do cartao-heroi (--sh-2), que e
+     a unica coisa que de fato repousa sobre a superficie. Cartao comum,
+     botao e campo nao tem sombra: quem separa e a cor do fundo. */
+  --sh:none;
   --sh-2:0 10px 30px rgba(20,26,31,.13);
-  --r:16px; --r-sm:11px; --r-lg:20px;
+  --r:10px; --r-sm:8px; --r-lg:14px;
   --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
   /* ── ESCALA DE TIPO E DENSIDADE ───────────────────────────────────
      Estavam espalhados por trinta regras, e por isso ninguém afinava: mexer na
@@ -141,9 +158,23 @@
 }
 :root[data-tema="escuro"]{
   color-scheme:dark;
-  --deck:#0C0E11; --card:#15181D; --card-2:#1D2127;
-  --line:#272C34; --line-forte:#3A424C;
-  --ink:#EEF1F4; --ink-2:#9BA5B0; --ink-3:#6F7A85;
+  /* ── ELEVACAO NO LUGAR DE LINHA ───────────────────────────────────
+     O escuro antigo desenhava borda em volta do cartao: a tecnica do tema
+     claro aplicada no escuro, e por isso ele ficava chapado. Agora a
+     hierarquia e uma escada de superficie — deck, cartao, cartao em foco —
+     e a borda do cartao (--card-borda) e so uma aresta, nao um traco.
+     --line continua legivel porque separador de lista PRECISA aparecer. */
+  --deck:#0A0B0D; --card:#141619; --card-2:#1C1F24;
+  --line:#242931; --line-forte:#333942;
+  --card-borda:#1C1F24;
+  /* tinta binaria: ou e tinta, ou e tinta apagada. Nao ha terceiro cinza
+     de texto — a hierarquia vem do tamanho e da superficie. */
+  --ink:#FFFFFF; --ink-2:#949BA3; --ink-3:#868D95;
+  /* o azul aqui e SINAL, nunca preenchimento. Por isso o botao principal
+     do escuro e branco: e a unica forma de ser a acao mais forte da tela
+     sem gastar a cor-sinal num fundo. */
+  --acao:#4FC3E8; --acao-fundo:#FFFFFF; --sobre-acao:#0A0B0D;
+  --foco:#FFFFFF;
   /* os acentos sobem de luminosidade: o azul e o verde do tema claro foram
      escolhidos para contrastar com branco e somem no fundo escuro */
   --clock:#FF6257; --rope:#F5C33B; --water:#56B6D6; --ok:#43C293;
@@ -154,11 +185,11 @@
   /* 5,00:1 contra o card escuro. Um pouco acima do claro de propósito:
      sobre fundo preto o mesmo contraste medido pesa menos no olho. */
   --info-traco:#7F8993; --info-aceso:#7FCBE4; --info-fundo-aceso:#10242D;
-  --lead-bg:#1D2127; --lead-ink:#EEF1F4; --lead-2:#9BA5B0;
+  --lead-bg:#1C1F24; --lead-ink:#FFFFFF; --lead-2:#949BA3;
   --veu:rgba(0,0,0,.62);
-  --sh:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.32);
+  --sh:none;
   --sh-2:0 12px 34px rgba(0,0,0,.55);
-  --sobre-acento:#0C0E11;
+  --sobre-acento:#0A0B0D;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html{-webkit-text-size-adjust:100%}
@@ -166,7 +197,8 @@ body{margin:0;background:var(--deck);color:var(--ink);font-family:var(--body);fo
   padding-bottom:calc(76px + var(--sab));-webkit-font-smoothing:antialiased;overscroll-behavior-y:contain}
 .wrap{max-width:560px;margin:0 auto;padding:0 16px}
 h1,h2,h3{font-family:var(--disp);font-weight:700;margin:0;line-height:1.06}
-h1{font-size:var(--t-h1);text-transform:uppercase} h2{font-size:var(--t-h2);text-transform:uppercase}
+h1{font-size:var(--t-h1);text-transform:uppercase;letter-spacing:-.012em}
+h2{font-size:var(--t-h2);text-transform:uppercase;letter-spacing:-.008em}
 h3{font-size:var(--t-h3);text-transform:uppercase;letter-spacing:.02em}
 /* O rotulo mais repetido do app. Em 12px, cinza e com .18em de espacamento
    ele lia como etiqueta de formulario: presente em tudo, hierarquia em nada.
@@ -263,7 +295,7 @@ header{position:sticky;top:0;z-index:30;background:var(--deck);border-bottom:1px
 .pill.pro{border-color:var(--rope);background:var(--rope);color:var(--sobre-amarelo)}
 .pill.tec{border-color:var(--water);color:var(--water)}
 .grow{flex:1}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:var(--pad-card);margin:var(--gap-card) 0;box-shadow:var(--sh)}
+.card{background:var(--card);border:1px solid var(--card-borda);border-radius:var(--r);padding:var(--pad-card);margin:var(--gap-card) 0;box-shadow:var(--sh)}
 .card.tight{padding:calc(var(--pad-card) - 4px) calc(var(--pad-card) - 2px)}
 .row{display:flex;gap:10px;align-items:center} .row.wrap{flex-wrap:wrap}
 .sep{height:1px;background:var(--line);margin:15px 0}
@@ -271,8 +303,8 @@ button{font-family:var(--body);font-weight:600;font-size:15.5px;letter-spacing:0
   border:1px solid var(--line-forte);background:var(--card);color:var(--ink);border-radius:var(--r-sm);padding:13px 16px;cursor:pointer;
   min-height:48px;transition:transform .06s,background .12s,border-color .12s}
 button:active{transform:translateY(1px)}
-button:focus-visible{outline:3px solid var(--water);outline-offset:2px}
-button.primary{background:var(--ink);color:var(--card);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+button.primary{background:var(--acao-fundo);color:var(--sobre-acao);border-color:var(--acao-fundo)}
 button.danger{border-color:var(--clock);color:var(--clock)}
 button.ghost{border-color:var(--line);color:var(--ink-2);font-weight:500;background:none}
 button.sm{padding:9px 13px;font-size:14px;border-radius:9px;min-height:44px}
@@ -340,7 +372,15 @@ input[aria-invalid="true"],select[aria-invalid="true"]{border-color:var(--clock)
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .opt{display:flex;gap:8px;flex-wrap:wrap}
 .opt button{flex:1;min-width:96px;font-size:14px;padding:11px 8px}
-.opt button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+/* ── SELECIONADO NÃO É AÇÃO ───────────────────────────────────────────
+   Preenchimento cheio é de UMA coisa por tela: o botão principal. Um
+   filtro, uma vista, uma rodada ou um atleta escolhido não disputam com
+   ele — sobem de superfície e ganham o contorno da cor-sinal.
+   No claro isso quase não aparecia, porque o botão principal era tinta
+   quase preta e o selecionado também. No escuro o principal virou branco
+   e os três viraram o mesmo bloco branco. A regra é a mesma nos dois: o
+   olho precisa achar a ação sem ler. */
+button.sel,.opt button.on{background:var(--card-2);color:var(--ink);border-color:var(--acao);font-weight:700}
 .perfil{display:flex;gap:13px;align-items:flex-start;text-align:left;width:100%;padding:16px;border-radius:14px;
   text-transform:none;font-family:var(--body);font-size:16px;font-weight:400;letter-spacing:0;background:var(--card)}
 .perfil .ic{font-family:var(--disp);font-size:26px;font-weight:700;width:46px;height:46px;flex:0 0 46px;border-radius:13px;
@@ -380,12 +420,12 @@ td input{padding:7px 5px;font-family:var(--mono);font-size:15px;text-align:cente
    verde quer dizer “está no app” sem gritar, e o token --ok já é calibrado
    para os três temas (claro, escuro e alto contraste). */
 .tag.app{background:none;border:1.5px solid var(--ok);color:var(--ok);letter-spacing:.05em}
-nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);z-index:40;
-  padding-bottom:var(--sab);box-shadow:0 -2px 14px rgba(0,0,0,.05)}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--card-borda);z-index:40;
+  padding-bottom:var(--sab)}
 .navin{max-width:560px;margin:0 auto;display:flex}
 nav button{flex:1;border:none;border-radius:0;background:none;padding:9px 1px 10px;font-size:11px;letter-spacing:.04em;
   color:var(--ink-2);min-height:0}
-nav button.on{color:var(--clock);box-shadow:inset 0 3px 0 var(--clock);font-weight:600}
+nav button.on{color:var(--acao);box-shadow:inset 0 3px 0 var(--acao);font-weight:600}
 nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
 .toast{position:fixed;left:50%;bottom:calc(88px + var(--sab));transform:translateX(-50%);background:var(--ink);color:var(--card);
   padding:11px 18px;border-radius:999px;font-family:var(--disp);letter-spacing:.05em;text-transform:uppercase;font-size:14px;
@@ -583,6 +623,18 @@ nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
   text-transform:none;font-family:var(--body);font-size:16px;font-weight:400;letter-spacing:0;padding-left:2px}
 .av{width:40px;height:40px;flex:0 0 40px;border-radius:50%;background:var(--card-2);border:1px solid var(--line);
   display:flex;align-items:center;justify-content:center;font-family:var(--disp);font-weight:700;font-size:16px}
+/* ── CAMPO É POÇO, NÃO CAIXA COM CONTORNO ─────────────────────────────
+   No claro o cartão é branco e a borda é a única coisa capaz de desenhar o
+   campo. No escuro existe recurso melhor, e ele já está na escada de
+   superfície: o campo AFUNDA até o tom do fundo e vira um poço dentro do
+   cartão. A borda cai para uma aresta, porque a profundidade já disse
+   "escreva aqui". */
+:root[data-tema="escuro"] input,
+:root[data-tema="escuro"] select,
+:root[data-tema="escuro"] textarea{background:var(--deck);border-color:var(--line)}
+:root[data-tema="escuro"] input:focus,
+:root[data-tema="escuro"] select:focus,
+:root[data-tema="escuro"] textarea:focus{border-color:var(--acao)}
 .sheet{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;
   background:var(--veu);opacity:0;pointer-events:none;transition:opacity .2s}
 .sheet.on{opacity:1;pointer-events:auto}
@@ -755,8 +807,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.19.42"></script>
-<script src="./inicio-e-grupos.js?v=v2.19.42"></script>
+<script src="./persistencia-segura.js?v=v2.20.0"></script>
+<script src="./inicio-e-grupos.js?v=v2.20.0"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -777,7 +829,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.19.42';
+const VER='v2.20.0';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -3420,9 +3472,16 @@ function corEquipe(nome){
   /* No tema escuro a faixa da equipe não pode ser clara: um bloco de 95% de
      luminosidade no meio de uma tela preta cega e rouba o foco do conteúdo.
      Mantemos o MATIZ — que é o que identifica a equipe — e invertemos a
-     relação: fundo profundo, texto claro. */
+     relação: fundo profundo, texto claro.
+
+     ⚠️ E PRECISA SER MAIS ESCURA QUE O CARTÃO, NÃO SÓ "NÃO-CLARA".
+     Em 15% ela ficava acima do cartão (8%) na escada de luminosidade, e o
+     fundo flutuava por cima do conteúdo — exatamente ao contrário do que a
+     elevação de superfície está dizendo. Em 7% ela volta para baixo de tudo
+     e o matiz continua lá, que é o que identifica a equipe.
+     A escada no escuro: faixa 7% → cartão 8% → cartão em foco 12%. */
   return temaEscuro()
-    ? {bg:`hsl(${hue},32%,15%)`,ac:`hsl(${hue},62%,72%)`}
+    ? {bg:`hsl(${hue},38%,7%)`,ac:`hsl(${hue},62%,72%)`}
     : {bg:`hsl(${hue},45%,95%)`,ac:`hsl(${hue},55%,40%)`};
 }
 /* ── QUEM LIBERA PRECISA SABER QUE TEM GENTE ESPERANDO ───────────────
@@ -3963,7 +4022,7 @@ function grupoTreinos(lista,cardFn){
     html+=`<div class="blk" style="margin-top:14px"><h3>${y}</h3><div class="ln"></div></div>`;
     for(const m of Object.keys(anos[y]).sort((a,b)=>b.localeCompare(a))){
       const key=y+'-'+m, arr=anos[y][m], aberto=!!S.mesAberto[key];
-      html+=`<button class="card tight lst" style="width:100%;border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--deck)" onclick="S.mesAberto=Object.assign({},S.mesAberto,{'${key}':${!aberto}});render()">
+      html+=`<button class="card tight lst" style="width:100%;border:1px solid var(--card-borda);border-radius:var(--r);margin:8px 0;background:var(--deck)" onclick="S.mesAberto=Object.assign({},S.mesAberto,{'${key}':${!aberto}});render()">
         <span class="grow" style="text-align:left"><b style="text-transform:capitalize">${MESES[+m-1]||m}</b> <span class="xs muted">· ${arr.length} treino${arr.length>1?'s':''}</span></span>
         <span class="tag o">${aberto?'▲ recolher':'▼ ver'}</span></button>`;
       /* o extrato do mes entra aqui, recolhido: a aba e consultada todo dia
@@ -4043,11 +4102,11 @@ function novoTreinoDia(ds){ push(); S.sub='novo'; S.editando=false; S.treino=nul
   S.rascunho={data:ds,nivel:'',piscina:'SC25',parcial25:'1',titulo:'',texto:''}; render(); }
 /* PRO cria treino de piscina só para si (mesmo lançador do técnico); técnico vê depois */
 function novoTreinoPro(){ push(); S.sub='novo'; S.editando=false; S.treino=null; S.selMulti=[S.u.id]; TREINOPDF=null; S.rascunho=null; render(); }
-const cardTreinoTec=t=>`<button class="card tight lst" style="border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);margin:10px 0" onclick="abrirTreino('${t.id}')">
+const cardTreinoTec=t=>`<button class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0" onclick="abrirTreino('${t.id}')">
   <div class="av">${brCurta(t.data).slice(0,2)}</div>
   <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${(t.vol/1000).toFixed(1)}k · ${t.nAtletas||0} atleta(s)</div></div>
   <span class="tag o">${esc(t.nivel||'')}</span></button>`;
-const cardTreinoAtleta=t=>`<button class="card tight lst" style="border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);margin:10px 0" onclick="abrirTreino('${t.id}')">
+const cardTreinoAtleta=t=>`<button class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0" onclick="abrirTreino('${t.id}')">
   <div class="av">${brCurta(t.data).slice(0,2)}</div>
   <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${(t.vol/1000).toFixed(1)}k</div></div>
   <span class="tag o">abrir</span></button>`;
@@ -4062,8 +4121,8 @@ function telaTreinosTec(){
     ${['todos',...NIVEIS].map(n=>`<button class="${S.filtroNivel===n?'on':''}" onclick="S.filtroNivel='${n}';render()">${n==='todos'?'Todos':n}</button>`).join('')}
   </div>
   <div class="row" style="gap:6px;margin-bottom:8px">
-    <button class="sm ${S.treinoView!=='lista'?'primary':'ghost'}" onclick="S.treinoView='cal';render()">📅 Calendário</button>
-    <button class="sm ${S.treinoView==='lista'?'primary':'ghost'}" onclick="S.treinoView='lista';render()">☰ Lista</button>
+    <button class="sm ${S.treinoView!=='lista'?'sel':'ghost'}" onclick="S.treinoView='cal';render()">📅 Calendário</button>
+    <button class="sm ${S.treinoView==='lista'?'sel':'ghost'}" onclick="S.treinoView='lista';render()">☰ Lista</button>
   </div>
   ${lista.length?(S.treinoView==='lista'?grupoTreinos(lista,cardTreinoTec):calendarioTreinos(lista,cardTreinoTec,'novoTreinoDia')):`<div class="empty"><div class="big">Nenhum treino ainda</div>
       <p class="small">Cole o treino do dia e escolha quem vai recebê-lo.</p></div>`}`;
@@ -4407,7 +4466,7 @@ function telaTreinoDetalhe(){
       `RPE × duração vira a <b>carga da sessão</b>, em UA. É o que põe natação e musculação na mesma escala no relatório.`)}</div>
   </div>`})():''}
   ${alvo.length>1?`<div class="card tight" style="overflow-x:auto"><div class="row" style="min-width:max-content">
-    ${alvo.map(a=>`<button class="sm ${at&&at.id===a.id?'primary':'ghost'}" onclick="S.atletaSel='${a.id}';render()">${esc(prim(a.nome))}</button>`).join('')}
+    ${alvo.map(a=>`<button class="sm ${at&&at.id===a.id?'sel':'ghost'}" onclick="S.atletaSel='${a.id}';render()">${esc(prim(a.nome))}</button>`).join('')}
   </div></div>`:''}
   ${at?(t.blocos||[]).map(b=>{
     const blocoSolto=/aquec|soltur|volta[\s-]*[àa]?\s*calma|desaquec|calma|solto|recupera|regenerat|trote/i.test(b.titulo||'');
@@ -4710,7 +4769,7 @@ function abrirBroken(itemId,atletaId,item,at,rec,nrd){
     <div class="note" style="margin:10px 0">Anote o tempo de <b>cada trecho</b> e o <b>tempo total</b> do cronômetro. O total é o seu ${bk.dist}m simulado.</div>
     ${nrd>1?`<div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:wrap">
       ${Array.from({length:nrd},(_,ri)=>{const f=rec.rd&&rec.rd[ri]&&tempoBroken(rec.rd[ri],bk.n)!=null;
-        return`<button class="sm ${ri===rd?'primary':'ghost'}" onclick="S.rd=${ri};abrirLancamento('${itemId}','${atletaId}')">Rodada ${ri+1}${f?' ✓':''}</button>`;}).join('')}
+        return`<button class="sm ${ri===rd?'sel':'ghost'}" onclick="S.rd=${ri};abrirLancamento('${itemId}','${atletaId}')">Rodada ${ri+1}${f?' ✓':''}</button>`;}).join('')}
     </div>
     <button class="sm ghost full" style="margin-bottom:10px" onclick="apagarRodada('${itemId}','${atletaId}',${rd})">Apagar a rodada ${rd+1}</button>`:''}
     ${podeReagrupar(rec,bk.n)?`<div class="note" style="margin:0 0 10px">Estes tempos foram lançados <b>um por rodada</b>. Dá para reagrupar em brokens de ${bk.n} trechos sem redigitar nada.
@@ -4875,7 +4934,7 @@ function faixaAtletasLancamento(itemId,atletaId){
   const faltam=alvo.filter(a=>!temTempo(a.id)).length;
   return`<div class="row wrap noprint" style="gap:6px;margin:10px 0 2px">${alvo.map(a=>{
     const eu=a.id===atletaId, ok=temTempo(a.id);
-    return`<button class="sm ${eu?'primary':'ghost'}" onclick="trocarAtletaLancamento('${itemId}','${esc(a.id)}')"
+    return`<button class="sm ${eu?'sel':'ghost'}" onclick="trocarAtletaLancamento('${itemId}','${esc(a.id)}')"
       style="${(ok&&!eu)?'border-color:var(--ok)':''}">${esc(prim(a.nome))}${ok?' ✓':''}</button>`;}).join('')}</div>
     <div class="xs muted" style="margin:2px 0 6px">${faltam
       ?`Falta${faltam>1?'m':''} <b>${faltam}</b> ${faltam>1?'atletas':'atleta'} neste tiro.`
@@ -4918,7 +4977,7 @@ function abrirLancamento(itemId,atletaId){
       <div class="small muted">${esc(at.nome)} · ${nrd} rodadas${item.parcial?` · parcial a cada ${item.dist/2}m`:''}</div>
       ${faixaAtletasLancamento(itemId,atletaId)}
       <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">
-        ${Array.from({length:nrd},(_,ri)=>{const feito=rec.rd&&rec.rd[ri]&&(rec.rd[ri].tempos||[]).some(x=>x!=null);return`<button class="sm ${ri===rd?'primary':'ghost'}" onclick="S.rd=${ri};abrirLancamento('${itemId}','${atletaId}')">Rodada ${ri+1}${feito?' ✓':''}</button>`}).join('')}
+        ${Array.from({length:nrd},(_,ri)=>{const feito=rec.rd&&rec.rd[ri]&&(rec.rd[ri].tempos||[]).some(x=>x!=null);return`<button class="sm ${ri===rd?'sel':'ghost'}" onclick="S.rd=${ri};abrirLancamento('${itemId}','${atletaId}')">Rodada ${ri+1}${feito?' ✓':''}</button>`}).join('')}
       </div>
       <div class="xs muted" style="margin-top:8px">Cada rodada guarda seus próprios tempos. Toque no <b style="color:var(--ok)">✓</b> para salvar — grava na hora; o <b style="color:var(--clock)">✕</b> apaga.</div>
       ${podeParcialAvulsa(item,S.treino&&S.treino.piscina)&&!item.parcial?`
@@ -4968,7 +5027,7 @@ function abrirSplits(itemId,atletaId,item,at,rec){
   const toggle=opts.length>1?`<div class="eyebrow" style="margin-top:8px">parcial a cada</div><div class="opt" style="margin:6px 0 4px">
     ${opts.map(o=>`<button class="${iv===o?'on':''}" onclick="setSplitInt('${itemId}','${atletaId}',${o})">${o}m</button>`).join('')}</div>`:'';
   const abas=nrd>1?`<div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap">
-    ${Array.from({length:nrd},(_,ri)=>{const feito=rec.rd&&rec.rd[ri]&&(rec.rd[ri].tempos||[]).some(x=>x!=null);return`<button class="sm ${ri===S.rd?'primary':'ghost'}" onclick="S.rd=${ri};abrirLancamento('${itemId}','${atletaId}')">Rodada ${ri+1}${feito?' ✓':''}</button>`}).join('')}
+    ${Array.from({length:nrd},(_,ri)=>{const feito=rec.rd&&rec.rd[ri]&&(rec.rd[ri].tempos||[]).some(x=>x!=null);return`<button class="sm ${ri===S.rd?'sel':'ghost'}" onclick="S.rd=${ri};abrirLancamento('${itemId}','${atletaId}')">Rodada ${ri+1}${feito?' ✓':''}</button>`}).join('')}
   </div>`:'';
   const corpo=Array.from({length:reps},(_,r)=>{
     const arr=(Array.isArray(par[r])&&par[r].length===np)?par[r]:[];   /* só pré-preenche se o intervalo bate */
@@ -5112,7 +5171,7 @@ async function confirmarExclusao(){
 /* =====================================================================
    TREINOS — ATLETA
    ===================================================================== */
-const cardTreinoExtra=s=>`<button class="card tight lst" style="border:1px solid var(--line);border-left:4px solid var(--rope);border-radius:14px;box-shadow:var(--sh);margin:10px 0" onclick="abrirTreinoExtra(null,'${s.id}')">
+const cardTreinoExtra=s=>`<button class="card tight lst" style="border:1px solid var(--card-borda);border-left:4px solid var(--rope);border-radius:var(--r);margin:10px 0" onclick="abrirTreinoExtra(null,'${s.id}')">
   <div class="av">${esc((s.tipo||'?').slice(0,2))}</div>
   <div class="grow"><b>${esc(s.tipo||'Treino')}</b><div class="xs muted">${brData(s.data)}${s.dur?' · '+minParaHMS(s.dur):''}${s.rpe!=null?' · RPE '+s.rpe:''}${s.fc?' · '+s.fc+' bpm':''}${s.calorias?' · '+s.calorias+' kcal':''}</div></div>
   <span class="tag o">meu</span></button>`;
@@ -5245,8 +5304,8 @@ function telaTreinosAtleta(){
        junto a única porta para ver o que o relógio mediu — e quem acabou de
        conectar o Garmin ainda não tem treino nenhum lançado. */''}
   ${(lista.length||(podeVerSaude()&&((S.pro&&S.pro.garmin)||[]).length))?`<div class="row" style="gap:6px;margin-bottom:8px">
-    <button class="sm ${S.treinoView!=='lista'?'primary':'ghost'}" onclick="S.treinoView='cal';render()">📅 Calendário</button>
-    <button class="sm ${S.treinoView==='lista'?'primary':'ghost'}" onclick="S.treinoView='lista';render()">☰ Lista</button>
+    <button class="sm ${S.treinoView!=='lista'?'sel':'ghost'}" onclick="S.treinoView='cal';render()">📅 Calendário</button>
+    <button class="sm ${S.treinoView==='lista'?'sel':'ghost'}" onclick="S.treinoView='lista';render()">☰ Lista</button>
   </div>
   ${S.treinoView==='lista'?grupoTreinos(lista,cardFn):calendarioTreinos(lista,cardFn,'abrirTreinoExtra',podeVerSaude())}`:
     ''}
@@ -8602,7 +8661,7 @@ teste('treinos','a folha de lançamento diz quem falta e troca de atleta sem sai
     a.eq((h.match(/✓/g)||[]).length,2,'dois já têm tempo — inclusive o que gravou em rodada');
     /* a pergunta à beira da piscina não é “quem lancei”, é “de quem falta” */
     a.ok(/Falta <b>1<\/b> atleta/.test(h),'e a folha diz quantos faltam');
-    a.ok(/primary[^>]*onclick="trocarAtletaLancamento\('i1','A2'/.test(h),'o atleta aberto vem marcado');
+    a.ok(/\bsel\b[^>]*onclick="trocarAtletaLancamento\('i1','A2'/.test(h),'o atleta aberto vem marcado');
     S.treino.registros.A2={i1:{tempos:[56800]}};
     a.ok(/Todos com tempo neste tiro/.test(faixaAtletasLancamento('i1','A2')),'completou, a folha diz');
     /* com um inscrito só, faixa seria enfeite */
@@ -8910,7 +8969,7 @@ teste('competição','as abas de ano cobrem o que existe e o ano corrente',a=>{
     a.eq(abasAnoComp(['2026'],'2026',{}),'','uma aba só não é navegação');
     const html=abasAnoComp(['2026','2027'],'2027',{'2026':3,'2027':1});
     a.ok(/S\.compAno='2026'/.test(html),'cada aba troca o ano');
-    a.ok(/primary[^>]*>2027/.test(html),'e a ativa vem marcada');
+    a.ok(/\bsel\b[^>]*>2027/.test(html),'e a ativa vem marcada');
   } finally { S.compAno=bk; }
 });
 teste('relatório','o foco fala do presente com número do presente',a=>{
@@ -11504,7 +11563,7 @@ function telaCompeticao(){
     ${S.u.perfil==='pro'?`<button class="ghost full" style="margin-bottom:8px" onclick="S.compAtletaMode=true;render()">★ Gerenciar as minhas (como atleta) ›</button>`:''}
     ${blocoCompAtletas()}
     ${S.cidx.length?`<div class="eyebrow">competições da equipe</div>`:''}
-    ${S.cidx.map(c=>`<div class="card tight lst" style="border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);margin:10px 0">
+    ${S.cidx.map(c=>`<div class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0">
       <div class="av">▲</div>
       <div class="grow" style="cursor:pointer" onclick="abrirComp('${c.id}')"><b>${esc(c.nome)}</b>
         <div class="xs muted">${periodoComp(c)} · ${esc(c.local||'')} · ${c.piscina}</div></div>
@@ -11535,7 +11594,7 @@ function telaCompeticao(){
     const doDia=dias.length>1?c.provas.filter(p=>!p.data||p.data===ativo):c.provas;
     const conta={}; for(const d of dias)conta[d]=c.provas.filter(p=>p.data===d).length;
     const abas=dias.length>1?`<div class="row wrap noprint" style="gap:6px;margin:14px 0 2px">${dias.map(d=>
-      `<button class="sm ${d===ativo?'primary':'ghost'}" onclick="S.compDia='${d}';render()">${brCurta(d)}${
+      `<button class="sm ${d===ativo?'sel':'ghost'}" onclick="S.compDia='${d}';render()">${brCurta(d)}${
         conta[d]?` <span class="xs" style="opacity:.7">${conta[d]}</span>`:''}</button>`).join('')}</div>`:'';
     const cartoes=doDia.map(p=>{
       const ip=c.provas.indexOf(p);
@@ -13618,7 +13677,7 @@ function anoCompAtivo(anos){
 function abasAnoComp(anos,ativo,conta){
   if(anos.length<2)return '';      /* uma aba só não é navegação, é enfeite */
   return`<div class="row wrap" style="gap:6px;margin:12px 0 2px">${anos.map(y=>
-    `<button class="sm ${y===ativo?'primary':'ghost'}" onclick="S.compAno='${y}';render()">${y}${
+    `<button class="sm ${y===ativo?'sel':'ghost'}" onclick="S.compAno='${y}';render()">${y}${
       conta[y]?` <span class="xs" style="opacity:.7">${conta[y]}</span>`:''}</button>`).join('')}</div>`;
 }
 function telaCompAtleta(){
@@ -16993,7 +17052,7 @@ function cardContexto(){
     info('Contexto do dia','Marque o que pode explicar um número fora do normal: doença, álcool, viagem, estresse fora do treino, ciclo menstrual. Isso <b>não muda cálculo nenhum</b> — serve para o app não tratar uma noite de viagem como se fosse queda de forma: o dia fora da faixa com explicação marcada deixa de alarmar, mas continua aparecendo na leitura.<br><br>O botão <b>ontem</b> existe porque o álcool da festa de ontem à noite só é lembrado hoje de manhã, quando a VFC aparece baixa. E a VFC desta manhã descreve justamente a noite de ontem — marcar em ontem explica os dois.')+'</div>'+
     '<div class="row" style="gap:6px;margin:4px 0 6px">'+
       '<button class="sm '+(ontem?'ghost':'primary')+'" onclick="setCtxDia(\'hoje\')">hoje</button>'+
-      '<button class="sm '+(ontem?'primary':'ghost')+'" onclick="setCtxDia(\'ontem\')">ontem '+brCurta(_dAtras(1))+'</button>'+
+      '<button class="sm '+(ontem?'sel':'ghost')+'" onclick="setCtxDia(\'ontem\')">ontem '+brCurta(_dAtras(1))+'</button>'+
     '</div>'+
     '<div class="opt">'+botoes+'</div>'+
     (f&&f.posicao&&f.posicao!=='dentro'&&marcas.length

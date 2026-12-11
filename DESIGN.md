@@ -1,0 +1,163 @@
+# Meros360 — Sistema visual
+
+Documento das decisões de aparência do app. Mora aqui porque elas estavam
+espalhadas por trinta regras de CSS e por `style=` inline, e por isso ninguém
+conseguia afiná-las: mexer numa densidade significava caçar `font-size` pelo
+arquivo e torcer para não ter esquecido um lugar.
+
+A origem desta passada foi um conjunto de cinco DESIGN.md de referência
+(Apple, Claude, Coda, Framer, Notion). Vale registrar a ressalva, porque ela
+muda como usar esses arquivos: **os cinco descrevem páginas de marketing, não
+ferramentas de trabalho.** Um display de 110px, uma faixa de herói navy ou um
+produto por viewport não sobrevivem numa tela usada de pé na borda da piscina,
+com o celular molhado e uma série saindo. O que transfere são os princípios.
+
+A direção escolhida foi **A no tema claro** (a voz que o app já tinha,
+disciplinada) e **C no tema escuro** (elevação de superfície no lugar de
+linha). As duas convivem no mesmo arquivo porque a camada de token separa
+*ação* de *domínio*, e é essa separação que faz a ponte.
+
+---
+
+## 1. As três famílias de cor
+
+A confusão que esta passada resolveu: o app tinha quatro acentos fazendo dois
+trabalhos ao mesmo tempo. O vermelho queria dizer "carga" no trilho de um
+cartão e "aba ativa" na barra de baixo, na mesma tela. O olho não tem como
+saber qual dos dois está sendo dito.
+
+Agora há três famílias, e elas não se misturam.
+
+### Domínio — cor de DADO
+
+Dizem de que assunto o cartão fala. Aparecem em trilho de borda, ponto de
+calendário, chip e etiqueta. **Nunca** em botão.
+
+| Token | Claro | Escuro | Assunto |
+|---|---|---|---|
+| `--rope` | `#E8A900` | `#F5C33B` | prova (a raia) |
+| `--water` | `#0E6E8C` | `#56B6D6` | performance |
+| `--clock` | `#D92D23` | `#FF6257` | carga |
+| `--ok` | `#157F58` | `#43C293` | corpo |
+
+### Ação — cor de CLIQUE
+
+Uma só. É o único acento que pode dizer "toque aqui".
+
+| Token | Claro | Escuro | Papel |
+|---|---|---|---|
+| `--acao` | `#0E6E8C` | `#4FC3E8` | o sinal: aba ativa, contorno de selecionado, foco de campo |
+| `--acao-fundo` | `#0E6E8C` | `#FFFFFF` | o preenchimento do botão principal |
+| `--sobre-acao` | `#fff` | `#0A0B0D` | o texto por cima dele |
+
+**Por que `--acao` e `--acao-fundo` são dois tokens.** No claro eles
+coincidem. No escuro não: lá o azul é cor-sinal e, pela regra da direção C,
+nunca preenche nada — um ciano claro num bloco de 44px de altura vira lanterna
+e rouba a tela inteira. Então o botão principal do escuro é **branco**, que é
+a única forma de ser a ação mais forte sem gastar a cor-sinal num fundo.
+
+### Semântico — cor de CONSEQUÊNCIA
+
+Confirmar e apagar. Vêm por último de propósito: não são marca, são aviso.
+
+- ✓ confirmar usa `--ok`, ✕ e `button.danger` usam `--clock`.
+- Sim, são os mesmos hexadecimais do domínio "corpo" e "carga". É uma
+  exceção consciente, não um descuido: verde-confirma e vermelho-apaga são
+  convenção forte o bastante para valer o empate, e um par confirmar/apagar
+  precisa ser lido sem leitura. O caso da barra de navegação era diferente —
+  lá o vermelho não significava nada, era só a cor da marca enfeitando.
+
+---
+
+## 2. Selecionado não é ação
+
+Doze lugares usavam `.primary` — a classe do **botão principal** — só para
+dizer "esta é a aba / rodada / atleta escolhido". No claro os dois eram tinta
+quase preta e ninguém reparou. No escuro o preenchimento principal virou
+branco, e a mesma tela passou a ter três blocos brancos disputando: `+ Novo`,
+o filtro ativo e a vista ativa. Qual deles é a ação?
+
+A regra, que vale nos dois temas:
+
+- **Preenchimento cheio é de UMA coisa por tela** — o botão principal.
+- **Selecionado sobe de superfície** (`--card-2`) e ganha o contorno de
+  `--acao`. Classe `button.sel`, mesma regra de `.opt button.on`.
+
+---
+
+## 3. Escada de superfície
+
+### Claro — a borda desenha, a sombra não existe
+
+O cartão é branco sobre creme, com fio de 1px. Não tem sombra: quem separa é a
+cor do fundo.
+
+```
+--deck #F4F2EE  →  --card #FFF  →  borda --card-borda #E4E0D8
+```
+
+Existe **uma** sombra no sistema inteiro (`--sh-2`), e ela é do cartão-herói
+(`.hero`, `.report-lead`) — a única coisa que de fato repousa sobre a
+superfície. `--sh` é `none`.
+
+### Escuro — a elevação desenha, a borda quase não
+
+O escuro antigo desenhava borda em volta do cartão: a técnica do tema claro
+aplicada no escuro, e por isso ele ficava chapado. Agora a hierarquia é uma
+escada de luminosidade.
+
+```
+faixa da equipe 7%  →  --deck #0A0B0D  →  --card #141619  →  --card-2 #1C1F24
+```
+
+Três consequências que não são óbvias:
+
+1. **`--card-borda` ≠ `--line`.** A borda do cartão (`#1C1F24`) é uma aresta
+   de elevação e some de perto. `--line` (`#242931`) continua legível, porque
+   separador de lista *precisa* aparecer. Eram o mesmo token e não podiam ser.
+
+2. **A faixa da equipe teve que descer para 7%.** Ela é pintada no `body` por
+   cima do `--deck` (`corEquipe()`), e vinha em 15% de luminosidade — acima do
+   cartão na escada. O fundo flutuava por cima do conteúdo, exatamente ao
+   contrário do que a elevação está dizendo. O matiz continua lá, que é o que
+   identifica a equipe; o que mudou foi a profundidade.
+
+3. **Campo é poço, não caixa com contorno.** No claro o cartão é branco e a
+   borda é a única coisa capaz de desenhar um campo. No escuro o campo afunda
+   até `--deck` e vira um poço dentro do cartão — a profundidade já diz
+   "escreva aqui", e a borda cai para aresta.
+
+---
+
+## 4. Forma e tipo
+
+- **Raio:** `--r` 10px (cartão), `--r-sm` 8px (botão e campo), `--r-lg` 14px
+  (folha e herói). Retângulo sóbrio, não pílula de app de consumo. A pílula
+  (`999px`) fica para a etiqueta e o toast, que são rótulo, não superfície.
+- **Tracking negativo no display:** `h1` em `-.012em`, `h2` em `-.008em`.
+  Barlow Condensed em caixa alta pede o aperto; sem ele o título fica frouxo
+  no tamanho grande.
+- **Foco:** `--foco` é tinta no claro e branco no escuro. Contrasta com o
+  cartão **e** com o botão principal cheio, que é o caso que o contorno em
+  `--water` não resolvia (anel azul em cima de botão azul).
+
+---
+
+## 5. O que ainda não foi feito
+
+- **A camada de componente ainda vaza para `style=`.** Cinco cartões tinham a
+  mão do `.card` repetida inline (`border`, `border-radius`, `box-shadow`) e
+  por isso não acompanhavam o token; foram corrigidos. Restam outros `style=`
+  com valores soltos pelo arquivo. Enquanto existirem, qualquer passada de
+  aparência vira caça ao `style=`.
+- **`--t-corpo` está em 15px.** A referência da Apple defende 17px e explica
+  bem: o pixel a mais muda o ritmo de "escanear" para "ler". Numa tela de
+  digitar tempo isso não importa; no Relatório importa. Não mexido porque
+  afeta densidade em todas as telas de uma vez.
+- **`--ink` no escuro é branco puro.** É o que a direção C pede e é ótimo para
+  número e nome. Para parágrafo longo (descrição de treino) pode cansar. Se
+  cansar, o ajuste é `#F2F4F6`, e só.
+- **Uma landing para `meros360.com`.** Hoje o domínio abre direto no app. Os
+  cinco DESIGN.md de referência foram escritos para esse tipo de página — é
+  ali que a direção B (Claude: creme, serifa, editorial) serve, e não dentro
+  do app.
