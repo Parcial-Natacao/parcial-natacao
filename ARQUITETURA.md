@@ -71,6 +71,7 @@ incluindo Saúde e pendências; importação preserva permissões da conta atual
 | `eq_<slug>_tr_<id>` | treino completo (blocos, registros de tempos, `feito`) |
 | `eq_<slug>_cidx` / `eq_<slug>_cmp_<id>` | competições da equipe (visão técnico) |
 | `eq_<slug>_libs` | CPFs liberados |
+| `eq_<slug>_ext_<id>` | **recorte de treino** do fechamento de mês de um atleta — escrito pelo app do atleta, lido pelo técnico. Um documento por atleta (a sincronia é LWW; um documento da equipe inteira faria dois atletas se apagarem). Leva sessões, carga, tiros, %PB e ACWR; **não** leva sono, VFC, peso, exames nem a leitura narrativa, que ficam no `pro_<uid>` privado. A fronteira é por inclusão, em `resumoParaEquipe()`, e tem teste. |
 | `pro_<uid>` | **dados de performance do atleta** (privado do dono pelas regras) |
 
 As regras atuais (`firebase/firestore.rules.v2`) tornam `pro_*` **privado do dono** — nem

@@ -522,7 +522,11 @@ nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
    100 na hora de digitar com o celular na mão. */
 .cp-tt{display:flex;align-items:flex-end;gap:10px 14px;flex:1 1 100%;
   flex-wrap:wrap;min-width:0;margin-top:2px}
-.cp-c{display:flex;flex-direction:column;gap:1px}
+/* ⚠️ AS PASSAGENS DIVIDEM A LINHA, NÃO SE EMPILHAM. Com três caixinhas de
+   40px as duas colunas cabiam sozinhas; com uma caixa só, que ocupa a largura
+   toda, elas empilhavam e cada raia ficava com o dobro da altura — numa série
+   de oito, meia tela a mais de rolagem. `flex:1 1 0` reparte a linha. */
+.cp-c{display:flex;flex-direction:column;gap:1px;flex:1 1 0;min-width:86px}
 .cp-c>label{text-align:center;line-height:1.1}
 /* ⚠️ A FONTE DESTE CAMPO NÃO PODE DESCER DE 16px. O Safari do iPhone dá zoom
    na página inteira quando o dedo toca um input com fonte menor que isso, e
@@ -537,14 +541,14 @@ nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
    inline vence classe, então aqui — e só aqui, dentro da grade da prova — o
    !important é o que permite apertar as caixas para caberem duas colunas num
    celular. Mexer na largura lá mudaria as duas telas. */
-.cp-c .casas{gap:1px}
-.cp-c .casas input{width:40px!important;padding:6px 1px!important;min-height:36px;
-  font-family:var(--mono)}
+/* o campo de tempo da competição e do lançamento: uma caixa, fonte de número */
+.tempo-uno{text-align:center;font-family:var(--mono)}
+.cp-c .tempo-uno{width:100%;padding:6px 4px!important;min-height:36px}
 /* ⚠️ O RÓTULO VAZIO NÃO PODE SER MAIOR QUE A CAIXA. “cent” a 16px transborda
    de 40px e sai cortado na borda do cartão. O dígito digitado continua a 16px,
    que é o mínimo para o Safari do iPhone não dar zoom; só o placeholder
    encolhe. */
-.cp-c .casas input::placeholder{font-size:11px;letter-spacing:-.02em}
+.cp-c .tempo-uno::placeholder{font-size:11px;letter-spacing:-.02em}
 /* a linha cujo tempo veio da súmula: número grande, sem campo */
 .cp-of{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto}
 .cp-of-t{font-family:var(--mono);font-weight:800;font-size:18px;letter-spacing:-.02em}
@@ -807,8 +811,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.20.0"></script>
-<script src="./inicio-e-grupos.js?v=v2.20.0"></script>
+<script src="./persistencia-segura.js?v=v2.21.0"></script>
+<script src="./inicio-e-grupos.js?v=v2.21.0"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -829,7 +833,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.20.0';
+const VER='v2.21.0';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -3646,8 +3650,8 @@ function navBar(){
   let abas;
   if(ehGestor())abas=[['treinos','≡','Treinos'],['elenco','◎','Equipe'],['competicao','▲','Competição']];
   else if(S.u.perfil==='pro'||(temDoisChapeus()&&S.modoAtleta))
-    abas=[['treinos','≡','Treinos'],['competicao','▲','Comp.'],['marcas','★','Marcas'],['garmin','♡','Saúde'],['relatorio','◈','Relatório']];
-  else{ abas=[['treinos','≡','Treinos'],['competicao','▲','Comp.']];
+    abas=[['treinos','≡','Treinos'],['competicao','▲','Competição'],['marcas','★','Marcas'],['garmin','♡','Saúde'],['relatorio','◈','Relatório']];
+  else{ abas=[['treinos','≡','Treinos'],['competicao','▲','Competição']];
     if(S.u.podeMarcas)abas.push(['marcas','★','Marcas']);
     if(S.u.podeSaude)abas.push(['garmin','♡','Saúde']);
     if(S.u.podeRelatorio)abas.push(['relatorio','◈','Relatório']); }
@@ -4106,7 +4110,13 @@ const cardTreinoTec=t=>`<button class="card tight lst" style="border:1px solid v
   <div class="av">${brCurta(t.data).slice(0,2)}</div>
   <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${(t.vol/1000).toFixed(1)}k · ${t.nAtletas||0} atleta(s)</div></div>
   <span class="tag o">${esc(t.nivel||'')}</span></button>`;
-const cardTreinoAtleta=t=>`<button class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0" onclick="abrirTreino('${t.id}')">
+const treinoDaEquipe=t=>!!(t&&!t._pessoal&&!t._extra&&t.criadoPor&&S.u&&t.criadoPor!==S.u.id);
+const cardTreinoAtleta=t=>(equipeTrancada()&&treinoDaEquipe(t))
+  ? `<div class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0;opacity:.75">
+      <div class="av">${brCurta(t.data).slice(0,2)}</div>
+      <div class="grow"><b>Treino da equipe</b><div class="xs muted">${brData(t.data)} · aguardando liberação</div></div>
+      <span class="tag">🔒</span></div>`
+  : `<button class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0" onclick="abrirTreino('${t.id}')">
   <div class="av">${brCurta(t.data).slice(0,2)}</div>
   <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${(t.vol/1000).toFixed(1)}k</div></div>
   <span class="tag o">abrir</span></button>`;
@@ -4421,6 +4431,11 @@ async function setSessao(treinoId,atId,campo,val){
 }
 function telaTreinoDetalhe(){
   const t=S.treino,tec=ehGestor();
+  /* a lista já mostra o cadeado; isto fecha a entrada direta — por link
+     guardado, por voltar no histórico ou por um id que ficou em S.treino */
+  if(equipeTrancada()&&treinoDaEquipe(t))
+    return`<div class="row" style="margin:16px 0 4px"><button class="sm ghost" onclick="voltar()">‹ Treinos</button></div>`
+      +cardTrancado('Os treinos');
   const alvo=tec?S.elenco.filter(a=>(t.para||[]).includes(a.id)):[S.u];
   const at=S.atletaSel?alvo.find(a=>a.id===S.atletaSel):alvo[0];
   return`
@@ -4607,64 +4622,104 @@ function partesTempo(ms,casas){
   } else o.s=String(s);
   return o;
 }
-function campoTempoCasas(base,ms,dist,aa,comMin){
-  const casas=casasTempo(dist,aa,comMin), p=partesTempo(ms,casas);
-  /* ⚠️ A CASA QUE QUASE NUNCA SE USA NÃO PODE ATRAPALHAR QUEM DIGITA. Numa
-     passagem de 25 ou 50m o minuto existe para o atleta de 70+ que passa de um
-     minuto — e fica vazia para todos os outros. Marcada como opcional, ela
-     continua na tela e cliquável, mas o salto automático a atravessa enquanto
-     estiver vazia: o dedo cai direto no segundo, que é o que se digita. */
-  const opc=!!comMin&&(+dist||0)<100;
-  return`<span class="casas" style="display:inline-flex;gap:2px;align-items:baseline">`
-    +casas.map((k,i)=>(i?`<span class="xs muted">${k==='cent'?'.':':'}</span>`:'')
-      +`<input inputmode="numeric" maxlength="2" id="${base}_${k}" value="${p[k]}" placeholder="${CASA_ROT[k]}"${(opc&&k==='min')?' data-opc="1"':''}`
-      +` oninput="avancaCasa(this)" aria-label="${CASA_ROT[k]}"${k==='cent'?' onblur="fechaCent(this)"':''}`
-      +` style="width:46px;text-align:center;padding:9px 2px">`).join('')
-    +`</span>`;
+/* ── O TEMPO VOLTOU A SER UMA CAIXA SÓ ─────────────────────────────────────
+   Houve duas tentativas antes desta, e cada uma trocou um problema por outro.
+
+   A primeira tinha caixa única e o atleta digitava os separadores. Resolveu o
+   teclado, mas deixou uma REGRA para decorar — "de todos os separadores, só o
+   último é decimal" — e regra decorada é regra esquecida na borda da piscina,
+   de mão molhada.
+
+   A segunda respondeu com três caixas, uma por unidade, cada uma com o nome em
+   cima. Acabou a regra. Em troca apareceram TRÊS ALVOS PARA O DEDO em cada
+   tempo: uma série de dez raias virou sessenta toques, e o salto automático
+   entre caixas existia só para remendar isso.
+
+   Esta tira as duas coisas ao mesmo tempo. O atleta digita SÓ DÍGITOS e a
+   máscara põe os separadores sozinha, da direita para a esquerda. Digitou
+   2 8 1 0, a caixa mostra 28.10. Digitou 1 0 6 7 4, mostra 1:06.74. Não há
+   regra para decorar porque não há separador para digitar — e quem tem o
+   hábito de teclar "1.06.74" continua acertando, porque o ponto é descartado
+   na entrada e a máscara o devolve no lugar certo.
+
+   ⚠️ O QUE SE PERDE, E É DE PROPÓSITO: o centésimo precisa vir com dois
+   dígitos. "1:06.8" querendo dizer oito décimos agora lê 10.68, porque a
+   máscara conta da direita e não tem como adivinhar onde o número acaba.
+   Súmula, placar e cronômetro sempre imprimem dois decimais, então é o que o
+   dedo copia; e o que a caixa mostra é exatamente o que vai ser salvo, então
+   o engano aparece na hora em vez de aparecer no histórico. */
+
+/* os dígitos crus viram texto com separador. É a mesma conta da leitura, ao
+   contrário — as duas têm de concordar, senão a caixa mostra uma coisa e
+   guarda outra. */
+function textoDeDigitos(d,casas){
+  d=String(d==null?'':d).replace(/\D/g,'').slice(0,casas.length*2);
+  if(!d)return '';
+  const g=[]; let r=d;
+  for(let k=0;k<casas.length-1;k++){ g.push(r.slice(-2)); r=r.slice(0,-2); if(!r)break; }
+  if(r)g.push(r);
+  let out=g[0];
+  for(let k=1;k<g.length;k++)out=g[k]+(k===1?'.':':')+out;
+  return out;
 }
-/* O teclado numérico tem ponto, e quem já digitava "1.06.74" vai continuar
-   digitando: aqui o separador não vira dígito inválido, ele pula para a casa
-   seguinte. Casa cheia (2 dígitos) também pula sozinha. */
-function avancaCasa(el){
-  const sep=/[.,:;'"]/.test(el.value);
-  el.value=el.value.replace(/\D/g,'').slice(0,2);
-  if(!sep&&el.value.length<2)return;
-  const caixa=el.closest('.casas'); if(!caixa)return;
-  const todas=[...caixa.querySelectorAll('input')];
-  let prox=todas[todas.indexOf(el)+1];
-  /* ⚠️ NA BORDA DA PISCINA O DEDO NÃO VOLTA PARA A TELA. Fechado o centésimo,
-     o salto continua para o PRÓXIMO TEMPO: a passagem seguinte, e depois a
-     primeira casa da raia de baixo. A série inteira vira uma digitação só, sem
-     tocar em campo nenhum. Só vale dentro de um bloco marcado com `data-fluxo`
-     (a grade da prova) — no lançamento de treino, onde cada linha é uma série
-     diferente e há um ✓ por linha, pular sozinho atrapalharia. */
-  if(!prox){
-    const fluxo=el.closest('[data-fluxo]');
-    if(fluxo){ const seq=[...fluxo.querySelectorAll('.casas input')];
-      let j=seq.indexOf(el)+1;
-      /* casa opcional vazia (o minuto de uma passagem curta) não recebe foco */
-      while(seq[j]&&seq[j].dataset&&seq[j].dataset.opc==='1'&&!seq[j].value)j++;
-      prox=seq[j]; }
+function msDeTexto(txt,casas){
+  const d=String(txt==null?'':txt).replace(/\D/g,'').slice(0,casas.length*2);
+  if(!d)return null;
+  const g=[]; let r=d;
+  for(let k=0;k<casas.length-1;k++){ g.push(r.slice(-2)); r=r.slice(0,-2); if(!r)break; }
+  if(r)g.push(r);
+  const ordem=casas.slice().reverse();   /* cent, s, min, h */
+  const v={h:0,min:0,s:0,cent:0};
+  g.forEach((t,k)=>{ if(ordem[k])v[ordem[k]]=+t||0; });
+  return msHMSC(v.h,v.min,v.s,v.cent);
+}
+/* o tempo guardado vira texto para a caixa. Reaproveita `partesTempo`, que é
+   quem sabe que minuto zero não se escreve. */
+function textoDeMs(ms,casas){
+  if(ms==null||isNaN(ms))return '';
+  const p=partesTempo(ms,casas); let out='',abriu=false;
+  for(const k of casas){
+    if(!abriu&&p[k]==='')continue;
+    out+=(abriu?(k==='cent'?'.':':'):'')+(p[k]===''?'0':p[k]);
+    abriu=true;
   }
-  if(prox){ prox.focus(); try{prox.select();}catch(_){} }
+  return out;
 }
-/* "1:06.8" quer dizer oito DÉCIMOS, como todo mundo escreve tempo — não oito
-   centésimos. A casa de centésimo com um dígito só completa com zero à
-   direita, e o atleta VÊ o 80 aparecer na caixa, em vez de descobrir depois
-   que o app guardou 0,08 s. */
-function fechaCent(el){
-  const t=(el.value||'').replace(/\D/g,'');
-  if(t.length===1)el.value=t+'0';
+function campoTempoCasas(base,ms,dist,aa,comMin){
+  const casas=casasTempo(dist,aa,comMin);
+  /* o vazio tem de dizer o que espera receber. Era o trabalho dos rótulos em
+     cima das três caixas; agora é do placeholder. */
+  let ph=''; casas.forEach((k,i)=>{ ph+=(i?(k==='cent'?'.':':'):'')+CASA_ROT[k]; });
+  return`<input class="tempo-uno" inputmode="numeric" id="${base}" value="${textoDeMs(ms,casas)}"`
+    +` placeholder="${ph}" aria-label="tempo em ${ph}" data-casas="${casas.join(',')}"`
+    +` oninput="mascaraTempo(this)" onkeydown="tempoEnter(event,this)">`;
+}
+function mascaraTempo(el){
+  const casas=((el.dataset&&el.dataset.casas)||'s,cent').split(',');
+  const novo=textoDeDigitos(el.value,casas);
+  if(novo===el.value)return;
+  el.value=novo;
+  /* o cursor vai sempre para o fim: a máscara cresce pela direita, e o cursor
+     parado no meio faria o próximo dígito entrar na casa errada. */
+  try{ el.setSelectionRange(novo.length,novo.length); }catch(_){}
+}
+/* ⚠️ COM UMA CAIXA SÓ NÃO EXISTE "CAIXA CHEIA". O salto automático antigo
+   disparava quando o centésimo fechava em dois dígitos; aqui o app não tem
+   como saber que 28.10 terminou e 1:06.74 ainda não. Então o salto passa a
+   ser PEDIDO: Enter leva ao próximo tempo do bloco, e a série continua sendo
+   uma digitação só, sem o dedo voltar para a tela. Só vale dentro de um bloco
+   marcado com `data-fluxo` — a grade da prova. */
+function tempoEnter(ev,el){
+  if(ev.key!=='Enter')return;
+  ev.preventDefault();
+  const fluxo=el.closest('[data-fluxo]'); if(!fluxo){ el.blur(); return; }
+  const seq=[...fluxo.querySelectorAll('input.tempo-uno')];
+  const prox=seq[seq.indexOf(el)+1];
+  if(prox){ prox.focus(); try{prox.select();}catch(_){} } else el.blur();
 }
 function lerTempoCasas(base,dist,aa,comMin){
-  const casas=casasTempo(dist,aa,comMin); const v={}; let algum=false;
-  for(const k of casas){
-    const el=document.getElementById(base+'_'+k);
-    const t=((el&&el.value)||'').replace(/\D/g,'');
-    if(t!=='')algum=true;
-    v[k]=+t||0;
-  }
-  return algum?msHMSC(v.h||0,v.min||0,v.s||0,v.cent||0):null;
+  const el=document.getElementById(base);
+  return el?msDeTexto(el.value,casasTempo(dist,aa,comMin)):null;
 }
 function tabelaReps(item,r,itemId,atletaId,rd){
   const arg=rd==null?'':(','+rd);
@@ -5327,6 +5382,33 @@ function telaTreinosAtleta(){
 /* =====================================================================
    ELENCO — técnico
    ===================================================================== */
+/* ── O ATLETA PENDENTE VÊ QUE ESTÁ NA EQUIPE, NÃO O QUE É DA EQUIPE ───────
+   Antes, quem se cadastrava escolhia a equipe e já lia os treinos: o técnico
+   só descobria o atleta novo DEPOIS, quando o pedido aparecia na tela Equipe.
+   A liberação existia, mas chegava tarde demais para servir de liberação.
+
+   O técnico continua sendo barrado por inteiro (tela de espera, sem app
+   nenhum) porque quem o libera é o administrador e ele ainda não é de
+   ninguém. O atleta não: ele já é dono de um espaço próprio. Treino que ele
+   mesmo lança, marcas, saúde e relatório funcionam desde o primeiro dia — o
+   que espera a liberação é só o conteúdo que pertence à equipe.
+
+   Ele também continua VENDO que está na equipe, e vendo o calendário com os
+   dias marcados: saber que existe treino na terça não é o treino. */
+function equipeTrancada(){
+  return !!(S.u&&S.u.aprovado===false&&S.u.equipe&&!ehGestor()&&!ehAdmin());
+}
+function cardTrancado(oque){
+  return`<div class="card" style="text-align:center">
+    <div class="eyebrow">aguardando liberação</div>
+    <p class="small" style="margin:8px 0 0;line-height:1.5">${oque} de
+      <b>${esc(S.u.equipeNome||'sua equipe')}</b> abre assim que o técnico
+      liberar o seu cadastro.</p>
+    <p class="xs muted" style="margin:8px 0 0">Seus próprios treinos, marcas e
+      saúde continuam aqui, como sempre.</p>
+    <button class="ghost full" style="margin-top:12px" onclick="sincronizar(false)">Já fui liberado? Atualizar</button>
+  </div>`;
+}
 function telaAguardando(){
   const tec=S.u.perfil==='tecnico';
   return`<div style="height:20px"></div>
@@ -5354,6 +5436,54 @@ async function cancelarPedidoEquipe(){
   if(!await DB.set(kUser(S.u.email),atualizado))return toast('Não consegui cancelar o pedido. Tente novamente.');
   S.u=atualizado; S.eq=null; desligarSincronia(); await carregarDados(); toast('Pedido cancelado. Escolha outro técnico quando quiser.'); render();
 }
+/* ── OS RESUMOS DE TREINO NA TELA DO TÉCNICO ──────────────────────────────
+   Um documento por atleta, então são N leituras. Elas acontecem quando ele
+   abre a seção, não a cada render: a tela Equipe é consultada o tempo todo, e
+   trinta leituras em cada passagem seriam trinta leituras à toa.
+
+   ⚠️ QUEM NÃO APARECE AQUI NÃO É QUEM NÃO TREINOU. É quem ainda não abriu o
+   extrato daquele mês no aparelho dele — o recorte é feito no fechamento do
+   mês, que roda no app do atleta. Isso vai dito na tela, senão a ausência
+   vira conclusão errada sobre o atleta. */
+async function carregarResumosEquipe(){
+  if(!ehGestor()||!S.u.equipe)return;
+  S.extEquipeCarregando=true; render();
+  try{
+    const ats=(S.elenco||[]).filter(a=>a&&a.aprovado!==false&&a.ativo!==false);
+    const docs=await Promise.all(ats.map(a=>Promise.resolve(DB.get(kExt(S.u.equipe,a.id))).catch(()=>null)));
+    S.extEquipe=ats.map((a,i)=>({a,doc:docs[i]})).filter(o=>o.doc&&o.doc.meses);
+  }catch(_){ S.extEquipe=[]; }
+  S.extEquipeCarregando=false; render();
+}
+function blocoResumosEquipe(){
+  const carregado=Array.isArray(S.extEquipe);
+  let corpo;
+  if(S.extEquipeCarregando) corpo='<div class="small muted">Buscando…</div>';
+  else if(!carregado) corpo=`<p class="small muted" style="margin:0 0 10px">O fechamento de mês de cada atleta, só a parte de treino.</p>
+      <button class="ghost full" onclick="carregarResumosEquipe()">Buscar os resumos</button>`;
+  else if(!S.extEquipe.length) corpo=`<div class="small muted">Nenhum atleta fechou um mês ainda. O resumo aparece quando o atleta abre o extrato do mês no aparelho dele.</div>
+      <button class="ghost full" style="margin-top:10px" onclick="carregarResumosEquipe()">Procurar de novo</button>`;
+  else corpo=S.extEquipe.map(function(o){
+      const a=o.a, doc=o.doc;
+      const yms=Object.keys(doc.meses||{}).sort().reverse();
+      const ym=yms[0], r=doc.meses[ym]; if(!r)return'';
+      const mes=(MESES[+String(ym).slice(5,7)-1]||ym)+' de '+String(ym).slice(0,4);
+      const chip=(rot,v)=>`<span class="tag" style="margin-right:6px">${rot} <b>${v}</b></span>`;
+      return`<div style="padding:10px 0;border-top:1px solid var(--line)">
+        <div class="row" style="align-items:baseline;gap:8px">
+          <b class="grow">${esc(a.nome)}</b>
+          <span class="xs muted" style="text-transform:capitalize">${mes}</span></div>
+        <div style="margin-top:6px">
+          ${chip('água',(r.sessoesNat||0)+' sessão(ões)')}
+          ${r.cargaSem!=null?chip('carga/sem',r.cargaSem+(r.deltaCarga!=null?` (${r.deltaCarga>0?'+':''}${r.deltaCarga}%)`:'')):''}
+          ${r.nTiros?chip('tiros',r.nTiros+(r.pct!=null?` · ${r.pct.toFixed(0)}% PB`:'')):''}
+          ${r.acwr!=null?chip('ACWR',(+r.acwr).toFixed(2)):''}
+        </div></div>`;
+    }).join('')
+    +`<div class="xs muted" style="margin-top:10px">Sono, VFC, peso e exames não vêm para cá — são do atleta.</div>
+      <button class="ghost full" style="margin-top:8px" onclick="carregarResumosEquipe()">Atualizar</button>`;
+  return acc('eq_resumos','Fechamento de mês dos atletas','a parte de treino do extrato de cada um',corpo);
+}
 function telaElenco(){
   /* técnico no "modo espelho": vê o relatório ou as marcas do atleta */
   if(S.laudoAtleta)return S.laudoVista==='marcas'?telaMarcas():telaRelatorio();
@@ -5370,6 +5500,7 @@ function telaElenco(){
     <div class="field"><label>E-mail do atleta</label><input id="incEmail" inputmode="email" autocapitalize="off" autocorrect="off" placeholder="atleta@email.com"></div>
     <button class="primary full" onclick="incluirNaEquipe()">Incluir na equipe</button>
   </div>
+  ${blocoResumosEquipe()}
   ${S.erroPendentes?'<div class="note warn"><b>Não consegui carregar os pedidos pendentes.</b> Atualize a tela; se continuar, confira se as regras do Firestore publicadas são as mais recentes.</div>':''}
   ${pend.length?`<div class="blk"><h3>Aguardando aprovação</h3><div class="ln"></div><span class="xs muted">${pend.length}</span></div>
     <div class="card tight">${pend.map(a=>`<div class="lst">
@@ -5849,6 +5980,48 @@ function graficoMeses(serie){
 
    Também é calculado só quando abre: fechar o mês custa percorrer esforços,
    carga e Saúde, e fazer isso para todos os meses da lista travaria a tela. */
+/* ── O QUE O TÉCNICO RECEBE DO MÊS, E O QUE NÃO RECEBE ────────────────────
+   O extrato inteiro mora no `pro_<uid>`, que a regra do Firestore trata como
+   PRIVADO DO DONO — nem o técnico lê. Isso é decisão de produto, não limite
+   técnico: ali dentro estão sono, VFC, peso, exames e a leitura narrativa do
+   mês, que são do atleta e de mais ninguém.
+
+   Então não é o extrato que sobe: é um RECORTE DE TREINO dele, para um
+   documento da equipe que o técnico lê. A lista abaixo é a fronteira, e ela é
+   por INCLUSÃO, não por exclusão — campo novo no extrato não vaza sozinho
+   porque alguém esqueceu de bloquear; ele só chega ao técnico se alguém
+   escrever o nome dele aqui dentro.
+
+   ⚠️ UM DOCUMENTO POR ATLETA, NUNCA UM DA EQUIPE INTEIRA. A sincronia é
+   último-que-escreve-vence: num documento compartilhado, dois atletas
+   fechando o mês ao mesmo tempo apagariam um ao outro em silêncio. */
+const kExt=(eq,id)=>`eq_${eq}_ext_${id}`;
+function resumoParaEquipe(x){
+  if(!x||x.erro)return null;
+  const c=x.carga||null;
+  return {
+    ym:x.ym, dias:x.dias,
+    sessoesNat:c?c.nNat:null, sessoesSeco:x.nSeco!=null?x.nSeco:(c?c.nSeco:null),
+    carga:c?(c.totalAjust||c.total):null,
+    cargaSem:x.cargaSem, deltaCarga:x.deltaCarga,
+    cobertura:x.cobertura, acwr:x.acwr,
+    nTiros:(x.tiros||[]).length, pct:x.pct, pctAnt:x.pctAnt,
+    porSemana:x.porSemana||[],
+    em:hoje(), ver:VER
+  };
+}
+/* ⚠️ GRAVAÇÃO SILENCIOSA, E DE PROPÓSITO. Falhar aqui não pode atrapalhar
+   quem abriu o extrato para ler o próprio mês: o recorte é efeito colateral
+   útil, não o que a pessoa pediu. */
+async function subirResumoDoMes(ym,x){
+  try{
+    if(!S.u||!S.u.equipe||S.u.aprovado===false)return;
+    const r=resumoParaEquipe(x); if(!r)return;
+    const doc=(await DB.get(kExt(S.u.equipe,S.u.id)))||{id:S.u.id,nome:S.u.nome,meses:{}};
+    doc.nome=S.u.nome; doc.meses=Object.assign({},doc.meses,{[ym]:r});
+    await DB.set(kExt(S.u.equipe,S.u.id),doc);
+  }catch(_){}
+}
 function extratoAberto(ym){ return !!(S.extratoAberto&&S.extratoAberto[ym]); }
 async function alternarExtrato(ym){
   S.extratoAberto=Object.assign({},S.extratoAberto);
@@ -5859,6 +6032,7 @@ async function alternarExtrato(ym){
   try{
     const x=await extratoMes(ym);
     S.extratoCalc=Object.assign({},S.extratoCalc,{[ym]:x});
+    subirResumoDoMes(ym,x);
     const serie=await serieMeses(ym,12);
     S.extratoSerie=Object.assign({},S.extratoSerie,{[ym]:serie});
   }catch(e){
@@ -5930,7 +6104,9 @@ function cardExtrato(ym){
     '<div class="xs muted" style="margin-top:10px">Descritivo'+info('O que o extrato é',
       'Ele <b>descreve</b> e aponta padrões a partir dos seus dados — não recomenda nem prescreve.'
       +'<br><br>Decisão de carga é sua e do seu técnico.')+'</div>'+
-    '<button class="ghost full noprint" style="margin-top:12px" onclick="imprimirExtrato(\''+ym+'\')">Salvar em PDF</button>'+
+    '<div class="row noprint" style="margin-top:12px;gap:8px">'+
+      '<button class="ghost grow" onclick="imprimirExtrato(\''+ym+'\')">Salvar em PDF</button>'+
+      '<button class="ghost grow" onclick="compartilharExtrato(\''+ym+'\')">Compartilhar</button></div>'+
   '</div>';
 }
 
@@ -5941,6 +6117,29 @@ function cardExtrato(ym){
    ⚠️ E O RODAPÉ NÃO É ENFEITE. Um PDF de extrato circula entre atleta e
    técnico, e uma folha solta precisa dizer de quem é, de que mês e de onde
    veio — senão vira número sem dono em cima de uma mesa. */
+/* ⚠️ O QUE SAI DAQUI É TEXTO, NÃO O ARQUIVO. Compartilhar o PDF em si pediria
+   gerar o arquivo dentro do app — hoje quem gera é o diálogo de impressão do
+   navegador, que entrega o arquivo ao aparelho e não ao app. O texto vai no
+   corpo da mensagem, que é como o relatório de performance já faz, e o PDF
+   continua a um toque ao lado, em "Salvar em PDF". */
+function compartilharExtrato(ym){
+  const x=(S.extratoCalc||{})[ym];
+  if(!x||x.erro)return toast('Abra o extrato primeiro — ele é calculado na hora.');
+  let t=`*Extrato de ${MESES[+String(ym).slice(5,7)-1]||ym} de ${String(ym).slice(0,4)}* — ${nomeLaudo()}\n`;
+  const c=x.carga;
+  if(c)t+=`\n*Treino*\n• ${c.nNat||0} sessão(ões) na água`+(x.nSeco?` · ${x.nSeco} fora d'água`:'')
+        +`\n• Carga semanal ${x.cargaSem!=null?x.cargaSem:'—'}`
+        +(x.deltaCarga!=null?` (${x.deltaCarga>0?'+':''}${x.deltaCarga}% vs mês anterior)`:'')+'\n';
+  if((x.tiros||[]).length)t+=`\n*Tiros medidos*\n• ${x.tiros.length} tiro(s)`
+        +(x.pct!=null?` · média ${x.pct.toFixed(0)}% do PB`:'')
+        +(x.pctAnt!=null?` (mês anterior ${x.pctAnt.toFixed(0)}%)`:'')+'\n';
+  try{
+    const leitura=leituraDoMes(x,sinaisDoMes(x));
+    if(leitura&&leitura.txt)t+=`\n*Leitura do mês*\n${String(leitura.txt).replace(/<[^>]+>/g,'')}\n`;
+  }catch(_){}
+  t+=`\n_${APP_NOME} · emitido em ${brData(hoje())}_`;
+  enviar(t,[]);
+}
 function imprimirExtrato(ym){
   const antes=JSON.stringify(S.acc||{});
   S.acc=S.acc||{}; S.acc['ex_t_'+ym]=true; render();
@@ -6173,7 +6372,7 @@ teste('duração','quantas casas aparecem depende da distância',a=>{
   a.eq(casasTempo(100,false).join(),'min,s,cent','do 100 em diante entra o minuto');
   a.eq(casasTempo(1500,false).join(),'h,min,s,cent','no 1500 entra a hora');
   a.eq(casasTempo(100,true).join(),'h,min,s,cent','e em águas abertas também');});
-teste('duração','casa separada escreve e lê de volta sem perder nada',a=>{
+teste('duração','a caixa única escreve e lê de volta sem perder nada',a=>{
   const d=document.createElement('div');
   d.innerHTML=campoTempoCasas('qa1',66740,100,false)
     +campoTempoCasas('qa2',null,50,false)
@@ -6182,24 +6381,30 @@ teste('duração','casa separada escreve e lê de volta sem perder nada',a=>{
   document.body.appendChild(d);
   try{
     a.eq(lerTempoCasas('qa1',100,false),66740,'1:06.74 volta inteiro');
-    a.eq(lerTempoCasas('qa2',50,false),null,'casa vazia é ausência, não zero');
+    a.eq(lerTempoCasas('qa2',50,false),null,'caixa vazia é ausência, não zero');
     a.eq(lerTempoCasas('qa3',3000,true),3990500,'1:06:30.50 de águas abertas volta inteiro');
     a.eq(lerTempoCasas('qa4',50,false),34800,'e o tiro de 50 em segundos e centésimos');
-    a.eq(document.getElementById('qa1_min').value,'1','o minuto vai na casa do minuto');
-    a.eq(document.getElementById('qa1_s').value,'06','o segundo na do segundo');
-    a.eq(document.getElementById('qa1_cent').value,'74','o centésimo na do centésimo');
-    a.ok(!document.getElementById('qa2_min'),'tiro de 50 não ganha casa de minuto');
-    a.ok(!!document.getElementById('qa3_h'),'e águas abertas ganha casa de hora');
+    a.eq(document.getElementById('qa1').value,'1:06.74','e aparece escrito como se lê');
+    a.eq(document.getElementById('qa3').value,'1:06:30.50','com a hora quando ela existe');
+    a.eq(document.getElementById('qa4').value,'34.80','sem minuto quando não há minuto');
+    a.eq(document.getElementById('qa2').placeholder,'seg.cent','o vazio diz as unidades que espera');
+    a.eq(document.getElementById('qa3').placeholder,'h:min:seg.cent','e águas abertas pede a hora');
   } finally { d.remove(); }});
-teste('duração','centésimo com um dígito só é décimo, não centésimo',a=>{
-  /* "1:06.8" é oito décimos, como todo mundo escreve tempo. Guardar 0,08 s
-     seria mudar o tempo do atleta em silêncio. */
-  const e=document.createElement('input'); e.value='8'; fechaCent(e);
-  a.eq(e.value,'80','8 vira 80 centésimos');
-  const f=document.createElement('input'); f.value='08'; fechaCent(f);
-  a.eq(f.value,'08','dois dígitos ficam como estão');
-  const g=document.createElement('input'); g.value=''; fechaCent(g);
-  a.eq(g.value,'','vazio continua vazio');});
+teste('duração','a máscara monta o separador da direita para a esquerda',a=>{
+  /* O atleta digita só dígitos; quem põe ":" e "." é a máscara. É isso que
+     tira a regra "só o último separador é decimal" do caminho dele. */
+  const c3=['min','s','cent'], c2=['s','cent'];
+  a.eq(textoDeDigitos('2',c2),'2','o primeiro dígito ainda é só um dígito');
+  a.eq(textoDeDigitos('28',c2),'28','dois ainda cabem no centésimo');
+  a.eq(textoDeDigitos('2810',c2),'28.10','e o quarto empurra o ponto para o lugar');
+  a.eq(textoDeDigitos('10674',c3),'1:06.74','com minuto, os dois pontos aparecem sozinhos');
+  a.eq(textoDeDigitos('1.06.74',c3),'1:06.74','quem digita o separador por hábito continua acertando');
+  a.eq(textoDeDigitos('',c3),'','vazio continua vazio');
+  a.eq(textoDeDigitos('1234567',c3),'12:34.56','passou do tamanho, o excedente é ignorado');
+  /* ida e volta: o que a máscara escreve é o que a leitura devolve */
+  a.eq(msDeTexto(textoDeDigitos('10674',c3),c3),66740,'1:06.74 ida e volta');
+  a.eq(msDeTexto(textoDeDigitos('2810',c2),c2),28100,'28.10 ida e volta');
+  a.eq(msDeTexto('',c3),null,'texto vazio é ausência');});
 /* ── A PISCINA CURTA NÃO PODE SER MAIS LENTA QUE A LONGA (v186) ────────────
    O app projetava o 50 livre em 25.53–26.62 na curta e 24.81–25.88 na longa,
    e publicava os dois lado a lado. Em piscina de 25 m há uma virada a mais a
@@ -6250,6 +6455,54 @@ teste('interface','a explicação cabe atrás de um "i"',a=>{
 /* ── A FAIXA DE DIAS DO MÊS (v187) ─────────────────────────────────────────
    Dor e sono ruim viravam alarme do dia e sumiam. A faixa guarda o mês
    inteiro lado a lado — e não conclui nada, de propósito. */
+/* ── A FRONTEIRA DO QUE SOBE PARA A EQUIPE ────────────────────────────────
+   Este é o teste que importa mais nesta leva. O extrato do atleta é privado;
+   o que o técnico recebe é um recorte de treino. Se um dia alguém adicionar
+   um campo de saúde ao recorte sem perceber, é aqui que isso trava. */
+teste('extrato','o recorte que vai para o técnico não leva saúde nenhuma',a=>{
+  const cheio={ym:'2026-11',dias:30,
+    carga:{nNat:12,nSeco:4,total:900,totalAjust:960},
+    cargaSem:224,deltaCarga:8,cobertura:.9,acwr:1.08,nSeco:4,
+    tiros:[{dist:50,tempo:31000,pct:93},{dist:100,tempo:70000,pct:91}],
+    pct:92,pctAnt:89,porSemana:[{sem:1,n:2,pct:92}],
+    /* tudo daqui para baixo é do atleta e de mais ninguém */
+    hrv:{mes:62,base:58,delta:7,fonte:'garmin'},
+    sono:{media:7.2,ref:8,n:28}, prontidao:74,
+    peso:{atual:78.4}, dor:true, faixa:[1,2,3], ctx:['dor'],
+    diasMes:[], comparavel:true, semanasHist:40};
+  const r=resumoParaEquipe(cheio);
+  a.eq(r.sessoesNat,12,'as sessões na água vão');
+  a.eq(r.cargaSem,224,'a carga semanal vai');
+  a.eq(r.nTiros,2,'a contagem de tiros vai');
+  a.eq(r.pct,92,'e o %PB médio também');
+  const proibido=['hrv','sono','prontidao','peso','dor','faixa','ctx','tiros'];
+  const vazou=proibido.filter(k=>Object.prototype.hasOwnProperty.call(r,k));
+  a.eq(vazou.join(','),'','nada de saúde atravessa — nem a lista crua de tiros');
+  a.eq(resumoParaEquipe(null),null,'sem extrato não há recorte');
+  a.eq(resumoParaEquipe({erro:'falhou'}),null,'e mês que não fechou não sobe pela metade');});
+teste('extrato','cada atleta grava no próprio documento, nunca num só da equipe',a=>{
+  /* ⚠️ A sincronia é último-que-escreve-vence. Dois atletas fechando o mês no
+     mesmo documento se apagariam em silêncio — por isso a chave leva o id. */
+  a.eq(kExt('alfa','A1'),'eq_alfa_ext_A1','a chave carrega o atleta');
+  a.ok(kExt('alfa','A1')!==kExt('alfa','A2'),'e dois atletas nunca colidem');});
+teste('equipe','atleta pendente vê o calendário, não o treino',a=>{
+  const bk=[S.u];
+  try{
+    S.u={id:'A9',nome:'Novato',perfil:'atleta',equipe:'alfa',equipeNome:'Alfa',aprovado:false};
+    a.ok(equipeTrancada(),'pendente com equipe está trancado');
+    const doTec={id:'t1',criadoPor:'T1',data:hoje(),titulo:'Série A',vol:3000};
+    const meu={id:'t2',criadoPor:'A9',data:hoje(),titulo:'Meu tiro',vol:1200};
+    const avulso={id:'t3',_pessoal:true,criadoPor:'T1',data:hoje(),titulo:'Solto',vol:800};
+    a.ok(treinoDaEquipe(doTec),'o treino do técnico é da equipe');
+    a.ok(!treinoDaEquipe(meu),'o que ele mesmo lançou não é');
+    a.ok(!treinoDaEquipe(avulso),'nem o pessoal');
+    a.ok(!/Série A/.test(cardTreinoAtleta(doTec)),'o conteúdo da equipe não aparece');
+    a.ok(/aguardando libera/i.test(cardTreinoAtleta(doTec)),'e a linha diz por quê');
+    a.ok(/Meu tiro/.test(cardTreinoAtleta(meu)),'mas o treino dele aparece inteiro');
+    S.u={...S.u,aprovado:true};
+    a.ok(!equipeTrancada(),'liberado, destranca');
+    a.ok(/Série A/.test(cardTreinoAtleta(doTec)),'e o treino da equipe abre');
+  } finally { S.u=bk[0]; }});
 teste('extrato','a faixa cobre o mês inteiro, dia por dia',a=>{
   const bk=[S.pro,S.tridx,SESSOES];
   try{
@@ -7979,12 +8232,10 @@ teste('competição','a grade do atleta é a do técnico, com a linha dele só',
     const c={id:'c9',piscina:'SC25',provas:[p]};
     S.comp=c; S.acc={};
     const tudo=gradeProva(c,0,false), meu=gradeProva(c,0,true);
-    /* uma caixa de centésimo por passagem: é o jeito de contar grupos de
-       campo agora que cada tempo tem duas ou três caixas */
     /* 100m: duas passagens na linha, por raia */
-    a.eq((tudo.match(/id="cp-0-\d-\d_cent"/g)||[]).length,4,'o técnico vê os dois atletas');
-    a.eq((meu.match(/id="cp-0-\d-\d_cent"/g)||[]).length,2,'o atleta vê só a linha dele');
-    a.ok(/cp-0-0-0_/.test(meu)&&!/cp-0-1-/.test(meu),'e são os campos do índice certo — gravar na linha do vizinho seria pior que não ter campo');
+    a.eq((tudo.match(/id="cp-0-\d-\d"/g)||[]).length,4,'o técnico vê os dois atletas');
+    a.eq((meu.match(/id="cp-0-\d-\d"/g)||[]).length,2,'o atleta vê só a linha dele');
+    a.ok(/cp-0-0-0"/.test(meu)&&!/cp-0-1-/.test(meu),'e são os campos do índice certo — gravar na linha do vizinho seria pior que não ter campo');
     a.ok(!/Outro Atleta/.test(meu),'o nome do outro não aparece');
     /* ⚠️ O BOTÃO DE APAGAR A PROVA É DO TÉCNICO. Na tela do atleta ele limparia
        os tempos de toda a equipe com um toque errado. */
@@ -8363,61 +8614,55 @@ teste('competição','as passagens ficam na linha até caber; acima disso, na fo
     div.innerHTML=gradeProva(c,0,false);
     document.body.appendChild(div);
     /* 100m: as duas passagens na linha, e nenhuma folha para abrir */
-    a.eq((div.innerHTML.match(/id="cp-0-0-\d_cent"/g)||[]).length,2,'duas passagens na linha');
+    a.eq((div.innerHTML.match(/id="cp-0-0-\d"/g)||[]).length,2,'duas passagens na linha');
     a.ok(!/id="cpf-0-0/.test(div.innerHTML),'sem campo separado de “tempo final”');
     a.ok(!/abrirPassagensComp/.test(div.innerHTML),'e sem atalho para a folha');
     /* ⚠️ NA COMPETIÇÃO TODA PASSAGEM TEM MINUTO, inclusive a dos 50m. A regra
        por distância serve ao lançamento de treino, onde caixa vazia é trabalho
        à toa; aqui ela cortava gente, porque um 50m peito de atleta de 70+ passa
        de um minuto e não havia onde escrever. */
-    a.ok(!!document.getElementById('cp-0-0-0_min'),'a passagem dos 50m também tem minuto');
-    a.ok(!!document.getElementById('cp-0-0-1_min'),'e a dos 100m');
+    a.ok(/min/.test(document.getElementById('cp-0-0-0').placeholder),'a passagem dos 50m também aceita minuto');
+    a.ok(/min/.test(document.getElementById('cp-0-0-1').placeholder),'e a dos 100m');
     /* ⚠️ MAS ZERO NO MINUTO NÃO É INFORMAÇÃO: 12.39 não vira “0:12.39” */
     a.eq(partesTempo(12390,['min','s','cent']).min,'','minuto zero fica vazio');
     a.eq(partesTempo(67900,['min','s','cent']).min,'1','minuto cheio aparece');
-    a.eq(lerTempoCasas('cp-0-0-0',50,false,true),null,'três caixas vazias continuam sendo nada');
-    document.getElementById('cp-0-0-0_s').value='31';
-    document.getElementById('cp-0-0-0_cent').value='83';
+    a.eq(lerTempoCasas('cp-0-0-0',50,false,true),null,'caixa vazia continua sendo nada');
+    document.getElementById('cp-0-0-0').value='31.83';
     await setParcialCampo(0,0,0,50);
-    document.getElementById('cp-0-0-1_min').value='1';
-    document.getElementById('cp-0-0-1_s').value='08';
-    document.getElementById('cp-0-0-1_cent').value='96';
+    document.getElementById('cp-0-0-1').value='1:08.96';
     await setParcialCampo(0,0,1,100);
     a.eq(S.comp.provas[0].inscritos[0].parciais,[31830,68960],'as duas entram, cada uma no seu índice');
     a.eq(tempoFinalComp(p,p.inscritos[0]),68960,'e a última é o tempo final');
-    /* ⚠️ O TECLADO ANDA SOZINHO ATÉ A RAIA DE BAIXO. É o que devolve a
-       velocidade: a série inteira vira uma digitação só, sem tocar em campo. */
-    const ins=[...div.querySelectorAll('.casas input')];
-    const seg=document.getElementById('cp-0-0-0_s'); seg.focus(); seg.value='31'; avancaCasa(seg);
-    a.eq(document.activeElement.id,'cp-0-0-0_cent','do segundo para o centésimo');
-    const cen=document.activeElement; cen.value='83'; avancaCasa(cen);
-    /* a passagem dos 100m usa minuto de verdade, então o salto pára nele */
-    a.eq(document.activeElement.id,'cp-0-0-1_min','e do centésimo para a passagem seguinte');
-    /* ⚠️ MAS A CASA DE MINUTO DE UMA PASSAGEM CURTA, VAZIA, É ATRAVESSADA. Ela
-       fica na tela para quem precisa (50m peito de 70+ passa de um minuto),
-       mas quem digita o 25 e o 50 não tem de pular por cima dela a cada raia. */
+    /* ⚠️ O TECLADO ANDA ATÉ A RAIA DE BAIXO, MAS AGORA A PEDIDO. Com uma
+       caixa só não existe "caixa cheia" para disparar o salto sozinho — o app
+       não sabe se 28.10 acabou ou se ainda vem minuto. Enter faz o papel, e a
+       série continua sendo uma digitação só. */
+    const e1=document.getElementById('cp-0-0-0'); e1.focus();
+    tempoEnter({key:'Enter',preventDefault(){}},e1);
+    a.eq(document.activeElement.id,'cp-0-0-1','Enter leva à passagem seguinte');
     const d2=document.createElement('div');
     const p50={id:'p50',tipo:'ind',dist:50,estilo:'livre',
-      inscritos:[{nome:'Atleta Tres',matr:'3',serie:1,raia:1,parciais:[]}]};
+      inscritos:[{nome:'Atleta Tres',matr:'3',serie:1,raia:1,parciais:[]},
+                 {nome:'Atleta Quatro',matr:'4',serie:1,raia:2,parciais:[]}]};
     S.comp.provas.push(p50);
     d2.innerHTML=gradeProva(S.comp,2,false); document.body.appendChild(d2);
     try{
-      const c25=document.getElementById('cp-2-0-0_cent'); c25.focus(); c25.value='39'; avancaCasa(c25);
-      a.eq(document.activeElement.id,'cp-2-0-1_s','do 25m direto para o segundo do 50m');
-      document.getElementById('cp-2-0-1_min').value='1';
-      c25.focus(); c25.value='40'; avancaCasa(c25);
-      a.eq(document.activeElement.id,'cp-2-0-1_min','minuto com número não é pulado');
+      const r1=document.getElementById('cp-2-0-0'); r1.focus();
+      tempoEnter({key:'Enter',preventDefault(){}},r1);
+      a.eq(document.activeElement.id,'cp-2-0-1','dentro da raia, da passagem de 25 para a de 50');
+      tempoEnter({key:'Enter',preventDefault(){}},document.activeElement);
+      a.eq(document.activeElement.id,'cp-2-1-0','e fechada a raia, para a de baixo');
+      a.eq(msDeTexto('39',['min','s','cent']),390,'dois dígitos soltos são centésimos');
     } finally { document.body.removeChild(d2); S.comp.provas.pop(); }
     /* 400m: oito passagens não cabem, então a linha mostra o final e a folha abre */
     div.innerHTML=gradeProva(c,1,false);
-    a.ok(!!div.querySelector('#cpf-1-0_cent'),'o 400m mostra o tempo final na linha');
+    a.ok(!!div.querySelector('#cpf-1-0'),'o 400m mostra o tempo final na linha');
     a.ok(/abrirPassagensComp\(1,0\)/.test(div.innerHTML),'e manda as passagens para a folha');
     abrirPassagensComp(1,0);
     await new Promise(r=>setTimeout(r,60));
-    a.ok(!!document.getElementById('pg-7_cent'),'a folha abre as oito');
-    document.getElementById('pg-0_s').value='36'; document.getElementById('pg-0_cent').value='88';
-    document.getElementById('pg-7_min').value='5'; document.getElementById('pg-7_s').value='30';
-    document.getElementById('pg-7_cent').value='00';
+    a.ok(!!document.getElementById('pg-7'),'a folha abre as oito');
+    document.getElementById('pg-0').value='36.88';
+    document.getElementById('pg-7').value='5:30.00';
     await salvarPassagensComp(1,0);
     const pc=S.comp.provas[1].inscritos[0].parciais;
     a.eq(pc[0],36880,'a dos 50m no índice 0'); a.eq(pc[7],330000,'e o final no 7');
@@ -11576,7 +11821,7 @@ function telaCompeticao(){
   <div class="row" style="margin:16px 0 4px"><button class="sm ghost" onclick="push();S.comp=null;S.provaSel=null;render()">‹ Competições</button></div>
   <div class="row" style="align-items:flex-start">
     <div class="grow"><div class="eyebrow">${periodoComp(c)} · ${esc(c.local||'')} · ${c.piscina}</div><h2>${esc(c.nome)}</h2></div>
-    ${(ehGestor()||ehDev())?`<button class="sm ghost noprint" onclick="abrirDatasComp()">datas</button>`:''}
+    ${(ehGestor()||ehDev())?`<button class="sm ghost noprint" onclick="abrirDatasComp()">editar</button>`:''}
   </div>
   <div class="card tight row wrap">
     <div class="kpi"><div class="v">${c.provas.length}</div><div class="l">provas</div></div>
@@ -11667,9 +11912,10 @@ function abrirNovaCompTec(){
    apagar e recriar — perdendo o balizamento inteiro. */
 function abrirDatasComp(){
   const c=S.comp; if(!c)return;
-  sheet(`<h2>Datas da competição</h2>
-    <div class="small muted">${esc(c.nome)}</div>
-    <div class="grid2" style="margin-top:10px">
+  sheet(`<h2>Editar competição</h2>
+    <div class="field" style="margin-top:10px"><label>Nome</label>
+      <input id="edNomeComp" value="${esc(c.nome||'')}" placeholder="Copa de Inverno" maxlength="90"></div>
+    <div class="grid2">
       <div class="field"><label>Início</label><input type="date" id="edData" value="${c.data||hoje()}"></div>
       <div class="field"><label>Encerramento</label><input type="date" id="edDataFim" value="${fimComp(c)||c.data||hoje()}"></div>
     </div>
@@ -11679,12 +11925,18 @@ function abrirDatasComp(){
 }
 async function salvarDatasComp(){
   const d1=val('edData'), d2=val('edDataFim');
+  const nome=(val('edNomeComp')||'').trim();
+  if(!nome)return toast('A competição precisa de um nome.');
   if(!d1)return toast('Informe a data de início.');
   if(d2&&d2<d1)return toast('O encerramento é anterior ao início.');
-  await mutarComp(c=>{ c.data=d1; c.dataFim=(d2&&d2>d1)?d2:null; });
-  const idx=(await DB.get(kCIdx(S.u.equipe))||[]).map(x=>x.id===S.comp.id?Object.assign({},x,{data:d1,dataFim:S.comp.dataFim}):x);
+  await mutarComp(c=>{ c.nome=nome; c.data=d1; c.dataFim=(d2&&d2>d1)?d2:null; });
+  /* ⚠️ O NOME MORA EM DOIS LUGARES: no documento da competição e na linha do
+     índice (kCIdx), que é o que a lista desenha sem abrir cada competição.
+     Salvar só num deles deixa a lista com o nome velho até alguém reconstruir
+     o índice — e ninguém reconstrói. */
+  const idx=(await DB.get(kCIdx(S.u.equipe))||[]).map(x=>x.id===S.comp.id?Object.assign({},x,{nome:nome,data:d1,dataFim:S.comp.dataFim}):x);
   await DB.set(kCIdx(S.u.equipe),idx); S.cidx=idx;
-  fecharSheet(); toast('Datas salvas'); render();
+  fecharSheet(); toast('Competição salva'); render();
 }
 /* técnico vê as competições que os ATLETAS cadastraram (atribuídas a cada um) */
 function blocoCompAtletas(){
@@ -11769,7 +12021,7 @@ function rosterCard(c){
 }
 async function abrirComp(id){
   push(); S.comp=await DB.get(kCmp(S.u.equipe,id)); S.provaSel=null;
-  if(S.comp&&ehGestor()&&S.comp.vincV!==VINC_V){
+  if(S.comp&&ehGestor()&&(S.comp.vincV!==VINC_V||S.comp.vincE!==assinaturaElenco())){
     try{ const n=await revincularInscritos(); if(n)toast(`${n} correção(ões) de nome e vínculo`); }catch(_){}
   }
   render(); window.scrollTo(0,0);
@@ -13181,6 +13433,13 @@ function limparNomeImportado(n){
   return x;
 }
 const VINC_V=4;
+/* ⚠️ NÃO BASTA VERSIONAR O ALGORITMO. O vínculo depende de DUAS coisas: de
+   como o casamento de nomes funciona (VINC_V) e de QUEM está no elenco. A
+   segunda muda sozinha, toda vez que um atleta entra na equipe — e um atleta
+   que entrou DEPOIS do balizamento ser importado ficava para sempre sem
+   `atletaId`, invisível para o envio de marcas. A assinatura vai ordenada para
+   não mudar à toa e disparar escrita a cada abertura. */
+function assinaturaElenco(){ return (S.elenco||[]).map(a=>a.id).sort().join(','); }
 async function revincularInscritos(){
   if(!S.comp)return 0;
   let n=0;
@@ -13191,7 +13450,7 @@ async function revincularInscritos(){
       const novo=(p.tipo==='rev')?null:acharAtleta(i.nome);
       if((i.atletaId||null)!==(novo||null)){ i.atletaId=novo||null; n++; }
     }
-    c.vincV=VINC_V;
+    c.vincV=VINC_V; c.vincE=assinaturaElenco();
   });
   return n;
 }
@@ -13702,7 +13961,8 @@ function telaCompAtleta(){
         ${mAno.map(mc=>`<button class="lst" onclick="S.minhaComp='${mc.id}';render()">
           <span class="av">★</span><span class="grow"><b>${esc(mc.nome)}</b><span class="xs muted" style="display:block">${brData(mc.data)} · ${mc.piscina} · ${(mc.provas||[]).length} prova(s)</span></span><span class="tag o">›</span></button>`).join('')}
         </div>`:'')
-      +(eAno.length?`<div class="card"><div class="eyebrow">competições da equipe</div>
+      +(eAno.length&&equipeTrancada()?cardTrancado('As competições'):'')
+      +(eAno.length&&!equipeTrancada()?`<div class="card"><div class="eyebrow">competições da equipe</div>
         ${eAno.map(c=>`<button class="lst" onclick="abrirComp('${c.id}')"><span class="av">▲</span><span class="grow"><b>${esc(c.nome)}</b><span class="xs muted" style="display:block">${brData(c.data)} · ${c.piscina}</span></span><span class="tag o">›</span></button>`).join('')}
         </div>`:'')
       /* ⚠️ ANO VAZIO PRECISA DIZER QUE ESTÁ VAZIO. Sem isto a aba selecionada
@@ -14522,13 +14782,10 @@ function abrirNovaMarca(){
     <div class="field"><label>Piscina</label><select id="mkPis"><option value="SC25">Curta · 25m</option><option value="LC50">Longa · 50m</option></select></div>
     <div class="xs muted" style="margin:-4px 0 8px">O <b>25m</b> não é prova oficial, mas registre seu melhor 25 — ele é a parcial da prova e calibra o %PB dos seus tiros de 25m (você treina em piscina curta).</div>
     <div class="field"><label>Tempo</label>
-      <div class="row" style="gap:6px">
-        <input id="mkH" inputmode="numeric" placeholder="h" style="text-align:center">
-        <input id="mkM" inputmode="numeric" placeholder="min" style="text-align:center">
-        <input id="mkS" inputmode="numeric" placeholder="seg" style="text-align:center">
-        <input id="mkC" inputmode="numeric" placeholder="cent" style="text-align:center">
-      </div>
-      <div class="xs muted" style="margin-top:4px">horas : minutos : segundos : centésimos</div></div>
+      <input class="tempo-uno" id="mkTempo" inputmode="numeric" placeholder="h:min:seg.cent"
+        aria-label="tempo em h:min:seg.cent" data-casas="h,min,s,cent"
+        oninput="mascaraTempo(this)">
+      <div class="xs muted" style="margin-top:4px">Só os números: <b>2810</b> vira 28.10, <b>10674</b> vira 1:06.74.</div></div>
     <div class="grid2">
       <div class="field"><label>Data</label><input type="date" id="mkData" value="${hoje()}"></div>
       <div class="field"><label>Competição</label><input id="mkComp" autocapitalize="words" placeholder="nome da prova"></div>
@@ -14540,7 +14797,7 @@ function abrirNovaMarca(){
 }
 async function salvarMarca(){
   const b=PROVAS_MARCA[+document.getElementById('mkProva').value];
-  const pis=document.getElementById('mkPis').value,ms=msHMSC(val('mkH'),val('mkM'),val('mkS'),val('mkC'));
+  const pis=document.getElementById('mkPis').value,ms=msDeTexto(val('mkTempo'),['h','min','s','cent']);
   if(!ms)return toast('Informe o tempo (ao menos os segundos)');
   S.pro=S.pro||proVazio();
   const key=pbKey(b.d,b.e,pis);
@@ -21116,9 +21373,36 @@ function enviarParaImpressao(corpo,titulo){
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .info-i{display:none!important}
     @page{margin:0}
-    @media print{body{padding:14mm 12mm}}</style>`;
-  const script='<scr'+'ipt>window.onload=function(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},500);};window.onafterprint=function(){setTimeout(function(){try{window.close();}catch(e){}},300);};</scr'+'ipt>';
-  const doc='<!doctype html><html lang="pt-BR"><head>'+cabeca+'</head><body>'+corpo+script+'</body></html>';
+    /* ⚠️ SEM ISTO A JANELA NÃO TEM SAÍDA, e o comentário não pode usar crase:
+       ele mora DENTRO de um template literal, e a crase fecharia a string.
+       Ela se fecha sozinha no evento onafterprint, que
+       só dispara se o diálogo de impressão abriu E foi concluído. Cancelou, ou
+       o diálogo nem apareceu (PWA no celular), e ela fica aberta — sem barra de
+       endereço, sem voltar, sem nada. A barra abaixo é a saída, e some no papel. */
+    .m360-sair{position:sticky;top:0;z-index:99;display:flex;align-items:center;
+      gap:8px;flex-wrap:wrap;margin:-14px -14px 14px;padding:10px 14px;
+      background:#fff;border-bottom:1px solid var(--card-borda,#E4E0D8)}
+    .m360-sair button{font-family:inherit;font-size:14.5px;padding:10px 15px;
+      border-radius:var(--r-sm,8px);border:1px solid var(--line-forte,#D7D2C8);
+      background:#fff;color:inherit;cursor:pointer}
+    .m360-sair button.ir{background:var(--acao-fundo,#0E6E8C);color:#fff;
+      border-color:var(--acao-fundo,#0E6E8C)}
+    #m360-dica{font-size:12.5px;color:var(--ink-2,#5A6169);flex-basis:100%}
+    @media print{body{padding:14mm 12mm}.m360-sair{display:none!important}}</style>`;
+  /* A barra só existe na janela de verdade. No caminho alternativo (iframe de
+     0x0, quando o popup é bloqueado) não há nada para ver nem para fechar. */
+  const barra='<div class="m360-sair">'
+    +'<button type="button" onclick="m360Sair()">✕ Fechar</button>'
+    +'<button type="button" class="ir" onclick="window.print()">Imprimir / salvar PDF</button>'
+    +'<span id="m360-dica"></span></div>';
+  const script='<scr'+'ipt>'
+    +'function m360Sair(){try{window.close();}catch(e){}'
+    +'setTimeout(function(){var d=document.getElementById("m360-dica");'
+    +'if(d)d.textContent="O navegador não deixou fechar daqui. Use o voltar do aparelho.";},700);}'
+    +'window.onload=function(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},500);};'
+    +'window.onafterprint=function(){setTimeout(function(){try{window.close();}catch(e){}},300);};'
+    +'</scr'+'ipt>';
+  const doc='<!doctype html><html lang="pt-BR"><head>'+cabeca+'</head><body>'+barra+corpo+script+'</body></html>';
   let w=null; try{ w=window.open('','_blank'); }catch(e){}
   if(w&&w.document){ w.document.open(); w.document.write(doc); w.document.close(); return; }
   /* fallback: iframe oculto (popup bloqueado — comum em PWA no celular) */
