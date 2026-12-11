@@ -161,3 +161,35 @@ Três consequências que não são óbvias:
   cinco DESIGN.md de referência foram escritos para esse tipo de página — é
   ali que a direção B (Claude: creme, serifa, editorial) serve, e não dentro
   do app.
+
+---
+
+## 6. A marca da Garmin no lugar do nome
+
+O §6.4 do contrato de desenvolvedor pede atribuição, e a marca é a forma que
+a própria Garmin especifica. `marcaGarmin()` devolve o SVG inline — sem
+arquivo, sem rede, funciona offline e escala com o texto.
+
+Três coisas que o desenho impôs:
+
+1. **O `viewBox` de origem é 24×24, mas o traçado ocupa só a faixa
+   y 8,75–15,26** — 6,5 de 24. Usado inteiro, a marca sairia minúscula dentro
+   de um quadrado de ar e empurraria a linha de texto para longe. O `viewBox`
+   usado é recortado na caixa real (proporção 3,5:1), e por isso
+   `height:1.05em` alinha com o texto ao lado.
+
+2. **A cor não é `currentColor` solto.** Dentro de `.note ok` o texto é verde,
+   e marca registrada não se pinta de verde. Ela fica presa em `--ink` —
+   preta no claro, branca no escuro — e inverte para `--sobre-acao` quando
+   está sobre preenchimento cheio, onde `--ink` sumiria. Monocromática nos
+   dois casos, que é o que as diretrizes de uso admitem.
+
+3. **`role="img"` + `aria-label="Garmin"`.** Trocar texto por imagem não pode
+   custar o nome para quem usa leitor de tela.
+
+**Onde ela entra e onde não entra.** Entra em posição de **rótulo**: faixa de
+conectado, aviso de coleta parada, botão de conectar, subtítulo da seção de
+importação, crédito. **Não** entra dentro de frase corrida — "porque a Garmin
+reenvia a atividade quando você a edita" continua com a palavra. Marca não é
+substituta de palavra no meio de uma oração, nem pela tipografia nem pelas
+diretrizes de uso.
