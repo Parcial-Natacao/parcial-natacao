@@ -886,3 +886,79 @@ com o selecionado, que são navegação. Virou um **triângulo pequeno** — o m
 símbolo da aba Competição —, e a legenda acompanha. O círculo vazado continua
 marcando o dia que tem atividade do relógio sem treino escrito; os dois cabem
 na mesma célula sem brigar.
+
+---
+
+## v2.21 — o tempo volta a ser uma caixa só
+
+Houve duas tentativas antes desta, e cada uma trocou um problema por outro.
+
+A primeira tinha **caixa única com separador digitado**. Resolveu o teclado,
+mas deixou uma regra para decorar — "de todos os separadores, só o último é
+decimal" — e regra decorada é regra esquecida na borda da piscina, de mão
+molhada.
+
+A segunda respondeu com **três caixas**, uma por unidade, cada uma com o nome
+em cima. Acabou a regra. Em troca apareceram três alvos para o dedo em cada
+tempo: uma série de dez raias virou sessenta toques, e o salto automático
+entre caixas existia só para remendar isso.
+
+A terceira tira as duas coisas ao mesmo tempo: **o atleta digita só dígitos e
+a máscara põe os separadores**, da direita para a esquerda.
+
+```
+2 8 1 0        → 28.10
+1 0 6 7 4      → 1:06.74
+1 0 6 3 0 5 0  → 1:06:30.50   (águas abertas)
+```
+
+Não há regra para decorar porque não há separador para digitar. E quem tem o
+hábito de teclar `1.06.74` continua acertando: o ponto é descartado na
+entrada e a máscara o devolve no lugar certo.
+
+**O que se perde, e é de propósito.** O centésimo precisa vir com dois
+dígitos. `1:06.8` querendo dizer oito décimos agora lê `10.68`, porque a
+máscara conta da direita e não tem como adivinhar onde o número acaba. Súmula,
+placar e cronômetro sempre imprimem dois decimais, então é o que o dedo copia
+— e o que a caixa mostra é exatamente o que vai ser salvo, então o engano
+aparece na hora, não no histórico.
+
+**O salto deixou de ser automático e passou a ser pedido.** Com uma caixa só
+não existe "caixa cheia": o app não sabe se `28.10` terminou ou se ainda vem
+minuto. **Enter** leva ao próximo tempo do bloco — passagem seguinte, depois a
+primeira da raia de baixo — e a série continua sendo uma digitação só.
+
+O componente é compartilhado (`campoTempoCasas`), então a mudança vale também
+no lançamento de treino e no **+ Tempo** de Marcas. Deixar uma tela com quatro
+caixas e o resto com uma seria pior que qualquer das duas.
+
+## v2.21 — o nome da competição passa a ser editável
+
+O botão `datas` virou `editar` e o painel ganhou o campo de nome.
+
+⚠️ **O nome mora em dois lugares**: no documento da competição e na linha do
+índice (`kCIdx`), que é o que a lista desenha sem abrir cada competição.
+Salvar só num deles deixa a lista com o nome velho até alguém reconstruir o
+índice — e ninguém reconstrói.
+
+## v2.21 — o revínculo rodava uma vez só, e depois nunca mais
+
+`revincularInscritos()` era disparado quando `c.vincV !== VINC_V`, ou seja,
+uma vez por versão do algoritmo de casamento de nomes.
+
+O vínculo, porém, depende de **duas** coisas: de como o casamento funciona
+**e de quem está no elenco**. A segunda muda sozinha, toda vez que um atleta
+entra na equipe. Um atleta que se cadastrou **depois** de o balizamento ser
+importado ficava para sempre com `atletaId: null` na inscrição dele — e some
+de `destinatariosMarcas()`, que filtra por `i.atletaId`. Resultado prático: o
+técnico não conseguia compartilhar os tempos com o atleta novo, sem nenhuma
+mensagem explicando.
+
+Agora a competição guarda também `vincE`, uma assinatura ordenada dos ids do
+elenco, e o revínculo roda de novo quando ela muda. Ordenada para não variar
+à toa e disparar escrita a cada abertura.
+
+**Atenção à segunda metade do mesmo sintoma:** mesmo vinculado, o atleta só
+recebe as marcas se tiver perfil **PRO** (ou `podeMarcas`) — é o que
+`temPro()` decide em `destinatariosMarcas`. Atleta comum aparece na lista
+como "sem app".
