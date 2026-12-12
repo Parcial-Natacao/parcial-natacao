@@ -829,8 +829,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.21.3"></script>
-<script src="./inicio-e-grupos.js?v=v2.21.3"></script>
+<script src="./persistencia-segura.js?v=v2.21.4"></script>
+<script src="./inicio-e-grupos.js?v=v2.21.4"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -851,7 +851,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.21.3';
+const VER='v2.21.4';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -3653,8 +3653,13 @@ function logoValida(d){ return typeof d==='string'
 function bannerEquipe(){
   if(!S.u)return'';
   const nome=nomeAfiliacao(S.u);
-  if(S.adminOrig)return`<div class="note warn" style="margin:10px 0 2px"><div class="row"><span class="grow"><b>Modo administrador:</b> visualizando e editando ${esc(S.u.equipeNome)}.</span><button class="sm" onclick="sairContextoAdmin()">Sair da equipe</button></div></div>`;
-  if(!nome)return'';
+  /* ⚠️ O AVISO DE ADMINISTRADOR ENGOLIA A FAIXA DA EQUIPE, e com ela a logo.
+     Quem assume uma equipe faz isso justamente para conferir o que o técnico
+     e o atleta veem — e via uma tela diferente da deles. Agora o aviso vem
+     ANTES e a faixa continua embaixo: a advertência segue alta, e o que está
+     sendo inspecionado aparece como é de verdade. */
+  const avisoAdmin=S.adminOrig?`<div class="note warn" style="margin:10px 0 2px"><div class="row"><span class="grow"><b>Modo administrador:</b> visualizando e editando ${esc(S.u.equipeNome)}.</span><button class="sm" onclick="sairContextoAdmin()">Sair da equipe</button></div></div>`:'';
+  if(!nome)return avisoAdmin;
   const c=corEquipe(nome);
   /* Uma linha, não um bloco. A boas-vindas ocupava a melhor parte da tela —
      a primeira dobra — para dizer algo que o atleta já sabe e lê uma vez na
@@ -3664,7 +3669,7 @@ function bannerEquipe(){
      mesma coisa, e lado a lado viram dois marcadores competindo na mesma
      linha. Sem logo, o ponto continua fazendo o trabalho. */
   const lg=(S.eqLogo&&logoValida(S.eqLogo.d))?S.eqLogo.d:null;
-  return`<div class="faixa-eq" style="color:${c.ac}">
+  return avisoAdmin+`<div class="faixa-eq" style="color:${c.ac}">
     ${lg?`<img class="logo-eq" src="${lg}" alt="">`
        :`<span class="pt" style="background:${c.ac}"></span>`}<b>${esc(nome)}</b></div>`;
 }
@@ -5569,14 +5574,25 @@ function reduzirImagem(file,max){
     img.src=url;
   });
 }
-async function salvarLogoEquipe(input){
+/* ⚠️ ESTA FUNÇÃO NASCEU PRESA À EQUIPE DO USUÁRIO, E ISSO DEIXAVA O DONO DO
+   APP DE FORA. A conta do Bruno tem perfil 'pro' — atleta —, então ehGestor()
+   é falso e ele não tem a aba Equipe do técnico. O botão existia num lugar
+   que a conta dele não alcança. Agora aceita a equipe alvo: o técnico mexe na
+   dele, o administrador mexe em qualquer uma, pela tela Equipes.
+   E nenhum caminho sai calado: antes, ehGestor() falso devolvia `return` sem
+   dizer nada, então escolher o arquivo não produzia reação alguma. */
+async function salvarLogoEquipe(input,alvo){
   const f=input&&input.files&&input.files[0]; if(input)input.value='';
-  if(!f||!ehGestor()||!S.u.equipe)return;
+  if(!f)return;
+  const sg=alvo||(S.u&&S.u.equipe);
+  if(!sg)return toast('Você não está em nenhuma equipe.');
+  if(!(ehDev()||(ehGestor()&&sg===S.u.equipe)))
+    return toast('Só o técnico da equipe, ou o administrador, pode trocar a logo.');
   let d;
   try{ d=await reduzirImagem(f,160); }catch(e){ return toast(e.message||'Não consegui ler a imagem.'); }
   if(!logoValida(d))return toast('Essa imagem ficou grande demais. Tente uma menor.');
   const em=Date.now();
-  if(!await DB.set(kLogo(S.u.equipe),{d,em}))return toast('Não consegui salvar a logo.');
+  if(!await DB.set(kLogo(sg),{d,em}))return toast('Não consegui salvar a logo.');
   /* ⚠️ O CARIMBO VAI DEPOIS DA IMAGEM. Se `logoEm` subisse primeiro e a
      imagem falhasse, todo atleta da equipe iria buscar um documento que não
      existe, a cada abertura, para sempre. */
@@ -5588,27 +5604,37 @@ async function salvarLogoEquipe(input){
      uma equipe inteira, por causa de um enfeite.
      Por isso relê do banco antes, e desiste se não encontrar. Reler também
      evita jogar por cima do que outro aparelho gravou no intervalo. */
-  const atual=await DB.get(kEq(S.u.equipe));
+  const atual=await DB.get(kEq(sg));
   if(!atual||!atual.slug){
     toast('A logo subiu, mas não consegui marcar na equipe. Tente de novo.');
     return;
   }
   const eq=Object.assign({},atual,{logoEm:em});
-  await DB.set(kEq(S.u.equipe),eq); S.eq=eq;
-  S.eqLogo={em,d};
-  try{ localStorage.setItem(PFX+'logo_'+S.u.equipe,JSON.stringify(S.eqLogo)); }catch(_){}
-  toast('Logo da equipe salva'); render();
+  await DB.set(kEq(sg),eq);
+  /* só mexe no que está na tela se a equipe mexida for a de quem está olhando */
+  if(sg===(S.u&&S.u.equipe)){
+    S.eq=eq; S.eqLogo={em,d};
+    try{ localStorage.setItem(PFX+'logo_'+sg,JSON.stringify(S.eqLogo)); }catch(_){}
+  }
+  const na=(S.equipesDevList||[]).find(x=>x.slug===sg); if(na)na.logoEm=em;
+  toast('Logo de '+(eq.nome||sg)+' salva'); render();
 }
-async function removerLogoEquipe(){
-  if(!ehGestor()||!S.u.equipe)return;
+async function removerLogoEquipe(alvo){
+  const sg=alvo||(S.u&&S.u.equipe);
+  if(!sg)return;
+  if(!(ehDev()||(ehGestor()&&sg===S.u.equipe)))
+    return toast('Só o técnico da equipe, ou o administrador, pode remover a logo.');
   if(!confirm('Remover a logo da equipe?\n\nA faixa volta a mostrar só o ponto colorido. A imagem pode ser enviada de novo quando quiser.'))return;
-  const atual=await DB.get(kEq(S.u.equipe));
+  const atual=await DB.get(kEq(sg));
   if(!atual||!atual.slug)return toast('Não consegui ler a equipe. Tente de novo.');
   const eq=Object.assign({},atual); delete eq.logoEm;
-  await DB.set(kEq(S.u.equipe),eq); S.eq=eq;
-  try{ await apagarChave(kLogo(S.u.equipe)); }catch(_){}
-  S.eqLogo=null;
-  try{ localStorage.removeItem(PFX+'logo_'+S.u.equipe); }catch(_){}
+  await DB.set(kEq(sg),eq);
+  try{ await apagarChave(kLogo(sg)); }catch(_){}
+  if(sg===(S.u&&S.u.equipe)){
+    S.eq=eq; S.eqLogo=null;
+    try{ localStorage.removeItem(PFX+'logo_'+sg); }catch(_){}
+  }
+  const na=(S.equipesDevList||[]).find(x=>x.slug===sg); if(na)na.logoEm=null;
   toast('Logo removida'); render();
 }
 function blocoLogoEquipe(){
@@ -5794,10 +5820,10 @@ async function scanEquipes(){
   const out=[];
   if(FB){
     try{ const snap=await varrerKv();
-      snap.forEach(doc=>{ const k=doc.id; if(/^eq_[^_]+$/.test(k)){ let v=null; try{v=JSON.parse(doc.data().v)}catch(_){}; if(v&&v.nome)out.push({slug:k.slice(3),nome:v.nome,tecnicoEmail:v.tecnicoEmail||null}); } });
+      snap.forEach(doc=>{ const k=doc.id; if(/^eq_[^_]+$/.test(k)){ let v=null; try{v=JSON.parse(doc.data().v)}catch(_){}; if(v&&v.nome)out.push({slug:k.slice(3),nome:v.nome,tecnicoEmail:v.tecnicoEmail||null,logoEm:v.logoEm||null}); } });
     }catch(e){ console.warn('scanEquipes',e.message); }
   }
-  if(!out.length){ const slugs=await DB.get('dev_equipes')||[]; for(const sg of slugs){const eq=await DB.get(kEq(sg)); if(eq)out.push({slug:sg,nome:eq.nome,tecnicoEmail:eq.tecnicoEmail||null});} }
+  if(!out.length){ const slugs=await DB.get('dev_equipes')||[]; for(const sg of slugs){const eq=await DB.get(kEq(sg)); if(eq)out.push({slug:sg,nome:eq.nome,tecnicoEmail:eq.tecnicoEmail||null,logoEm:eq.logoEm||null});} }
   return out.sort((a,b)=>a.nome.localeCompare(b.nome));
 }
 /* DEV: assume qualquer equipe (reaponta a própria conta) — recupera treinos que
@@ -6660,6 +6686,37 @@ teste('extrato','cada atleta grava no próprio documento, nunca num só da equip
      mesmo documento se apagariam em silêncio — por isso a chave leva o id. */
   a.eq(kExt('alfa','A1'),'eq_alfa_ext_A1','a chave carrega o atleta');
   a.ok(kExt('alfa','A1')!==kExt('alfa','A2'),'e dois atletas nunca colidem');});
+teste('equipe','o aviso de administrador não engole a faixa da equipe',a=>{
+  /* ⚠️ ELE ENGOLIA. Quem assume uma equipe faz isso para conferir o que o
+     técnico e o atleta veem; com a faixa substituída pelo aviso, via uma
+     tela que ninguém mais vê — e a logo nunca aparecia ali. */
+  const bk=[S.u,S.adminOrig,S.eqLogo];
+  try{
+    S.u={id:'A1',nome:'Bruno',perfil:'pro',equipe:'alfa',equipeNome:'A3 Swim Team',aprovado:true};
+    S.eqLogo={em:1,d:'data:image/png;base64,iVBORw0KGgo='};
+    S.adminOrig={equipe:'velha',equipeNome:'Antiga',aprovado:true};
+    const h=bannerEquipe();
+    a.ok(/Modo administrador/.test(h),'o aviso continua lá');
+    a.ok(/class="faixa-eq"/.test(h),'e a faixa da equipe também');
+    a.ok(/class="logo-eq"/.test(h),'com a logo dentro');
+    a.ok(h.indexOf('Modo administrador')<h.indexOf('faixa-eq'),'o aviso vem primeiro — advertência antes do enfeite');
+    S.adminOrig=null;
+    a.ok(!/Modo administrador/.test(bannerEquipe()),'fora do modo admin, nenhum aviso');
+  } finally { S.u=bk[0]; S.adminOrig=bk[1]; S.eqLogo=bk[2]; }});
+teste('equipe','só o técnico da própria equipe ou o administrador mexem na logo',async a=>{
+  /* ⚠️ ESTE CAMINHO SAÍA CALADO. ehGestor() falso devolvia `return` sem dizer
+     nada: escolher o arquivo não produzia reação alguma, e quem clicou não
+     tinha como saber por quê. */
+  const bk=[S.u,S.gestao,S.adminOrig];
+  const dito=[]; const toastReal=window.toast; window.toast=m=>dito.push(String(m));
+  try{
+    S.u={id:'A1',nome:'Atleta',email:'atleta@ex.com',perfil:'pro',equipe:'alfa'};
+    S.gestao=false; S.adminOrig=null;
+    a.ok(!ehGestor()&&!ehAdmin(),'atleta comum não é gestor nem admin');
+    const f=new File([new Uint8Array([1,2,3])],'x.png',{type:'image/png'});
+    await salvarLogoEquipe({files:[f],value:''},'outra-equipe');
+    a.ok(dito.some(m=>/técnico da equipe/.test(m)),'e ouve o motivo, em vez de nada acontecer');
+  } finally { window.toast=toastReal; S.u=bk[0]; S.gestao=bk[1]; S.adminOrig=bk[2]; }});
 teste('equipe','a logo da equipe só aceita imagem embutida',a=>{
   /* ⚠️ ISTO ALIMENTA UM src=. O documento da equipe é escrito pelo técnico, e
      um src que aceita qualquer texto é porta aberta — inclusive para SVG, que
@@ -11195,7 +11252,7 @@ async function carregarEquipesDevList(){
   const base=await scanEquipes(); const out=[];
   for(const t of base){
     const us=await DB.get(kEqUsers(t.slug))||[]; const idx=await DB.get(kTrIdx(t.slug))||[];
-    out.push({slug:t.slug,nome:t.nome,tecnicoEmail:t.tecnicoEmail,membros:us.length,treinos:idx.length});
+    out.push({slug:t.slug,nome:t.nome,tecnicoEmail:t.tecnicoEmail,logoEm:t.logoEm||null,membros:us.length,treinos:idx.length});
   }
   S.equipesDevList=out;
 }
@@ -11332,8 +11389,15 @@ function telaEquipes(){
       `<b>Assumir</b> coloca você dentro da equipe, com os treinos guardados nela — é por onde se recupera uma equipe órfã ou se confere o que o técnico vê.`
       +`<br><br>O ✕ apaga a equipe do banco. Antes de apagar, funda com o destino certo, para não levar treino junto.`)}</div>
     <p class="small muted" style="margin:4px 0 8px">Você está em: <b>${esc(S.u.equipeNome||S.u.equipe||'—')}</b></p>
+    ${/* UM input para a lista inteira: um por linha encheria o DOM de campos
+         que ninguém vê. O alvo fica guardado em S.logoAlvo entre o clique no
+         botão e o onchange do seletor de arquivo. */''}
+    <input type="file" id="fLogoDev" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="salvarLogoEquipe(this,S.logoAlvo)">
+    <p class="xs muted" style="margin:0 0 8px">A logo aparece na faixa colorida no topo das telas de quem é da equipe. É reduzida para 160px antes de ser guardada.</p>
     ${lst.length?lst.map(e=>`<div class="lst" style="${e.slug===S.u.equipe?'background:var(--deck)':''}"><span class="av">▤</span>
       <span class="grow"><b>${esc(e.nome)}</b><span class="xs muted" style="display:block">${e.treinos} treino(s) · ${e.membros} membro(s) · ${e.tecnicoEmail?('téc: '+esc(e.tecnicoEmail)):'sem técnico'}</span></span>
+      <button class="sm ghost" style="margin-left:4px" onclick="escolherLogoEquipe('${e.slug}')" title="logo da equipe">${e.logoEm?'logo ✓':'logo'}</button>
+      ${e.logoEm?`<button class="sm ghost" style="color:var(--clock);margin-left:4px" onclick="removerLogoEquipe('${e.slug}')" title="remover a logo">⌫</button>`:''}
       ${e.slug===S.u.equipe?'<span class="tag">atual</span>':`<button class="sm primary" onclick="assumirEquipe('${e.slug}',${JSON.stringify(e.nome).replace(/"/g,'&quot;')})">assumir</button>`}
       <button class="sm ghost" style="color:var(--clock);margin-left:4px" onclick="apagarEquipeDevTela('${e.slug}')">✕</button></div>`).join(''):'<div class="small muted" style="margin-top:6px">Nenhuma equipe no banco.</div>'}
   </div>
@@ -11354,6 +11418,12 @@ function telaEquipes(){
     <button class="primary full" onclick="vincularAtletaEquipe()">Vincular atleta</button>
   </div>`:''}
   <div style="height:20px"></div>`;
+}
+function escolherLogoEquipe(sg){
+  if(!ehDev())return;
+  S.logoAlvo=sg;
+  const el=document.getElementById('fLogoDev');
+  if(el){ el.value=''; el.click(); }
 }
 async function vincularAtletaEquipe(){
   if(!ehDev())return;
