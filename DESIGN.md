@@ -213,3 +213,24 @@ ARQUITETURA.md: a imagem mora num documento separado (`eq_<slug>_logo`)
 porque o documento da equipe é relido a cada 12 segundos, e o que entra no
 `src=` passa por uma lista de permitidos — sem SVG, que pode carregar script
 dentro.
+
+### A logo onde o dono do app alcança
+
+A primeira versão pôs o envio na tela **Equipe do técnico**, atrás de
+`ehGestor()`. Parecia o lugar óbvio e deixava de fora justamente quem pediu:
+a conta do Bruno tem perfil `pro` — atleta —, então `ehGestor()` é falso e
+ele não tem essa aba. O botão existia num lugar que a conta dele não alcança.
+
+Agora a logo tem dois caminhos, e os dois são legítimos: o técnico troca a da
+**sua** equipe, na tela Equipe; o administrador troca a de **qualquer** equipe,
+na linha dela em **Equipes**, que é onde ele já cria, funde e apaga equipes.
+
+Duas correções vieram junto, e nenhuma é sobre a logo:
+
+- **O aviso de administrador engolia a faixa da equipe.** Quem assume uma
+  equipe faz isso para conferir o que o técnico e o atleta veem; com a faixa
+  substituída pelo aviso, via uma tela que ninguém mais vê. Agora o aviso vem
+  primeiro e a faixa continua embaixo.
+- **Recusar saía calado.** `ehGestor()` falso devolvia `return` sem dizer
+  nada: escolher o arquivo não produzia reação alguma, e quem clicou não
+  tinha como saber por quê. Agora diz o motivo.
