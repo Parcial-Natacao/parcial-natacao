@@ -829,8 +829,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.21.4"></script>
-<script src="./inicio-e-grupos.js?v=v2.21.4"></script>
+<script src="./persistencia-segura.js?v=v2.21.5"></script>
+<script src="./inicio-e-grupos.js?v=v2.21.5"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -851,7 +851,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.21.4';
+const VER='v2.21.5';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -2230,6 +2230,7 @@ async function carregarDados(){
   const pessoais=temDadosPessoais()&&!ehGestor()?((await DB.get(kPTrIdx(S.u.id)))||[]):[];
   if(!eq){
     S.eq=null; S.tridx=pessoais; S.cidx=[]; S.libs=[]; S.elenco=[]; S.treino=null; S.comp=null; S.tecnico=null;
+    await carregarLogoEquipe();   /* sem equipe não há logo: a faixa some com ela */
     /* ⚠️ Sem equipe o fluxo saltava `carregarSemana` e ia direto para o return.
        Resultado: `_semDocs` ficava vazio para sempre, `feitoConhecido` sempre
        devolvia null, e o PRO independente — o cadastro padrão de quem escolhe
@@ -2251,11 +2252,28 @@ async function carregarDados(){
      equipe. Evita leituras negadas e mantém apenas o nome necessário à espera. */
   if(S.u.aprovado===false&&['atleta','pro','tecnico'].includes(S.u.perfil)){
     S.eq=await DB.get(kEq(eq)); S.tridx=pessoais; S.cidx=[]; S.libs=[]; S.elenco=[]; S.treino=null; S.comp=null; S.tecnico=null;
+    await carregarLogoEquipe();
     await carregarSemana(eq,S.tridx);   /* mesmo motivo do ramo sem equipe */
     if(temDadosPessoais()&&!S.laudoAtleta)S.pro=comDono(await DB.get(kPro(S.u.id)),S.u.id)||proVazio(S.u.id);
     await juntarSaude();
     return;
   }
+  /* ⚠️ S.eq NÃO ERA RELIDO AQUI — e o comentário de `kLogo` já dava por certo
+     que era. O documento da equipe só era lido no login e no ramo de quem
+     aguarda aprovação, então `logoEm` ficava congelado no que existia naquele
+     instante. Duas consequências, as duas vistas no app:
+       · a logo que o técnico subia só aparecia para o atleta no próximo login;
+       · ao trocar de equipe, `logoEm` continuava sendo o da equipe ANTERIOR,
+         e com ele a imagem antiga seguia na faixa da equipe nova.
+     Reler custa um documento de poucos bytes a cada sincronia — que é
+     exatamente a razão de a imagem morar fora dele. A troca passa a ser
+     automática: ninguém precisa clicar em nada, nem o técnico, nem o atleta,
+     nem o administrador. */
+  {const eqDoc=await DB.get(kEq(eq));
+   /* leitura falhou e o que está na memória é DESTA equipe: fica o que havia,
+      para o app seguir servindo offline. Se for de outra, sai. */
+   if(eqDoc||!S.eq||S.eq.slug!==eq)S.eq=eqDoc;}
+  await carregarLogoEquipe();
   S.tridx=[...((await DB.get(kTrIdx(eq)))||[]),...pessoais].sort((a,b)=>(b.data||'').localeCompare(a.data||''));
   S.cidx=await DB.get(kCIdx(eq))||[];
   /* de-duplica o índice de competições por id (recuperações/fusões antigas podiam repetir) */
@@ -3622,26 +3640,40 @@ function conferirLiberacao(){
     <button class="primary full" onclick="fecharSheet()">Começar</button>`),500);
   return true;
 }
+/* ⚠️ UMA LOGO É DE UMA EQUIPE, E PRECISA DIZER DE QUAL. S.eqLogo guardava só
+   o carimbo de tempo e a imagem. Ao trocar de equipe, o carimbo da equipe
+   nova era diferente do da antiga, mas a imagem antiga seguia na tela até a
+   leitura nova terminar — e se a equipe nova não tivesse logo nenhuma, a
+   comparação `em` contra `em` nunca acusava nada e a logo da equipe anterior
+   ficava na faixa da seguinte, indefinidamente. Foi exatamente o que se viu
+   ao sair da A3 e entrar na TNT.
+   Agora o slug viaja junto: uma logo de outra equipe nunca sobrevive à
+   comparação, e sai da memória antes de qualquer leitura de rede. */
 /* devolve true quando mudou alguma coisa que a tela precisa redesenhar */
 async function carregarLogoEquipe(){
   const eq=S.u&&S.u.equipe, em=(S.eq&&S.eq.logoEm)||null;
   if(!eq||!em){ const tinha=!!S.eqLogo; S.eqLogo=null; return tinha; }
-  if(S.eqLogo&&S.eqLogo.em===em)return false;
+  if(S.eqLogo&&S.eqLogo.eq===eq&&S.eqLogo.em===em)return false;
+  /* a logo da equipe anterior sai JÁ, antes do await: enquanto a nova não
+     chega, a faixa mostra o ponto colorido — que é a verdade — e nunca a
+     marca de outro clube. */
+  const tinhaOutra=!!S.eqLogo&&S.eqLogo.eq!==eq;
+  if(tinhaOutra)S.eqLogo=null;
   const ck=PFX+'logo_'+eq;
   try{
     const bruto=localStorage.getItem(ck);
     if(bruto){ const c=JSON.parse(bruto);
-      if(c&&c.em===em&&logoValida(c.d)){ S.eqLogo=c; return true; } }
+      if(c&&c.em===em&&logoValida(c.d)){ S.eqLogo={eq,em:c.em,d:c.d}; return true; } }
   }catch(_){}
   try{
     const doc=await DB.get(kLogo(eq));
     if(doc&&logoValida(doc.d)){
-      S.eqLogo={em,d:doc.d};
+      S.eqLogo={eq,em,d:doc.d};
       try{ localStorage.setItem(ck,JSON.stringify(S.eqLogo)); }catch(_){}
       return true;
     }
   }catch(_){}
-  const tinha=!!S.eqLogo; S.eqLogo=null; return tinha;
+  const tinha=!!S.eqLogo; S.eqLogo=null; return tinha||tinhaOutra;
 }
 /* ⚠️ O QUE VAI PARA UM src= PRECISA SER CONFERIDO ANTES. O documento da
    equipe é escrito pelo técnico, e um `src` que aceita qualquer texto é
@@ -3668,7 +3700,9 @@ function bannerEquipe(){
   /* a logo ENTRA NO LUGAR do ponto colorido, não ao lado: os dois dizem a
      mesma coisa, e lado a lado viram dois marcadores competindo na mesma
      linha. Sem logo, o ponto continua fazendo o trabalho. */
-  const lg=(S.eqLogo&&logoValida(S.eqLogo.d))?S.eqLogo.d:null;
+  /* cinto e suspensório: mesmo que algum caminho esqueça de limpar S.eqLogo,
+     a faixa só desenha a logo que pertence À EQUIPE QUE ESTÁ ESCRITA NELA. */
+  const lg=(S.eqLogo&&S.eqLogo.eq===S.u.equipe&&logoValida(S.eqLogo.d))?S.eqLogo.d:null;
   return avisoAdmin+`<div class="faixa-eq" style="color:${c.ac}">
     ${lg?`<img class="logo-eq" src="${lg}" alt="">`
        :`<span class="pt" style="background:${c.ac}"></span>`}<b>${esc(nome)}</b></div>`;
@@ -5613,7 +5647,7 @@ async function salvarLogoEquipe(input,alvo){
   await DB.set(kEq(sg),eq);
   /* só mexe no que está na tela se a equipe mexida for a de quem está olhando */
   if(sg===(S.u&&S.u.equipe)){
-    S.eq=eq; S.eqLogo={em,d};
+    S.eq=eq; S.eqLogo={eq:sg,em,d};
     try{ localStorage.setItem(PFX+'logo_'+sg,JSON.stringify(S.eqLogo)); }catch(_){}
   }
   const na=(S.equipesDevList||[]).find(x=>x.slug===sg); if(na)na.logoEm=em;
@@ -6693,7 +6727,7 @@ teste('equipe','o aviso de administrador não engole a faixa da equipe',a=>{
   const bk=[S.u,S.adminOrig,S.eqLogo];
   try{
     S.u={id:'A1',nome:'Bruno',perfil:'pro',equipe:'alfa',equipeNome:'A3 Swim Team',aprovado:true};
-    S.eqLogo={em:1,d:'data:image/png;base64,iVBORw0KGgo='};
+    S.eqLogo={eq:'alfa',em:1,d:'data:image/png;base64,iVBORw0KGgo='};
     S.adminOrig={equipe:'velha',equipeNome:'Antiga',aprovado:true};
     const h=bannerEquipe();
     a.ok(/Modo administrador/.test(h),'o aviso continua lá');
@@ -6736,14 +6770,45 @@ teste('equipe','a logo sai da faixa e o ponto volta quando não há logo',a=>{
     S.eqLogo=null;
     a.ok(/class="pt"/.test(bannerEquipe()),'sem logo, o ponto colorido faz o trabalho');
     a.ok(!/<img/.test(bannerEquipe()),'e não sobra imagem vazia');
-    S.eqLogo={em:1,d:'data:image/png;base64,iVBORw0KGgo='};
+    S.eqLogo={eq:'alfa',em:1,d:'data:image/png;base64,iVBORw0KGgo='};
     const h=bannerEquipe();
     a.ok(/<img class="logo-eq"/.test(h),'com logo, ela entra');
     a.ok(!/class="pt"/.test(h),'e o ponto sai — os dois dizem a mesma coisa');
     a.ok(/alt=""/.test(h),'alt vazio: o nome já está escrito do lado em texto');
-    S.eqLogo={em:1,d:'javascript:alert(1)'};
+    S.eqLogo={eq:'alfa',em:1,d:'javascript:alert(1)'};
     a.ok(!/<img/.test(bannerEquipe()),'logo inválida não chega ao src');
   } finally { S.u=bk[0]; S.eqLogo=bk[1]; S.eq=bk[2]; }});
+teste('equipe','a logo de uma equipe nunca aparece na faixa de outra',async a=>{
+  /* ⚠️ ELA APARECIA. Saindo da A3 e entrando na TNT, a logo da A3 continuava
+     na faixa da TNT até alguém subir a logo da TNT por cima. S.eqLogo
+     guardava a imagem e o carimbo, mas não DE QUEM era: quando a equipe nova
+     não tinha logo, não havia carimbo novo para contradizer o antigo.
+     A troca tem de ser automática — nenhum usuário, de nenhum tipo, deveria
+     precisar fazer qualquer coisa para a faixa dizer a verdade. */
+  const bk=[S.u,S.eqLogo,S.eq,DB.get];
+  const A3='data:image/png;base64,iVBORw0KGgo=';
+  try{
+    S.u={id:'A1',nome:'Bruno',perfil:'pro',equipe:'tnt',equipeNome:'TNT Masters',aprovado:true};
+    S.eqLogo={eq:'a3',em:111,d:A3};              /* herança da equipe anterior */
+    const h=bannerEquipe();
+    a.ok(!/<img/.test(h),'a faixa não desenha a logo da outra equipe');
+    a.ok(/class="pt"/.test(h),'e o ponto colorido volta ao trabalho');
+    /* a equipe nova NÃO tem logo: nada no banco, nada de carimbo */
+    S.eq={slug:'tnt',nome:'TNT Masters'};
+    DB.get=async()=>null;
+    const mudou=await carregarLogoEquipe();
+    a.ok(S.eqLogo===null,'a logo da equipe anterior sai da memória sozinha');
+    a.ok(mudou===true,'e a tela é avisada de que precisa se redesenhar');
+    /* a equipe nova TEM logo: a dela entra, carimbada com o slug */
+    const TNT='data:image/webp;base64,UklGRh4AAABXRUJQ';
+    S.eq={slug:'tnt',nome:'TNT Masters',logoEm:222};
+    DB.get=async k=>(k===kLogo('tnt')?{d:TNT,em:222}:null);
+    await carregarLogoEquipe();
+    a.eq(S.eqLogo&&S.eqLogo.eq,'tnt','a logo que entra sabe de qual equipe é');
+    a.eq(S.eqLogo&&S.eqLogo.d,TNT,'e é a imagem da equipe que está na tela');
+    a.ok(/<img class="logo-eq"/.test(bannerEquipe()),'a faixa da TNT mostra a logo da TNT');
+  } finally { S.u=bk[0]; S.eqLogo=bk[1]; S.eq=bk[2]; DB.get=bk[3];
+    try{ localStorage.removeItem(PFX+'logo_tnt'); }catch(_){} }});
 teste('equipe','atleta pendente vê o calendário, não o treino',a=>{
   const bk=[S.u];
   try{
