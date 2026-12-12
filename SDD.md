@@ -222,6 +222,25 @@ Reencenar, no navegador, com banco simulado:
 
 Cada uma custou tempo de verdade.
 
+- **Cache em memória de algo que pertence a uma equipe tem de dizer DE QUAL
+  equipe é.** `S.eqLogo` guardava a imagem e o carimbo de tempo, não o slug.
+  Trocar de equipe (`assumirEquipe`) repontava `S.u.equipe` e redesenhava a
+  tela, mas a logo em memória continuava lá: a faixa da equipe nova exibia a
+  marca da anterior — e, quando a nova não tinha logo nenhuma, não havia
+  carimbo novo para contradizer o antigo, então ela ficava para sempre. A
+  regra geral: todo cache de dado de equipe leva o slug, quem desenha confere
+  o slug contra `S.u.equipe`, e o cache sai da memória ANTES de qualquer
+  `await` de releitura — enquanto a verdade nova não chega, mostrar nada é
+  correto, mostrar a de outro clube não é.
+- **`carregarDados()` relê o que muda; o que ela NÃO relê fica congelado no
+  login.** `S.eq` só era lido em `entrarSessao` e no ramo de quem aguarda
+  aprovação. O documento da equipe guarda `logoEm`, então o carimbo nunca
+  mudava durante a sessão: a logo que o técnico subia só aparecia para o
+  atleta no próximo login, e a troca de equipe do administrador carregava o
+  `logoEm` da equipe anterior. Antes de pôr um campo em `eq_<slug>` contando
+  com a sincronia de 12s, confirmar que o documento é de fato relido — o
+  comentário do código dizia que era, e não era.
+
 - **O domínio meros360.com tem UM registro SPF, e tem que continuar tendo um.**
   Ele serve o Firebase (envio da confirmação) e o Cloudflare Email Routing
   (`contato@` e `noreply@` encaminhando para o Gmail) no mesmo
