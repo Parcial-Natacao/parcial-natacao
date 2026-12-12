@@ -427,6 +427,19 @@ nav button{flex:1;border:none;border-radius:0;background:none;padding:9px 1px 10
   color:var(--ink-2);min-height:0}
 nav button.on{color:var(--acao);box-shadow:inset 0 3px 0 var(--acao);font-weight:600}
 nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
+/* ── A MARCA DA GARMIN ─────────────────────────────────────────────────
+   ⚠️ A COR NÃO PODE SER HERDADA. Dentro de `.note ok` o texto é verde, e
+   marca registrada não se pinta de verde. Presa em --ink, ela sai preta no
+   tema claro e branca no escuro — a reprodução monocromática que as
+   diretrizes da própria Garmin admitem. O --ink do escuro é branco puro, o
+   que também evita cinza lavado em cima do cartão. */
+.marca-garmin{height:1.05em;width:auto;display:inline-block;
+  vertical-align:-.1em;color:var(--ink)}
+/* ⚠️ EM CIMA DE PREENCHIMENTO CHEIO ELA INVERTE. --ink sobre o botão
+   principal é quase preto sobre teal no claro, e some. Aqui ela passa a
+   --sobre-acao: branca no claro, preta no escuro (onde o botão é branco).
+   Continua monocromática nos dois casos, que é o que as diretrizes pedem. */
+button.primary .marca-garmin,.btnlink .marca-garmin{color:var(--sobre-acao)}
 .toast{position:fixed;left:50%;bottom:calc(88px + var(--sab));transform:translateX(-50%);background:var(--ink);color:var(--card);
   padding:11px 18px;border-radius:999px;font-family:var(--disp);letter-spacing:.05em;text-transform:uppercase;font-size:14px;
   z-index:80;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;text-align:center}
@@ -606,6 +619,11 @@ nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
 .faixa-eq{display:flex;align-items:center;gap:7px;margin:11px 0 0;font-family:var(--disp);
   font-size:12.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
 .faixa-eq .pt{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
+/* ⚠️ `alt=""` DE PROPÓSITO: o nome da equipe está escrito do lado, em texto.
+   Repetir "A3 Swim Team" no leitor de tela seria ouvir duas vezes a mesma
+   coisa. A logo aqui é decoração de uma informação que já foi dada. */
+.faixa-eq .logo-eq{height:24px;width:auto;max-width:40px;object-fit:contain;
+  flex:0 0 auto;border-radius:4px}
 /* faixa da semana */
 .dias{display:flex;gap:6px;margin-top:11px}
 .dia{flex:1;text-align:center;font-family:var(--disp);font-size:12.5px;font-weight:600;letter-spacing:.06em;
@@ -811,8 +829,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.21.0"></script>
-<script src="./inicio-e-grupos.js?v=v2.21.0"></script>
+<script src="./persistencia-segura.js?v=v2.21.2"></script>
+<script src="./inicio-e-grupos.js?v=v2.21.2"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -833,7 +851,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.21.0';
+const VER='v2.21.2';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -1379,7 +1397,17 @@ async function exportarBackup(){return exportarBackupSeguro();}
 async function importarBackup(inp){return importarBackupSeguro(inp);}
 /* chaves */
 const kUser=em=>`u_${em.toLowerCase()}`;
-const kEq=eq=>`eq_${eq}`;                     /* {slug,nome,criadoEm,tecnicoEmail} */
+const kEq=eq=>`eq_${eq}`;                     /* {slug,nome,criadoEm,tecnicoEmail,logoEm} */
+/* ⚠️ A LOGO MORA FORA DO DOCUMENTO DA EQUIPE, E ISSO NÃO É CAPRICHO.
+   `kEq` é relido a cada sincronia silenciosa — de 12 em 12 segundos. Uma
+   imagem de ~16 KB ali dentro viraria quase 5 MB por hora no plano de dados
+   de cada atleta, para buscar um desenho que quase nunca muda.
+
+   Aqui `kEq` guarda só `logoEm`, um carimbo de tempo de alguns bytes. A
+   imagem fica em `kLogo`, que só é buscada quando o carimbo muda — e depois
+   disso vive no localStorage, então no uso diário ela não custa leitura
+   nenhuma e aparece mesmo sem rede. */
+const kLogo=eq=>`eq_${eq}_logo`;              /* {d:dataURL, em} */
 const kEqUsers=eq=>`eq_${eq}_users`;          /* [emails] */
 const kLib=eq=>`eq_${eq}_libs`;               /* liberações por CPF */
 const kTrIdx=eq=>`eq_${eq}_tridx`;
@@ -2093,6 +2121,8 @@ async function autenticar(email,senha){
 async function entrarSessao(u){
   S.u=u; await DB.set('sessao',{email:u.email},false);
   S.eq=u.equipe?await DB.get(kEq(u.equipe)):null;
+  /* sem await: a logo é enfeite, e enfeite não segura a abertura do app */
+  carregarLogoEquipe().then(mudou=>{ if(mudou)render(); });
   S.vista='app'; S.aba='treinos'; S.sub=null; S.pilha=[]; S.gestao=false;
   S.modoAtleta=chapeuSalvo(u);
   S.grupos=null;S.grDetalhe=null;S.grGrupoId=null;S.gruposErro=null;S._sauBase=null;S.pendAdmin=null;
@@ -3070,12 +3100,34 @@ function temDadoGarmin(pro){
    abaixo do aviso de corpo × percepção — no meio do caminho de quem foi ler o
    número do dia. Agora sai uma vez, no fim do bloco, como nota de rodapé:
    filete em cima, sem negrito, opacidade baixa. Visível, e fora do caminho. */
+/* ── A MARCA NO LUGAR DO NOME ─────────────────────────────────────────────
+   O §6.4 do contrato de desenvolvedor pede atribuição, e a marca é a forma
+   que a própria Garmin especifica. Duas coisas que o desenho impõe:
+
+   1. ⚠️ O viewBox DE ORIGEM É 24×24, MAS O TRAÇADO OCUPA SÓ A FAIXA y
+      8,75–15,26 — 6,5 de 24. Usado inteiro, a marca sairia minúscula dentro
+      de um quadrado de ar e empurraria a linha de texto para longe. O
+      viewBox abaixo é recortado na caixa real do traçado (proporção 3,5:1),
+      e por isso `height:1.05em` alinha com o texto ao lado.
+   2. `role="img"` + `aria-label`: para leitor de tela continua sendo a
+      palavra "Garmin". Trocar texto por imagem não pode custar isso.
+
+   Onde ela entra: RÓTULO — faixa de conectado, botão de conectar, crédito,
+   subtítulo da seção. Onde NÃO entra: dentro de frase corrida ("porque a
+   Garmin reenvia a atividade"). Marca não é substituta de palavra no meio de
+   uma oração, nem para a tipografia nem para as diretrizes de uso. */
+const GARMIN_D='M6.265 12.024a.29.29 0 0 0-.236-.146h-.182a.29.29 0 0 0-.234.146l-1.449 3.025c-.041.079.004.138.094.138h.335c.132 0 .193-.061.228-.134c.037-.073.116-.234.13-.266c.02-.045.083-.071.175-.071h1.559c.089 0 .148.016.175.071c.018.035.098.179.136.256a.24.24 0 0 0 .234.142h.486c.089 0 .13-.069.098-.132c-.034-.061-1.549-3.029-1.549-3.029m-.914 2.224c-.089 0-.132-.067-.094-.148l.571-1.222c.039-.081.1-.081.136 0l.555 1.222c.037.081-.006.148-.096.148zm12.105-2.201v3.001c0 .083.073.138.163.138h.396c.089 0 .163-.057.163-.146v-2.998c0-.089-.059-.163-.148-.163h-.411c-.09-.001-.163.054-.163.168m-6.631 1.88c-.051-.073-.022-.154.063-.181c0 0 .342-.102.506-.25q.247-.22.246-.636a1 1 0 0 0-.096-.457a.8.8 0 0 0-.27-.303a1.3 1.3 0 0 0-.423-.171c-.165-.035-.386-.047-.386-.047a9 9 0 0 0-.325-.008H8.495a.164.164 0 0 0-.163.163v2.998c0 .089.073.146.163.146h.388c.089 0 .163-.057.163-.146v-1.193s.002 0 .002-.002l.738-.002c.089 0 .205.061.258.134l.766 1.077c.071.096.138.132.228.132h.508c.089 0 .104-.085.073-.128c-.032-.038-.794-1.126-.794-1.126m-.311-.61a2 2 0 0 1-.213.028a9 9 0 0 1-.325.006h-.763a.164.164 0 0 1-.163-.163v-.608c0-.089.073-.163.163-.163h.762c.089 0 .236.004.325.006c0 0 .114.004.213.028a.6.6 0 0 1 .24.098a.36.36 0 0 1 .126.148a.47.47 0 0 1 0 .374a.35.35 0 0 1-.126.148a.6.6 0 0 1-.239.098m11.803-1.439c-.089 0-.163.059-.163.146v1.919c0 .089-.051.11-.114.047l-1.921-1.992a.38.38 0 0 0-.276-.118h-.362c-.114 0-.163.061-.163.122v3.068c0 .061.059.12.148.12h.362c.089 0 .152-.049.152-.132l.002-2.021c0-.089.051-.11.114-.045l2.004 2.082a.36.36 0 0 0 .279.116h.272a.164.164 0 0 0 .163-.163v-2.986a.164.164 0 0 0-.163-.163zm-7.835 1.87c-.043.079-.116.077-.159 0l-.939-1.724a.26.26 0 0 0-.236-.146h-.51a.164.164 0 0 0-.163.163v2.996c0 .089.059.15.163.15h.317c.089 0 .154-.057.154-.142c0-.041.002-2.179.004-2.179c.004 0 1.173 2.177 1.173 2.177a.105.105 0 0 0 .189 0s1.179-2.173 1.181-2.173c.004 0 .002 2.11.002 2.173c0 .087.069.142.159.142h.364c.089 0 .163-.045.163-.163V12.04a.164.164 0 0 0-.163-.163h-.488a.27.27 0 0 0-.244.142zM0 13.529c0 1.616 1.653 1.697 1.984 1.697c1.098 0 1.561-.297 1.58-.309a.29.29 0 0 0 .152-.264v-1.116a.186.186 0 0 0-.187-.187H2.151c-.104 0-.171.083-.171.187v.116c0 .104.067.187.171.187h.797a.14.14 0 0 1 .14.14v.52c-.157.065-.874.274-1.451.136c-.836-.199-.901-.89-.901-1.096c0-.173.053-1.043 1.079-1.13c.831-.071 1.378.264 1.384.268c.098.051.199.014.254-.089l.104-.209c.043-.085.028-.175-.077-.246c-.006-.004-.59-.319-1.494-.319C.055 11.813 0 13.354 0 13.529m22.134-2.478h-2.165c-.079 0-.148-.039-.187-.108s-.039-.146 0-.215l1.084-1.874a.21.21 0 0 1 .187-.108a.21.21 0 0 1 .187.108l1.084 1.874a.2.2 0 0 1 0 .215a.22.22 0 0 1-.19.108m1.488 3.447c.207 0 .378.169.378.378a.38.38 0 0 1-.378.378a.38.38 0 0 1-.378-.378a.38.38 0 0 1 .378-.378m.002.7c.173 0 .305-.14.305-.321s-.13-.321-.305-.321s-.307.14-.307.321c0 .18.13.321.307.321m-.146-.543h.169q.152 0 .152.124c0 .071-.045.122-.114.122l.126.195h-.077l-.124-.195h-.061v.195h-.073v-.441zm.073.189h.085c.055 0 .091-.012.091-.069c0-.051-.045-.065-.091-.065h-.085z';
+function marcaGarmin(alt){
+  return `<svg class="marca-garmin" role="img" aria-label="${alt||'Garmin'}"`
+    +` viewBox="0 8.55 24 6.9" xmlns="http://www.w3.org/2000/svg">`
+    +`<path fill="currentColor" d="${GARMIN_D}"/></svg>`;
+}
 function creditoGarmin(pro){
   if(!temDadoGarmin(pro))return '';
   return `<div class="xs muted" style="margin-top:14px;padding-top:7px;border-top:1px solid var(--line);opacity:.62;line-height:1.35">
-    VFC, FC de repouso e sono do relógio vêm do Garmin Connect™. Garmin® e Garmin Connect™
-    são marcas comerciais da Garmin Ltd. ou de suas subsidiárias, registradas nos EUA
-    e em outros países.</div>`;
+    ${marcaGarmin()} &nbsp;VFC, FC de repouso e sono do relógio vêm do Garmin Connect™.
+    Garmin® e Garmin Connect™ são marcas comerciais da Garmin Ltd. ou de suas
+    subsidiárias, registradas nos EUA e em outros países.</div>`;
 }
 /* ── O QUE ESTÁ CONECTADO ───────────────────────
    `vinculo_<uid>_<provedor>` é escrito pelo Apps Script quando a autorização
@@ -3570,6 +3622,34 @@ function conferirLiberacao(){
     <button class="primary full" onclick="fecharSheet()">Começar</button>`),500);
   return true;
 }
+/* devolve true quando mudou alguma coisa que a tela precisa redesenhar */
+async function carregarLogoEquipe(){
+  const eq=S.u&&S.u.equipe, em=(S.eq&&S.eq.logoEm)||null;
+  if(!eq||!em){ const tinha=!!S.eqLogo; S.eqLogo=null; return tinha; }
+  if(S.eqLogo&&S.eqLogo.em===em)return false;
+  const ck=PFX+'logo_'+eq;
+  try{
+    const bruto=localStorage.getItem(ck);
+    if(bruto){ const c=JSON.parse(bruto);
+      if(c&&c.em===em&&logoValida(c.d)){ S.eqLogo=c; return true; } }
+  }catch(_){}
+  try{
+    const doc=await DB.get(kLogo(eq));
+    if(doc&&logoValida(doc.d)){
+      S.eqLogo={em,d:doc.d};
+      try{ localStorage.setItem(ck,JSON.stringify(S.eqLogo)); }catch(_){}
+      return true;
+    }
+  }catch(_){}
+  const tinha=!!S.eqLogo; S.eqLogo=null; return tinha;
+}
+/* ⚠️ O QUE VAI PARA UM src= PRECISA SER CONFERIDO ANTES. O documento da
+   equipe é escrito pelo técnico, e um `src` que aceita qualquer texto é
+   porta aberta. Só passa data: de imagem — nada de http, nada de
+   javascript:, nada de svg (que pode carregar script dentro). */
+function logoValida(d){ return typeof d==='string'
+  && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(d)
+  && d.length<400000; }
 function bannerEquipe(){
   if(!S.u)return'';
   const nome=nomeAfiliacao(S.u);
@@ -3580,8 +3660,13 @@ function bannerEquipe(){
      a primeira dobra — para dizer algo que o atleta já sabe e lê uma vez na
      vida. O que é útil permanentemente é só saber em qual equipe se está, e
      isso cabe numa linha com a cor dela. */
+  /* a logo ENTRA NO LUGAR do ponto colorido, não ao lado: os dois dizem a
+     mesma coisa, e lado a lado viram dois marcadores competindo na mesma
+     linha. Sem logo, o ponto continua fazendo o trabalho. */
+  const lg=(S.eqLogo&&logoValida(S.eqLogo.d))?S.eqLogo.d:null;
   return`<div class="faixa-eq" style="color:${c.ac}">
-    <span class="pt" style="background:${c.ac}"></span><b>${esc(nome)}</b></div>`;
+    ${lg?`<img class="logo-eq" src="${lg}" alt="">`
+       :`<span class="pt" style="background:${c.ac}"></span>`}<b>${esc(nome)}</b></div>`;
 }
 const ESPORTES=['Natação','Corrida','Triathlon','Musculação','Bicicleta','Ciclismo','Futebol','Vôlei','Basquete','Funcional','Crossfit','Outro'];
 function telaEsporte(){
@@ -5455,6 +5540,80 @@ async function carregarResumosEquipe(){
   }catch(_){ S.extEquipe=[]; }
   S.extEquipeCarregando=false; render();
 }
+/* ── A LOGO DA EQUIPE ─────────────────────────────────────────────────────
+   O arquivo que o técnico escolhe pode ter 4 MB e 3000px de lado. O que vai
+   para o banco é uma redução de 160px — é o tamanho máximo em que a faixa
+   desenha, e guardar mais seria pagar banda eterna por pixel que ninguém vê.
+
+   ⚠️ WEBP PRIMEIRO, PNG DEPOIS, E NUNCA JPEG. Muita logo de clube vem com
+   fundo transparente; o JPEG preencheria de preto. O PNG é o alternativo
+   porque preserva o alfa — o WebP só é tentado primeiro porque pesa menos
+   fazendo o mesmo. */
+function reduzirImagem(file,max){
+  return new Promise((ok,erro)=>{
+    if(!file)return erro(new Error('Nenhum arquivo escolhido.'));
+    if(!/^image\//.test(file.type||''))return erro(new Error('Escolha um arquivo de imagem.'));
+    const url=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      const lado=Math.max(img.width,img.height)||1;
+      const e=Math.min(1,max/lado);
+      const w=Math.max(1,Math.round(img.width*e)), h=Math.max(1,Math.round(img.height*e));
+      const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+      cv.getContext('2d').drawImage(img,0,0,w,h);
+      let d=cv.toDataURL('image/webp',.86);
+      if(!/^data:image\/webp/.test(d))d=cv.toDataURL('image/png');
+      ok(d);
+    };
+    img.onerror=()=>{ URL.revokeObjectURL(url); erro(new Error('Não consegui ler essa imagem.')); };
+    img.src=url;
+  });
+}
+async function salvarLogoEquipe(input){
+  const f=input&&input.files&&input.files[0]; if(input)input.value='';
+  if(!f||!ehGestor()||!S.u.equipe)return;
+  let d;
+  try{ d=await reduzirImagem(f,160); }catch(e){ return toast(e.message||'Não consegui ler a imagem.'); }
+  if(!logoValida(d))return toast('Essa imagem ficou grande demais. Tente uma menor.');
+  const em=Date.now();
+  if(!await DB.set(kLogo(S.u.equipe),{d,em}))return toast('Não consegui salvar a logo.');
+  /* ⚠️ O CARIMBO VAI DEPOIS DA IMAGEM. Se `logoEm` subisse primeiro e a
+     imagem falhasse, todo atleta da equipe iria buscar um documento que não
+     existe, a cada abertura, para sempre. */
+  const eq=Object.assign({},S.eq||{},{logoEm:em});
+  await DB.set(kEq(S.u.equipe),eq); S.eq=eq;
+  S.eqLogo={em,d};
+  try{ localStorage.setItem(PFX+'logo_'+S.u.equipe,JSON.stringify(S.eqLogo)); }catch(_){}
+  toast('Logo da equipe salva'); render();
+}
+async function removerLogoEquipe(){
+  if(!ehGestor()||!S.u.equipe)return;
+  if(!confirm('Remover a logo da equipe?\n\nA faixa volta a mostrar só o ponto colorido. A imagem pode ser enviada de novo quando quiser.'))return;
+  const eq=Object.assign({},S.eq||{}); delete eq.logoEm;
+  await DB.set(kEq(S.u.equipe),eq); S.eq=eq;
+  try{ await apagarChave(kLogo(S.u.equipe)); }catch(_){}
+  S.eqLogo=null;
+  try{ localStorage.removeItem(PFX+'logo_'+S.u.equipe); }catch(_){}
+  toast('Logo removida'); render();
+}
+function blocoLogoEquipe(){
+  const tem=S.eqLogo&&logoValida(S.eqLogo.d);
+  return`<div class="card">
+    <div class="eyebrow">logo da equipe</div>
+    <p class="xs muted" style="margin:4px 0 8px">Aparece na faixa colorida, no topo das telas de todo mundo da equipe${info('Sobre a logo',
+      `A imagem é <b>reduzida para 160px</b> antes de ser guardada — o arquivo original não sobe.`
+      +`<br><br>Fundo transparente é preservado (PNG ou WebP). Se a sua logo for quadrada, melhor ainda: a faixa é baixa e corta pouco.`
+      +`<br><br>Depois da primeira vez ela fica guardada no aparelho de cada atleta e aparece mesmo sem internet.`)}</p>
+    <div class="row" style="align-items:center;gap:10px">
+      ${tem?`<img src="${S.eqLogo.d}" alt="" style="height:44px;width:auto;max-width:72px;object-fit:contain;border-radius:6px;flex:0 0 auto">`:''}
+      <div class="grow">
+        <input type="file" id="fLogoEq" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="salvarLogoEquipe(this)">
+        <button class="${tem?'ghost':'primary'} full" onclick="document.getElementById('fLogoEq').click()">${tem?'Trocar a logo':'Escolher a logo'}</button>
+        ${tem?`<button class="ghost full" style="margin-top:6px;color:var(--clock)" onclick="removerLogoEquipe()">Remover</button>`:''}
+      </div>
+    </div>
+  </div>`;
+}
 function blocoResumosEquipe(){
   const carregado=Array.isArray(S.extEquipe);
   let corpo;
@@ -5500,6 +5659,7 @@ function telaElenco(){
     <div class="field"><label>E-mail do atleta</label><input id="incEmail" inputmode="email" autocapitalize="off" autocorrect="off" placeholder="atleta@email.com"></div>
     <button class="primary full" onclick="incluirNaEquipe()">Incluir na equipe</button>
   </div>
+  ${blocoLogoEquipe()}
   ${blocoResumosEquipe()}
   ${S.erroPendentes?'<div class="note warn"><b>Não consegui carregar os pedidos pendentes.</b> Atualize a tela; se continuar, confira se as regras do Firestore publicadas são as mais recentes.</div>':''}
   ${pend.length?`<div class="blk"><h3>Aguardando aprovação</h3><div class="ln"></div><span class="xs muted">${pend.length}</span></div>
@@ -6485,6 +6645,33 @@ teste('extrato','cada atleta grava no próprio documento, nunca num só da equip
      mesmo documento se apagariam em silêncio — por isso a chave leva o id. */
   a.eq(kExt('alfa','A1'),'eq_alfa_ext_A1','a chave carrega o atleta');
   a.ok(kExt('alfa','A1')!==kExt('alfa','A2'),'e dois atletas nunca colidem');});
+teste('equipe','a logo da equipe só aceita imagem embutida',a=>{
+  /* ⚠️ ISTO ALIMENTA UM src=. O documento da equipe é escrito pelo técnico, e
+     um src que aceita qualquer texto é porta aberta — inclusive para SVG, que
+     pode carregar script dentro. A peneira é por lista de permitidos. */
+  a.ok(logoValida('data:image/webp;base64,UklGRh4AAABXRUJQ'),'webp passa');
+  a.ok(logoValida('data:image/png;base64,iVBORw0KGgo='),'png passa');
+  a.ok(!logoValida('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='),'svg não passa');
+  a.ok(!logoValida('https://exemplo.com/logo.png'),'endereço de fora não passa');
+  a.ok(!logoValida('javascript:alert(1)'),'nem javascript:');
+  a.ok(!logoValida('data:image/png;base64,abc" onerror="alert(1)'),'nem aspas para escapar do atributo');
+  a.ok(!logoValida(null)&&!logoValida(undefined)&&!logoValida(42),'e vazio é vazio');
+  a.ok(!logoValida('data:image/png;base64,'+'A'.repeat(400001)),'imagem grande demais não passa');});
+teste('equipe','a logo sai da faixa e o ponto volta quando não há logo',a=>{
+  const bk=[S.u,S.eqLogo,S.eq];
+  try{
+    S.u={id:'A1',nome:'Atleta',perfil:'atleta',equipe:'alfa',equipeNome:'A3 Swim Team',aprovado:true};
+    S.eqLogo=null;
+    a.ok(/class="pt"/.test(bannerEquipe()),'sem logo, o ponto colorido faz o trabalho');
+    a.ok(!/<img/.test(bannerEquipe()),'e não sobra imagem vazia');
+    S.eqLogo={em:1,d:'data:image/png;base64,iVBORw0KGgo='};
+    const h=bannerEquipe();
+    a.ok(/<img class="logo-eq"/.test(h),'com logo, ela entra');
+    a.ok(!/class="pt"/.test(h),'e o ponto sai — os dois dizem a mesma coisa');
+    a.ok(/alt=""/.test(h),'alt vazio: o nome já está escrito do lado em texto');
+    S.eqLogo={em:1,d:'javascript:alert(1)'};
+    a.ok(!/<img/.test(bannerEquipe()),'logo inválida não chega ao src');
+  } finally { S.u=bk[0]; S.eqLogo=bk[1]; S.eq=bk[2]; }});
 teste('equipe','atleta pendente vê o calendário, não o treino',a=>{
   const bk=[S.u];
   try{
@@ -7841,7 +8028,7 @@ teste('pacotes','a faixa avisa quando o relógio parou de mandar',a=>{
   const h=faixaGarminConectado();
   a.ok(/parou de mandar/.test(h),'troca a boa notícia pelo aviso');
   a.ok(/há 9 dias/.test(h),'conta os dias de atraso');
-  a.ok(!/Garmin conectado/.test(h),'não diz conectado ao mesmo tempo');
+  a.ok(!/conectado\./.test(h),'não diz conectado ao mesmo tempo');
   S.garminAuto=antes;
 });
 teste('pacotes','dias de atraso: hoje é zero, ontem é um',a=>{
@@ -9491,7 +9678,10 @@ teste('pacotes','a faixa de conectado só aparece quando há pacote no banco',a=
      sozinho quatro dias depois, quando a faixa vira aviso de atraso */
   S.garminAuto={n:3,ate:hoje()};
   const h=faixaGarminConectado();
-  a.ok(/Garmin conectado/.test(h),'anuncia a conexão');
+  /* o nome virou desenho: o que prova a frase é a marca mais a palavra */
+  a.ok(/class="marca-garmin"/.test(h),'a marca da Garmin está na faixa');
+  a.ok(/aria-label="Garmin"/.test(h),'e o leitor de tela continua ouvindo o nome');
+  a.ok(/conectado\./.test(h),'anuncia a conexão');
   /* ⚠️ A FAIXA É UMA LINHA, E O DADO NÃO PODE SUMIR COM O TEXTO. O último dia
      recebido e a explicação saíram da faixa para o “i” na v2.19.7. Este teste
      exige as duas metades: fora da faixa E dentro do “i”. Só a primeira
@@ -16024,7 +16214,7 @@ function telaGarmin(){
     return`<div class="sep"></div><div class="row xs" style="align-items:center">
       <span class="grow">Referência de sono: <b>${r?r.h+'h':'6,5h provisória'}</b>${r?` <span class="muted">(${esc(r.fonte)})</span>`:''}</span>
       <button class="sm ghost" onclick="abrirRefSono()">Ajustar</button></div>`;})())}
-  ${acc('sa_imp','Importar / lançar à mão',(S.garminAuto&&S.garminAuto.n)?'só para corrigir ou completar o passado':'do Garmin ou manual',cImportar)}
+  ${acc('sa_imp','Importar / lançar à mão',(S.garminAuto&&S.garminAuto.n)?'só para corrigir ou completar o passado':('do '+marcaGarmin()+' ou manual'),cImportar)}
   ${acc('sa_ex','Exames laboratoriais',nEx?`${nEx} exame(s)`:'nenhum ainda',cExames)}
   ${acc('sa_bio','Bioimpedância',nBio?`${nBio} medição(ões)`:'nenhuma ainda',cBio)}
   ${rodapeDesconectarRelogio()}
@@ -16049,6 +16239,9 @@ function diasDesde(data){
    reescreve. Por isso o uid NÃO vai no endereço — vai só o id do pedido, e
    a regra do Firestore garante que só o dono conseguiu criá-lo.
    Dura 10 minutos e o próprio script o apaga depois de usar. */
+/* o `nome` continua texto porque é ele que vai para `desconectarRelogio` e
+   para a mensagem do contrato; quem vira desenho é só o rótulo na tela */
+function rotuloProvedor(p){ return p&&p.id==='garmin'?marcaGarmin():esc((p&&p.nome)||''); }
 const PROVEDORES_RELOGIO=[
   /* ⚠️ A NOTA É PROMESSA. Só cabe aqui o que o endpoint está configurado
      para receber: os tipos de ATIVIDADE ficaram desligados de propósito, então
@@ -16118,8 +16311,8 @@ function cardConectarRelogio(){
       +`<br><br>Não muda nada no que o app recebe, nem em quem pode ver os seus dados. E você desautoriza quando quiser.`)}
     </div></div>
     ${PROVEDORES_RELOGIO.map(p=>p.nota==='em breve'
-      ? `<button class="full" style="margin-bottom:6px" disabled>${p.nome} <span class="xs muted">· em breve</span></button>`
-      : `<button class="primary full" style="margin-bottom:6px" onclick="conectarRelogio('${p.id}')">Conectar ${p.nome}</button>
+      ? `<button class="full" style="margin-bottom:6px" disabled>${rotuloProvedor(p)} <span class="xs muted">· em breve</span></button>`
+      : `<button class="primary full" style="margin-bottom:6px" onclick="conectarRelogio('${p.id}')">Conectar ${rotuloProvedor(p)}</button>
          <div class="xs muted" style="margin:-2px 0 8px">${p.nota}</div>`).join('')}
   </div>`;
 }
@@ -16138,7 +16331,7 @@ function faixaGarminConectado(){
      nova seria mandá-lo consertar o que não quebrou. */
   const atraso=diasDesde(a.ate);
   if(atraso!=null&&atraso>3)return`<div class="note warn" style="margin:0 0 10px"><div class="xs">
-    <b>O Garmin parou de mandar dados.</b> O último dia recebido foi
+    <b>${marcaGarmin()} parou de mandar dados.</b> O último dia recebido foi
     <b>${brData(a.ate)}</b>, há ${atraso} dias ${info('Por que a coleta para',
     `O motivo mais comum é o <b>relógio não ter sincronizado</b> com o aplicativo Garmin Connect nestes dias. A Garmin só nos avisa do que ela já recebeu do seu relógio.`
     +`<br><br>Abra o Garmin Connect no celular com o relógio por perto e espere a sincronização terminar. Os dias que faltam chegam em seguida.`
@@ -16152,7 +16345,7 @@ function faixaGarminConectado(){
      sempre visível; o estado de FALHA acima continua escrito na tela, porque
      ali o texto é a notícia, não a explicação. */
   return`<div class="note ok" style="margin:0 0 10px"><div class="xs">
-    <b>✓ Garmin conectado.</b> ${info('O que a conexão faz',
+    <b>✓ ${marcaGarmin()} conectado.</b> ${info('O que a conexão faz',
     `O app recebe <b>VFC da noite, FC de repouso e sono</b> sozinho — você não precisa importar nada.`
     +(a.ate?`<br><br><b>Último dia recebido:</b> ${brData(a.ate)}.`:'')
     +`<br><br>Quem avisa é a Garmin: assim que o seu relógio sincroniza e ela fecha o resumo do dia, ela <b>envia</b> os números para o Meros360. Não há nada a pedir nem hora marcada.`
