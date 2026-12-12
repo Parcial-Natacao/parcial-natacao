@@ -193,3 +193,23 @@ importação, crédito. **Não** entra dentro de frase corrida — "porque a Gar
 reenvia a atividade quando você a edita" continua com a palavra. Marca não é
 substituta de palavra no meio de uma oração, nem pela tipografia nem pelas
 diretrizes de uso.
+
+## 7. A logo da equipe na faixa
+
+A faixa colorida que diz em qual equipe o atleta está passou a aceitar a
+marca do clube. Duas decisões de desenho:
+
+**A logo entra no lugar do ponto, não ao lado dele.** Os dois dizem a mesma
+coisa — "esta é a sua equipe" —, e lado a lado virariam dois marcadores
+disputando a mesma linha. Sem logo, o ponto colorido continua fazendo o
+trabalho; a cor dele vem de `corEquipe(nome)`, que não mudou.
+
+**`alt=""`, de propósito.** O nome da equipe está escrito ao lado, em texto.
+Repetir "A3 Swim Team" no leitor de tela seria ouvir duas vezes a mesma
+coisa: aqui a logo é decoração de uma informação que já foi dada.
+
+Fora do visual, duas coisas que o armazenamento impôs e que estão em
+ARQUITETURA.md: a imagem mora num documento separado (`eq_<slug>_logo`)
+porque o documento da equipe é relido a cada 12 segundos, e o que entra no
+`src=` passa por uma lista de permitidos — sem SVG, que pode carregar script
+dentro.

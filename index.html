@@ -619,6 +619,11 @@ button.primary .marca-garmin,.btnlink .marca-garmin{color:var(--sobre-acao)}
 .faixa-eq{display:flex;align-items:center;gap:7px;margin:11px 0 0;font-family:var(--disp);
   font-size:12.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
 .faixa-eq .pt{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
+/* ⚠️ `alt=""` DE PROPÓSITO: o nome da equipe está escrito do lado, em texto.
+   Repetir "A3 Swim Team" no leitor de tela seria ouvir duas vezes a mesma
+   coisa. A logo aqui é decoração de uma informação que já foi dada. */
+.faixa-eq .logo-eq{height:24px;width:auto;max-width:40px;object-fit:contain;
+  flex:0 0 auto;border-radius:4px}
 /* faixa da semana */
 .dias{display:flex;gap:6px;margin-top:11px}
 .dia{flex:1;text-align:center;font-family:var(--disp);font-size:12.5px;font-weight:600;letter-spacing:.06em;
@@ -824,8 +829,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.21.1"></script>
-<script src="./inicio-e-grupos.js?v=v2.21.1"></script>
+<script src="./persistencia-segura.js?v=v2.21.2"></script>
+<script src="./inicio-e-grupos.js?v=v2.21.2"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -846,7 +851,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.21.1';
+const VER='v2.21.2';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -1392,7 +1397,17 @@ async function exportarBackup(){return exportarBackupSeguro();}
 async function importarBackup(inp){return importarBackupSeguro(inp);}
 /* chaves */
 const kUser=em=>`u_${em.toLowerCase()}`;
-const kEq=eq=>`eq_${eq}`;                     /* {slug,nome,criadoEm,tecnicoEmail} */
+const kEq=eq=>`eq_${eq}`;                     /* {slug,nome,criadoEm,tecnicoEmail,logoEm} */
+/* ⚠️ A LOGO MORA FORA DO DOCUMENTO DA EQUIPE, E ISSO NÃO É CAPRICHO.
+   `kEq` é relido a cada sincronia silenciosa — de 12 em 12 segundos. Uma
+   imagem de ~16 KB ali dentro viraria quase 5 MB por hora no plano de dados
+   de cada atleta, para buscar um desenho que quase nunca muda.
+
+   Aqui `kEq` guarda só `logoEm`, um carimbo de tempo de alguns bytes. A
+   imagem fica em `kLogo`, que só é buscada quando o carimbo muda — e depois
+   disso vive no localStorage, então no uso diário ela não custa leitura
+   nenhuma e aparece mesmo sem rede. */
+const kLogo=eq=>`eq_${eq}_logo`;              /* {d:dataURL, em} */
 const kEqUsers=eq=>`eq_${eq}_users`;          /* [emails] */
 const kLib=eq=>`eq_${eq}_libs`;               /* liberações por CPF */
 const kTrIdx=eq=>`eq_${eq}_tridx`;
@@ -2106,6 +2121,8 @@ async function autenticar(email,senha){
 async function entrarSessao(u){
   S.u=u; await DB.set('sessao',{email:u.email},false);
   S.eq=u.equipe?await DB.get(kEq(u.equipe)):null;
+  /* sem await: a logo é enfeite, e enfeite não segura a abertura do app */
+  carregarLogoEquipe().then(mudou=>{ if(mudou)render(); });
   S.vista='app'; S.aba='treinos'; S.sub=null; S.pilha=[]; S.gestao=false;
   S.modoAtleta=chapeuSalvo(u);
   S.grupos=null;S.grDetalhe=null;S.grGrupoId=null;S.gruposErro=null;S._sauBase=null;S.pendAdmin=null;
@@ -3605,6 +3622,34 @@ function conferirLiberacao(){
     <button class="primary full" onclick="fecharSheet()">Começar</button>`),500);
   return true;
 }
+/* devolve true quando mudou alguma coisa que a tela precisa redesenhar */
+async function carregarLogoEquipe(){
+  const eq=S.u&&S.u.equipe, em=(S.eq&&S.eq.logoEm)||null;
+  if(!eq||!em){ const tinha=!!S.eqLogo; S.eqLogo=null; return tinha; }
+  if(S.eqLogo&&S.eqLogo.em===em)return false;
+  const ck=PFX+'logo_'+eq;
+  try{
+    const bruto=localStorage.getItem(ck);
+    if(bruto){ const c=JSON.parse(bruto);
+      if(c&&c.em===em&&logoValida(c.d)){ S.eqLogo=c; return true; } }
+  }catch(_){}
+  try{
+    const doc=await DB.get(kLogo(eq));
+    if(doc&&logoValida(doc.d)){
+      S.eqLogo={em,d:doc.d};
+      try{ localStorage.setItem(ck,JSON.stringify(S.eqLogo)); }catch(_){}
+      return true;
+    }
+  }catch(_){}
+  const tinha=!!S.eqLogo; S.eqLogo=null; return tinha;
+}
+/* ⚠️ O QUE VAI PARA UM src= PRECISA SER CONFERIDO ANTES. O documento da
+   equipe é escrito pelo técnico, e um `src` que aceita qualquer texto é
+   porta aberta. Só passa data: de imagem — nada de http, nada de
+   javascript:, nada de svg (que pode carregar script dentro). */
+function logoValida(d){ return typeof d==='string'
+  && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(d)
+  && d.length<400000; }
 function bannerEquipe(){
   if(!S.u)return'';
   const nome=nomeAfiliacao(S.u);
@@ -3615,8 +3660,13 @@ function bannerEquipe(){
      a primeira dobra — para dizer algo que o atleta já sabe e lê uma vez na
      vida. O que é útil permanentemente é só saber em qual equipe se está, e
      isso cabe numa linha com a cor dela. */
+  /* a logo ENTRA NO LUGAR do ponto colorido, não ao lado: os dois dizem a
+     mesma coisa, e lado a lado viram dois marcadores competindo na mesma
+     linha. Sem logo, o ponto continua fazendo o trabalho. */
+  const lg=(S.eqLogo&&logoValida(S.eqLogo.d))?S.eqLogo.d:null;
   return`<div class="faixa-eq" style="color:${c.ac}">
-    <span class="pt" style="background:${c.ac}"></span><b>${esc(nome)}</b></div>`;
+    ${lg?`<img class="logo-eq" src="${lg}" alt="">`
+       :`<span class="pt" style="background:${c.ac}"></span>`}<b>${esc(nome)}</b></div>`;
 }
 const ESPORTES=['Natação','Corrida','Triathlon','Musculação','Bicicleta','Ciclismo','Futebol','Vôlei','Basquete','Funcional','Crossfit','Outro'];
 function telaEsporte(){
@@ -5490,6 +5540,80 @@ async function carregarResumosEquipe(){
   }catch(_){ S.extEquipe=[]; }
   S.extEquipeCarregando=false; render();
 }
+/* ── A LOGO DA EQUIPE ─────────────────────────────────────────────────────
+   O arquivo que o técnico escolhe pode ter 4 MB e 3000px de lado. O que vai
+   para o banco é uma redução de 160px — é o tamanho máximo em que a faixa
+   desenha, e guardar mais seria pagar banda eterna por pixel que ninguém vê.
+
+   ⚠️ WEBP PRIMEIRO, PNG DEPOIS, E NUNCA JPEG. Muita logo de clube vem com
+   fundo transparente; o JPEG preencheria de preto. O PNG é o alternativo
+   porque preserva o alfa — o WebP só é tentado primeiro porque pesa menos
+   fazendo o mesmo. */
+function reduzirImagem(file,max){
+  return new Promise((ok,erro)=>{
+    if(!file)return erro(new Error('Nenhum arquivo escolhido.'));
+    if(!/^image\//.test(file.type||''))return erro(new Error('Escolha um arquivo de imagem.'));
+    const url=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      const lado=Math.max(img.width,img.height)||1;
+      const e=Math.min(1,max/lado);
+      const w=Math.max(1,Math.round(img.width*e)), h=Math.max(1,Math.round(img.height*e));
+      const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+      cv.getContext('2d').drawImage(img,0,0,w,h);
+      let d=cv.toDataURL('image/webp',.86);
+      if(!/^data:image\/webp/.test(d))d=cv.toDataURL('image/png');
+      ok(d);
+    };
+    img.onerror=()=>{ URL.revokeObjectURL(url); erro(new Error('Não consegui ler essa imagem.')); };
+    img.src=url;
+  });
+}
+async function salvarLogoEquipe(input){
+  const f=input&&input.files&&input.files[0]; if(input)input.value='';
+  if(!f||!ehGestor()||!S.u.equipe)return;
+  let d;
+  try{ d=await reduzirImagem(f,160); }catch(e){ return toast(e.message||'Não consegui ler a imagem.'); }
+  if(!logoValida(d))return toast('Essa imagem ficou grande demais. Tente uma menor.');
+  const em=Date.now();
+  if(!await DB.set(kLogo(S.u.equipe),{d,em}))return toast('Não consegui salvar a logo.');
+  /* ⚠️ O CARIMBO VAI DEPOIS DA IMAGEM. Se `logoEm` subisse primeiro e a
+     imagem falhasse, todo atleta da equipe iria buscar um documento que não
+     existe, a cada abertura, para sempre. */
+  const eq=Object.assign({},S.eq||{},{logoEm:em});
+  await DB.set(kEq(S.u.equipe),eq); S.eq=eq;
+  S.eqLogo={em,d};
+  try{ localStorage.setItem(PFX+'logo_'+S.u.equipe,JSON.stringify(S.eqLogo)); }catch(_){}
+  toast('Logo da equipe salva'); render();
+}
+async function removerLogoEquipe(){
+  if(!ehGestor()||!S.u.equipe)return;
+  if(!confirm('Remover a logo da equipe?\n\nA faixa volta a mostrar só o ponto colorido. A imagem pode ser enviada de novo quando quiser.'))return;
+  const eq=Object.assign({},S.eq||{}); delete eq.logoEm;
+  await DB.set(kEq(S.u.equipe),eq); S.eq=eq;
+  try{ await apagarChave(kLogo(S.u.equipe)); }catch(_){}
+  S.eqLogo=null;
+  try{ localStorage.removeItem(PFX+'logo_'+S.u.equipe); }catch(_){}
+  toast('Logo removida'); render();
+}
+function blocoLogoEquipe(){
+  const tem=S.eqLogo&&logoValida(S.eqLogo.d);
+  return`<div class="card">
+    <div class="eyebrow">logo da equipe</div>
+    <p class="xs muted" style="margin:4px 0 8px">Aparece na faixa colorida, no topo das telas de todo mundo da equipe${info('Sobre a logo',
+      `A imagem é <b>reduzida para 160px</b> antes de ser guardada — o arquivo original não sobe.`
+      +`<br><br>Fundo transparente é preservado (PNG ou WebP). Se a sua logo for quadrada, melhor ainda: a faixa é baixa e corta pouco.`
+      +`<br><br>Depois da primeira vez ela fica guardada no aparelho de cada atleta e aparece mesmo sem internet.`)}</p>
+    <div class="row" style="align-items:center;gap:10px">
+      ${tem?`<img src="${S.eqLogo.d}" alt="" style="height:44px;width:auto;max-width:72px;object-fit:contain;border-radius:6px;flex:0 0 auto">`:''}
+      <div class="grow">
+        <input type="file" id="fLogoEq" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="salvarLogoEquipe(this)">
+        <button class="${tem?'ghost':'primary'} full" onclick="document.getElementById('fLogoEq').click()">${tem?'Trocar a logo':'Escolher a logo'}</button>
+        ${tem?`<button class="ghost full" style="margin-top:6px;color:var(--clock)" onclick="removerLogoEquipe()">Remover</button>`:''}
+      </div>
+    </div>
+  </div>`;
+}
 function blocoResumosEquipe(){
   const carregado=Array.isArray(S.extEquipe);
   let corpo;
@@ -5535,6 +5659,7 @@ function telaElenco(){
     <div class="field"><label>E-mail do atleta</label><input id="incEmail" inputmode="email" autocapitalize="off" autocorrect="off" placeholder="atleta@email.com"></div>
     <button class="primary full" onclick="incluirNaEquipe()">Incluir na equipe</button>
   </div>
+  ${blocoLogoEquipe()}
   ${blocoResumosEquipe()}
   ${S.erroPendentes?'<div class="note warn"><b>Não consegui carregar os pedidos pendentes.</b> Atualize a tela; se continuar, confira se as regras do Firestore publicadas são as mais recentes.</div>':''}
   ${pend.length?`<div class="blk"><h3>Aguardando aprovação</h3><div class="ln"></div><span class="xs muted">${pend.length}</span></div>
@@ -6520,6 +6645,33 @@ teste('extrato','cada atleta grava no próprio documento, nunca num só da equip
      mesmo documento se apagariam em silêncio — por isso a chave leva o id. */
   a.eq(kExt('alfa','A1'),'eq_alfa_ext_A1','a chave carrega o atleta');
   a.ok(kExt('alfa','A1')!==kExt('alfa','A2'),'e dois atletas nunca colidem');});
+teste('equipe','a logo da equipe só aceita imagem embutida',a=>{
+  /* ⚠️ ISTO ALIMENTA UM src=. O documento da equipe é escrito pelo técnico, e
+     um src que aceita qualquer texto é porta aberta — inclusive para SVG, que
+     pode carregar script dentro. A peneira é por lista de permitidos. */
+  a.ok(logoValida('data:image/webp;base64,UklGRh4AAABXRUJQ'),'webp passa');
+  a.ok(logoValida('data:image/png;base64,iVBORw0KGgo='),'png passa');
+  a.ok(!logoValida('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='),'svg não passa');
+  a.ok(!logoValida('https://exemplo.com/logo.png'),'endereço de fora não passa');
+  a.ok(!logoValida('javascript:alert(1)'),'nem javascript:');
+  a.ok(!logoValida('data:image/png;base64,abc" onerror="alert(1)'),'nem aspas para escapar do atributo');
+  a.ok(!logoValida(null)&&!logoValida(undefined)&&!logoValida(42),'e vazio é vazio');
+  a.ok(!logoValida('data:image/png;base64,'+'A'.repeat(400001)),'imagem grande demais não passa');});
+teste('equipe','a logo sai da faixa e o ponto volta quando não há logo',a=>{
+  const bk=[S.u,S.eqLogo,S.eq];
+  try{
+    S.u={id:'A1',nome:'Atleta',perfil:'atleta',equipe:'alfa',equipeNome:'A3 Swim Team',aprovado:true};
+    S.eqLogo=null;
+    a.ok(/class="pt"/.test(bannerEquipe()),'sem logo, o ponto colorido faz o trabalho');
+    a.ok(!/<img/.test(bannerEquipe()),'e não sobra imagem vazia');
+    S.eqLogo={em:1,d:'data:image/png;base64,iVBORw0KGgo='};
+    const h=bannerEquipe();
+    a.ok(/<img class="logo-eq"/.test(h),'com logo, ela entra');
+    a.ok(!/class="pt"/.test(h),'e o ponto sai — os dois dizem a mesma coisa');
+    a.ok(/alt=""/.test(h),'alt vazio: o nome já está escrito do lado em texto');
+    S.eqLogo={em:1,d:'javascript:alert(1)'};
+    a.ok(!/<img/.test(bannerEquipe()),'logo inválida não chega ao src');
+  } finally { S.u=bk[0]; S.eqLogo=bk[1]; S.eq=bk[2]; }});
 teste('equipe','atleta pendente vê o calendário, não o treino',a=>{
   const bk=[S.u];
   try{
