@@ -89,8 +89,8 @@ autorização por dono, equipe ou função é possível. São gravados por
 
 ## Segurança
 
-As regras em produção estão em [`firebase/firestore.rules.v2`](firebase/firestore.rules.v2).
-O arquivo `firestore.rules` é a **versão anterior, mantida como rollback**.
+As regras em produção estão em [`firebase/firestore.rules`](firebase/firestore.rules).
+O arquivo `firestore.rules.v1-rollback` é a **versão anterior, mantida como rollback**.
 
 Resumo do modelo:
 
@@ -118,7 +118,7 @@ Ser administrador não substitui ser atleta: `ehGestor()` exige que ele **ligue*
 o modo gestão. Deixar `ehAdmin()` solto ali já custou as abas Marcas, Saúde e
 Relatório do próprio administrador, sem jeito de desligar (v105).
 
-**Ao mudar as regras**, leia o cabeçalho do `firestore.rules.v2`: a publicação
+**Ao mudar as regras**, leia o cabeçalho do `firestore.rules`: a publicação
 tem pré-requisitos (campos espelhados migrados, app na v73+) e publicar fora de
 ordem **tranca todos os usuários para fora**.
 

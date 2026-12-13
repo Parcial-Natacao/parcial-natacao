@@ -49,9 +49,9 @@ isolamento de Saúde e liberação administrativa do gerador.
 
 1. Conferir o resultado final do QA desta branch. Testar primeiro em ambiente
    de homologação; exportar um backup próprio antes do piloto.
-2. Publicar **`firebase/firestore.rules.v2`**, em **Firestore Database › Regras**,
+2. Publicar **`firebase/firestore.rules`**, em **Firestore Database › Regras**,
    não Storage. As novas regras são aditivas ao legado, cuja suíte segue sendo
-   executada. Não copiar `firestore.rules`, que é rollback antigo.
+   executada. Não copiar `firestore.rules.v1-rollback`, que é rollback antigo.
 3. Criar/conferir em Firestore › Índices os dois índices de
    **`firebase/firestore.indexes.json`**, coleção `group_members`, escopo coleção:
    `uid ASC + ativo ASC` e `groupId ASC + role ASC + ativo ASC`.

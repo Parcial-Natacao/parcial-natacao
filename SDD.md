@@ -51,7 +51,7 @@ provar que ainda vale.
 |---|---|---|
 | Todo `pro_` carrega `_dono` com o uid do dono | o objeto não dizia de quem era, e a gravação levava o que estivesse em memória | `proVazio()` e `comDono()` carimbam; teste `dono` |
 | `salvarPro`/`salvarSaude` recusam gravar quando `S.pro._dono` ≠ uid | trava por **inclusão**: pega dados alheios vindos de qualquer caminho, não só do espelho | testes `dono`, `espelho` |
-| `camposSeguranca` deriva `dono` de `pro_` do **conteúdo**, nunca da chave | é o que faz o Firestore recusar no servidor; derivando da chave, gravar no próprio documento sempre passava | teste `dono`; comentário no `firestore.rules.v2` |
+| `camposSeguranca` deriva `dono` de `pro_` do **conteúdo**, nunca da chave | é o que faz o Firestore recusar no servidor; derivando da chave, gravar no próprio documento sempre passava | teste `dono`; comentário no `firestore.rules` |
 | `ehMeuPro()` nas regras aceita `pro_<uid>` **e** `pro_<uid>_*` | Saúde e versões diárias usam sufixo; exigir a chave exata bloqueia as duas | `firebase/regras.test.mjs` casos 37–39 |
 | O espelho (`abrirLaudoAtleta`) carrega `_espelho` **e** `_dono` do outro atleta | denuncia a si mesmo se escapar para uma gravação | teste `espelho` |
 | Robô nenhum escreve dentro de `pro_`: o coletor do Garmin deixa `garmin_<uid>_<data>` e o **dono** incorpora | conta de serviço passa por cima das regras do Firestore, e no registro diário moram `dor`, `sonoQ`, `ctx` e sintomas digitados pela pessoa | `mesclarPacotesGarmin` é pura; testes `pacotes` (6) |
@@ -195,7 +195,7 @@ Reencenar, no navegador, com banco simulado:
       carga nos 21 dias anteriores): é critério de bom senso, não de literatura.
 - [x] Executar regras em emulador com Node/Java — evidência e roteiro em `docs/VALIDACAO-INICIO-GRUPOS.md` (não equivale a validar produção).
 - [ ] Revisar profissionalmente o gerador `g1` antes de liberá-lo. Implementação não marca revisão como concluída.
-- [x] Publicar regras e índices (19/10/2026): `firebase/firestore.rules.v2` publicado
+- [x] Publicar regras e índices (19/10/2026): `firebase/firestore.rules` publicado
       em Firestore › Regras e os dois índices de `group_members` criados e **Ativados**.
       Falta conferir o piloto no ambiente de destino, conforme roteiro.
 - [ ] Decidir sobre plano Blaze — destravaria PITR (hoje inexistente no Spark) e
@@ -352,7 +352,7 @@ Cada uma custou tempo de verdade.
 | Casos de teste | ver o contador em Conta › Diagnóstico › Rodar testes |
 | Endereço | `meros360.com` |
 | Projeto Firebase | `parcial-cdb0e`, plano **Spark** (sem PITR, sem Storage) |
-| Regras publicadas | conferir em Firestore › Regras; devem bater com `firebase/firestore.rules.v2` |
+| Regras publicadas | conferir em Firestore › Regras; devem bater com `firebase/firestore.rules` |
 | Índices | `group_members` (uid, ativo) e (groupId, role, ativo), escopo coleção — ambos ativos |
 
 Para não criar uma segunda fonte de verdade, **este documento não repete o

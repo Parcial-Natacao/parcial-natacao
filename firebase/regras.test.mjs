@@ -55,7 +55,7 @@ const kv = (db, chave) => doc(db, 'kv', chave);
 beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: PROJECT_ID,
-    firestore: { rules: readFileSync(new URL('./firestore.rules.v2', import.meta.url), 'utf8') },
+    firestore: { rules: readFileSync(new URL('./firestore.rules', import.meta.url), 'utf8') },
   });
 });
 

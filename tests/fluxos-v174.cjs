@@ -18,7 +18,7 @@ async function auth(email){
   await post('accounts:update',{oobCode:code.oobCode});return {...a,email};
 }
 (async()=>{
-  const env=await initializeTestEnvironment({projectId:project,firestore:{host:'127.0.0.1',port:8089,rules:fs.readFileSync(path.join(root,'firebase/firestore.rules.v2'),'utf8')}});
+  const env=await initializeTestEnvironment({projectId:project,firestore:{host:'127.0.0.1',port:8089,rules:fs.readFileSync(path.join(root,'firebase/firestore.rules'),'utf8')}});
   await env.clearFirestore();
   const users={};for(const [k,email] of Object.entries({athlete:'qa-atleta@example.test',solo:'qa-solo@example.test',pro:'qa-pro@example.test',coach:'qa-tecnico@example.test',admin:'barbato.bruno@gmail.com'}))users[k]=await auth(email);
   await env.withSecurityRulesDisabled(async ctx=>{for(const [k,u] of Object.entries(users)){const v={id:u.localId,email:u.email,nome:'Pessoa QA '+k,perfil:['athlete','solo'].includes(k)?'atleta':k==='coach'?'tecnico':'pro',esporte:'Natação',ativo:true,aprovado:false,equipe:null,afiliacao:null,nascimento:'1990-01-01',telefone:'67999990000',confirmacaoEmail:{status:'confirmado'}};await setDoc(doc(ctx.firestore(),'kv','u_'+u.email),{v:JSON.stringify(v),dono:u.localId,donoEmail:null,equipe:null,perfil:v.perfil,aprovado:false,categoria:null});}});
