@@ -962,3 +962,97 @@ elenco, e o revínculo roda de novo quando ela muda. Ordenada para não variar
 recebe as marcas se tiver perfil **PRO** (ou `podeMarcas`) — é o que
 `temPro()` decide em `destinatariosMarcas`. Atleta comum aparece na lista
 como "sem app".
+
+---
+
+## v2.22 — a competição em vistas, no desenho do Nataflow
+
+O Bruno trouxe o Nataflow como referência para a aba Competições: um link por
+equipe com **Programação, Fichas, Dia da prova, Geral e Pontos**. Decisões dele
+em 13/12: quem anota é **auxiliar com conta na equipe** (as regras fechadas de
+23/11 continuam fechadas), e a competição deve ser **uma para todas as
+equipes**.
+
+Esta versão é a **fase 1**: as cinco vistas e a anotação, sobre o mesmo
+documento de competição de sempre (`eq_<slug>_cmp_<id>`). Não exige regra nova.
+A grade de cronometragem do técnico continua igual, na aba **Lançar tempos**.
+
+| Vista | O que mostra |
+|---|---|
+| Programação | todas as provas por dia, com horário previsto, etapas e aquecimento; quantos inscritos, quantas séries, quantos da equipe |
+| Fichas | um cartão por atleta: faixa master e as provas dele, inclusive revezamento |
+| Dia da prova | só as provas da equipe, na ordem; toca no atleta e anota |
+| Geral | tabela única — rola dentro da própria caixa, não a página |
+| Pontos | pela tabela da competição (FAP por padrão), feminino, masculino e total |
+| Relatório | números da equipe, destaques e um quadro por atleta, com as observações |
+
+### O que o documento de competição ganhou
+
+| Campo | Onde | O que é |
+|---|---|---|
+| `programa[]` | competição | todas as provas do balizamento, **só agregado**: código, distância, estilo, gênero, dia, inscritos, séries, duração estimada |
+| `etapas{dia:[...]}` | competição | início de cada etapa, a prova em que ela começa, aquecimento |
+| `pontuacao` | competição | tabela de pontos; ausente = FAP |
+| `faixa` | inscrito | já existia, só vinha do resultado oficial; agora sai do balizamento |
+| `dq` · `nn` · `obs` · `anot` | inscrito | desclassificado, não nadou, observação, quem anotou e quando |
+
+### ⚠️ Nada de gente de outro clube vai para o banco
+
+A programação completa precisa do balizamento **inteiro** — sem as provas em
+que a equipe não nada, não dá para saber a que horas começa a próxima. Mas o
+balizamento tem centenas de pessoas de outros clubes, que nunca usaram o app.
+`programaDoBalizamento` só deixa sair **contagem**: nenhum nome, nenhum clube,
+nenhum ano de nascimento. Tem teste que procura nomes, clubes e anos no JSON
+gerado e falha se achar.
+
+O mesmo vale para o próprio clube: o leitor SGE lê o ano de nascimento, e ele
+passa a seguir até `incorporar` **só para virar faixa** (“45+”). Não é gravado.
+
+### A faixa master
+
+Idade de 31/12 do ano da competição — ano menos ano, sem mês nem dia. 20 a 24 é
+Pré-master; de 25 em diante, faixas de cinco anos. Abaixo de 20, sem faixa.
+Reimportar o balizamento completa a faixa de quem entrou antes da v2.22, sem
+apagar tempo nenhum.
+
+### O horário previsto
+
+Cada série dura o balizado **mais lento** dela mais a troca: 40 s no
+individual, 70 s no revezamento. Sem balizado, vale um padrão da distância,
+propositalmente lento — errar para cedo faria o atleta aquecer tarde.
+Calibrado contra a programação oficial de um Paulista Master: dá 09:16 e
+10:07 onde a organização deu 09:16 e 10:07.
+
+O técnico informa o início de cada etapa (até três por dia). O relógio **não
+anda para trás**: se a manhã atrasar, a tarde começa quando ela acabar. E
+**para** quando uma prova não tem duração conhecida, em vez de repetir o
+horário. Sem etapa definida, nenhum horário é mostrado.
+
+### A anotação
+
+Qualquer membro **aprovado** da equipe anota — é o que a regra `ehEqAtleta`
+do Firestore já permite em `eq_*_cmp_*`, e a tela diz o mesmo que o banco.
+Grava por transação (`mutarComp`), localizando a linha **por id**: três
+auxiliares anotando ao mesmo tempo não se atropelam, e um que inclua uma prova
+não desloca o tempo de outro para a linha errada.
+
+O **resultado oficial manda**: tempo e lugar vindos do PDF da organização
+abrem travados. A observação continua editável. Não nadou apaga o tempo;
+desclassificado mantém.
+
+### O que NÃO está nesta versão
+
+**Competição compartilhada entre equipes (fase 2).** Hoje cada equipe importa
+o próprio balizamento e o próprio resultado. Para A3 e TNT verem a mesma
+competição a partir de uma importação só, é preciso uma família de documentos
+nova (`meet_*`) legível por membros de **mais de uma** equipe — e as regras de
+produção não têm isso: documento de equipe só é lido por quem é daquela
+equipe. Isso exige **regra nova publicada no console**, testada no emulador
+antes. As vistas desta versão já leem `programa` e `provas` do jeito que o
+documento compartilhado vai entregar, então a fase 2 troca a origem dos dados
+sem refazer a tela.
+
+Também ficam para depois: o **link com QR** que leva o auxiliar ao cadastro já
+apontando para a equipe; um perfil próprio de **auxiliar** (hoje ele entra
+como atleta aprovado, e aparece no elenco como tal); e o aviso de **comissão
+na água**, que precisa saber quem é da comissão técnica.
