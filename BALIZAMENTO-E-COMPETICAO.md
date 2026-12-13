@@ -418,7 +418,7 @@ atleta   →  lê a caixa no sync e grava no PRÓPRIO pro_
 ```
 
 Sob as regras hoje publicadas, qualquer logado escreve documento que não seja
-`pro_`. Sob as regras da v2 (`firebase/firestore.rules.v2`), a criação cai em
+`pro_`. Sob as regras da v2 (`firebase/firestore.rules`), a criação cai em
 `ehEq() && !ehEqRaiz() && tecnicoDe(...)` e a atualização em
 `ehEq() && !ehEqAtleta() && tecnicoDe(...)` — as duas valem para o técnico, e
 `rescmp` não é `_tr_` nem `_cmp_`. Nenhuma regra precisa mudar.

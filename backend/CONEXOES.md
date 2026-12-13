@@ -245,7 +245,7 @@ estiver vazia o cartão de conectar **não aparece** — de propósito: recurso
 inacabado não fica piscando na tela de ninguém, e o caminho manual do ZIP
 continua inteiro.
 
-**5b. Publicar as regras.** O `firebase/firestore.rules.v2` ganhou os três
+**5b. Publicar as regras.** O `firebase/firestore.rules` ganhou os três
 documentos novos. Sem publicar, o botão grava o pedido e leva "permission
 denied" — o Apps Script não acha o pedido e recusa a conexão.
 

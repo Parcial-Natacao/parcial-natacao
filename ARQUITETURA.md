@@ -75,7 +75,7 @@ incluindo Saúde e pendências; importação preserva permissões da conta atual
 | `eq_<slug>_ext_<id>` | **recorte de treino** do fechamento de mês de um atleta — escrito pelo app do atleta, lido pelo técnico. Um documento por atleta (a sincronia é LWW; um documento da equipe inteira faria dois atletas se apagarem). Leva sessões, carga, tiros, %PB e ACWR; **não** leva sono, VFC, peso, exames nem a leitura narrativa, que ficam no `pro_<uid>` privado. A fronteira é por inclusão, em `resumoParaEquipe()`, e tem teste. |
 | `pro_<uid>` | **dados de performance do atleta** (privado do dono pelas regras) |
 
-As regras atuais (`firebase/firestore.rules.v2`) tornam `pro_*` **privado do dono** — nem
+As regras atuais (`firebase/firestore.rules`) tornam `pro_*` **privado do dono** — nem
 o técnico lê. É onde vivem os dados sensíveis de saúde/performance.
 
 ## 3. `pro_<uid>` — o núcleo de dados de performance
@@ -208,7 +208,7 @@ os usuários para fora):
    por desenho) e, se um lote falha, refaz um a um para isolar o culpado.
    Um contador sentinela (documento sem `donoEmail` = gravado por versão antiga)
    diz quando é seguro publicar.
-3. **`firestore.rules.v2`** — acesso por dono e por equipe; quem não é
+3. **`firestore.rules`** — acesso por dono e por equipe; quem não é
    `aprovado` não lê a equipe; `perfil`/`dono` congelados no auto-update;
    `aprovado` só cai ou é elevado pelo dono da equipe; **o dev perdeu a leitura
    de `pro_*`**. `kUser` é `u_<email>`, então a regra usa

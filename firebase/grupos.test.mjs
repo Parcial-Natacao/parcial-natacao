@@ -13,7 +13,7 @@ const db=(u,email=u.toLowerCase()+'@example.test',verified=true)=>env.authentica
 const ref=(d,c,id)=>doc(d,c,id);
 const admin=()=>db('ADMIN','barbato.bruno@gmail.com');
 async function seed(c,id,v){await env.withSecurityRulesDisabled(ctx=>setDoc(ref(ctx.firestore(),c,id),v));}
-beforeAll(async()=>{env=await initializeTestEnvironment({projectId:'parcial-grupos-test',firestore:{rules:readFileSync(new URL('./firestore.rules.v2',import.meta.url),'utf8')}});});
+beforeAll(async()=>{env=await initializeTestEnvironment({projectId:'parcial-grupos-test',firestore:{rules:readFileSync(new URL('./firestore.rules',import.meta.url),'utf8')}});});
 beforeEach(async()=>{await env.clearFirestore();await env.withSecurityRulesDisabled(async ctx=>{const d=ctx.firestore();const b=writeBatch(d);for(const [c,id,v] of [
   ['groups',gid,group('OWNER')],['groups',gid2,group('OTHER')],
   ['group_members',gid+'_OWNER',member('OWNER')],['group_members',gid+'_COACH',member('COACH','tecnico')],['group_members',gid+'_PENDING',member('PENDING','tecnico')],['group_members',gid+'_ATHLETE',member('ATHLETE')],

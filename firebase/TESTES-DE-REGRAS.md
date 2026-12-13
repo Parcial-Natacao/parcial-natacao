@@ -65,7 +65,7 @@ npm install
 npx firebase emulators:exec --only firestore --project parcial-regras-test "npm run test:rules"
 ```
 
-O arquivo de teste carrega `firestore.rules.v2` diretamente no ambiente do
+O arquivo de teste carrega `firestore.rules` diretamente no ambiente do
 emulador. Entre os casos adicionais estão: PRO não recebe gestão, técnico pode
 aprovar PRO da própria equipe, PRO pode nascer sem equipe, dono acessa os seus
 treinos pessoais e outra conta não consegue lê-los, alterá-los ou ocupar a
@@ -76,7 +76,7 @@ chave correspondente ao UID alheio.
 ## Se um caso falhar
 
 Anote o número, o caminho e quem era o usuário, e compare com
-[`firestore.rules.v2`](firestore.rules.v2) — o arquivo está comentado regra a
+[`firestore.rules`](firestore.rules) — o arquivo está comentado regra a
 regra. Cuidado com duas armadilhas que já custaram tempo neste projeto:
 
 1. **As regras não leem dentro de `v`.** Autorização só enxerga os campos
