@@ -16,6 +16,11 @@ rules_version = '2';
 // INTEIRA, o que estas regras negam (ver varrerKv no index.html).
 // Rollback: republicar `firestore.rules.v1-rollback` (versão anterior) — 30 segundos.
 //
+// v2.23 (competição compartilhada, `meet_*` e `meetidx`): pode ser publicada
+// antes OU depois do app v2.23. Sem ela, o app recua sozinho para a v2.22;
+// com ela e app antigo, ninguém escreve meet_* e nada muda. Conferir antes
+// que o workflow “regras do Firestore” do GitHub passou neste conteúdo.
+//
 // O QUE MUDA
 //   Antes: qualquer pessoa logada lia, alterava e APAGAVA tudo que não fosse
 //          pro_*. Como o cadastro é aberto, isso valia para qualquer um.

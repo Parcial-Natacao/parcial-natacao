@@ -850,8 +850,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.22.0"></script>
-<script src="./inicio-e-grupos.js?v=v2.22.0"></script>
+<script src="./persistencia-segura.js?v=v2.23.0"></script>
+<script src="./inicio-e-grupos.js?v=v2.23.0"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -872,7 +872,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.22.0';
+const VER='v2.23.0';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -1212,6 +1212,13 @@ function camposSeguranca(k,v){
     o.equipe=val.equipe||null;
     o.perfil=val.perfil||null;
     o.aprovado=val.aprovado===true;
+  }
+  else if(k.startsWith('meet_')){
+    /* competição compartilhada: a lista de equipes participantes é o que a
+       regra usa para liberar a leitura — dentro de `v` ela não enxerga nada.
+       O dono é quem criou, e a regra não deixa trocar. */
+    o.dono=val.criadoPor||null;
+    o.equipes=Array.isArray(val.equipes)?val.equipes.filter(x=>typeof x==='string').slice(0,50):[];
   }
   else if(k.startsWith('eq_')){
     o.equipe=k.split('_')[1]||null;
@@ -6772,6 +6779,105 @@ teste('equipe','só o técnico da própria equipe ou o administrador mexem na lo
     await salvarLogoEquipe({files:[f],value:''},'outra-equipe');
     a.ok(dito.some(m=>/técnico da equipe/.test(m)),'e ouve o motivo, em vez de nada acontecer');
   } finally { window.toast=toastReal; S.u=bk[0]; S.gestao=bk[1]; S.adminOrig=bk[2]; }});
+teste('competição compartilhada','o id nasce do conteúdo: mesmo PDF, mesmo documento',a=>{
+  const r={comp:{de:'2026-12-13',ate:'2026-12-13',local:'São Paulo'},provas:[
+    {codigo:'1',tipo:'ind',dist:50,estilo:'livre',sexo:'F',data:'2026-12-13',inscritos:[]},
+    {codigo:'2',tipo:'ind',dist:100,estilo:'peito',sexo:'M',data:'2026-12-13',inscritos:[]}]};
+  const id=idMeet(r);
+  a.ok(/^[a-f0-9]{16}$/.test(id),'16 hex: o formato que a regra aceita');
+  a.eq(idMeet(JSON.parse(JSON.stringify(r))),id,'duas equipes com o mesmo arquivo caem no mesmo documento');
+  const r2=JSON.parse(JSON.stringify(r)); r2.provas[1].dist=200;
+  a.ok(idMeet(r2)!==id,'outra programação, outro documento');
+  const r3=JSON.parse(JSON.stringify(r)); r3.comp.local='  são   PAULO ';
+  a.eq(idMeet(r3),id,'o local com outro espaçamento ou caixa não separa a competição');
+});
+teste('competição compartilhada','o documento compartilhado não leva ano de nascimento',a=>{
+  const bk=S.u;
+  try{
+    S.u={id:'UID_A',equipe:'a',perfil:'tecnico',aprovado:true};
+    const r={comp:{de:'2026-12-13',local:'X'},provas:[{codigo:'1',tipo:'ind',dist:50,estilo:'livre',sexo:'M',data:'2026-12-13',
+      inscritos:[{serie:1,raia:4,nome:'Atleta Teste',clube:'CLUBE A',nasc:1981,inscricao:30000}]}]};
+    const m=montarMeet(r,'Copa',idMeet(r));
+    a.ok(!/"nasc"|1981/.test(JSON.stringify(m)),'nenhum ano de nascimento');
+    a.eq(m.provas[0].inscritos[0].faixa,'45+','vira faixa');
+    a.eq(m.equipes.join(),'a','nasce só com a equipe de quem importou');
+    a.eq(m.criadoPor,'UID_A','assinado por quem criou');
+    const cs=camposSeguranca('meet_'+m.id,m);
+    a.eq((cs.equipes||[]).join(),'a','a lista de equipes vai espelhada, onde a regra enxerga');
+    a.eq(cs.dono,'UID_A','e o dono também');
+  } finally { S.u=bk; }
+});
+teste('competição compartilhada','a segunda equipe entra sem PDF e recebe só o próprio clube',async a=>{
+  const bk=[S.u,S.comp,S.meet,S.cidx,S.elenco,S.meetOff,S.compVista];
+  const id='0a1b2c3d4e5f6a7b', chaves=[kMeet(id),'eq_b_cidx'];
+  try{
+    S.meetOff=false; S.elenco=[];
+    S.u={id:'UID_A',equipe:'a',perfil:'tecnico',aprovado:true,nome:'Tec A'};
+    const r={comp:{de:'2026-12-13',local:'X'},provas:[{codigo:'1',tipo:'ind',dist:50,estilo:'livre',sexo:'M',data:'2026-12-13',inscritos:[
+      {serie:1,raia:3,nome:'Atleta do A',clube:'CLUBE A',reg:'1',nasc:1980,inscricao:30000},
+      {serie:1,raia:4,nome:'Atleta do B',clube:'CLUBE B',reg:'2',nasc:1990,inscricao:31000}]}]};
+    await mutarMeet(id,()=>montarMeet(r,'Copa Compartilhada',id));
+    S.u={id:'UID_B',equipe:'b',perfil:'tecnico',aprovado:true,nome:'Tec B'};
+    S.cidx=[];
+    const m=await lerMeet(id);
+    window._meetEntrar=m; window._meetClubes=clubesDoBalizamento(m.provas);
+    const k=window._meetClubes.findIndex(c=>c.clube==='CLUBE B');
+    await criarCompDoMeet(k);
+    const c=S.comp; chaves.push(kCmp('b',c.id));
+    a.eq(c.meetId,id,'a competição da equipe aponta para a compartilhada');
+    a.eq(c.clube,'CLUBE B','e sabe qual é o clube dela no PDF');
+    const nomes=c.provas.flatMap(p=>p.inscritos.map(i=>i.nome));
+    a.eq(nomes.join(),'Atleta do B','só o próprio clube entra na competição da equipe');
+    a.eq(c.provas[0].inscritos[0].faixa,'35+','com a faixa que veio do compartilhado');
+    a.eq(((await lerMeet(id)).equipes||[]).join(),'a,b','e a equipe entrou na lista');
+    a.ok((S.cidx||[]).some(x=>x.meetId===id),'o índice da equipe lembra o vínculo');
+  } finally {
+    for(const k of chaves)await DB.set(k,null);
+    [S.u,S.comp,S.meet,S.cidx,S.elenco,S.meetOff,S.compVista]=bk;
+  }
+});
+teste('competição compartilhada','o resultado oficial que uma equipe sobe chega à outra, só a parte dela',async a=>{
+  const bk=[S.u,S.comp,S.meet,window.mutarComp];
+  try{
+    S.u={id:'UID_B',equipe:'b',perfil:'tecnico',aprovado:true,nome:'Tec B'};
+    const c={id:'cb',data:'2026-12-13',meetId:'0a1b2c3d4e5f6a7b',clube:'CLUBE B',provas:[
+      {id:'p1',tipo:'ind',codigo:'1',dist:50,estilo:'livre',genero:'masc',inscritos:[{id:'i1',nome:'Atleta do B',matr:'2',parciais:[]}]}]};
+    S.comp=c; window.mutarComp=async fn=>{ fn(S.comp); };
+    S.meet={id:'0a1b2c3d4e5f6a7b',equipes:['a','b'],resultadosEm:5000,resultados:[{codigo:'1',dist:50,estilo:'livre',sexo:'M',inscritos:[
+      {nome:'Atleta do A',reg:'1',clube:'CLUBE A',tempo:29000,col:'1',splits:[]},
+      {nome:'Atleta do B',reg:'2',clube:'CLUBE B',tempo:30500,col:'2',splits:[]}]}]};
+    const n=await sincronizarResultadosDoMeet();
+    a.eq(n,1,'uma prova incorporada');
+    const p=c.provas[0];
+    a.eq(p.inscritos.length,1,'o atleta do outro clube não entra');
+    a.eq(p.inscritos[0].oficialTempo,30500,'o tempo oficial do próprio atleta entra');
+    a.eq(p.inscritos[0].colocacao,'2º','com a colocação');
+    a.eq(c.meetResEm,5000,'e a equipe marca que já tem esta versão');
+    a.eq(await sincronizarResultadosDoMeet(),0,'abrir de novo não reincorpora');
+  } finally { [S.u,S.comp,S.meet,window.mutarComp]=bk; }
+});
+teste('competição compartilhada','programação, horário e pontuação vêm do compartilhado quando há',a=>{
+  const bk=[S.meet];
+  try{
+    const c={id:'c',meetId:'0a1b2c3d4e5f6a7b',programa:[{codigo:'9',data:'d'}],etapas:{d:[{inicio:'10:00'}]},provas:[]};
+    S.meet={id:'0a1b2c3d4e5f6a7b',equipes:['a'],programa:[{codigo:'1',data:'d'},{codigo:'2',data:'d'}],
+      etapas:{d:[{inicio:'08:00'}]},pontuacao:{nome:'Outra',tabela:[7],demais:0,revMult:1}};
+    a.eq(programaDaComp(c).length,2,'a programação é a compartilhada');
+    a.eq(etapasDoDia(c,'d')[0].inicio,'08:00','o horário é o compartilhado');
+    a.eq(pontuacaoDe(c).nome,'Outra','a pontuação também');
+    S.meet={id:'outro'};
+    a.eq(programaDaComp(c)[0].codigo,'9','documento compartilhado de OUTRA competição não vale');
+    a.eq(etapasDoDia(c,'d')[0].inicio,'10:00','e o horário volta a ser o da equipe');
+  } finally { S.meet=bk[0]; }
+});
+teste('competição compartilhada','com a regra ainda não publicada, nada tenta e nada reclama',async a=>{
+  const bk=[S.meetOff,S.u,S.comp];
+  try{
+    S.meetOff=true; S.u={id:'U',equipe:'a',perfil:'tecnico',aprovado:true}; S.comp={id:'c',provas:[]};
+    a.eq(await ligarAoMeet('qualquer coisa'),null,'importar não tenta criar o compartilhado');
+    a.eq(await publicarResultadosNoMeet('x'),false,'nem publicar resultado');
+  } finally { [S.meetOff,S.u,S.comp]=bk; }
+});
 teste('competição','a faixa master é a idade de 31/12 do ano da prova',a=>{
   a.eq(faixaMaster(2004,2026),'Pré-master','22 anos');
   a.eq(faixaMaster(2001,2026),'25+','25 no ano, mesmo antes do aniversário');
@@ -12362,6 +12468,7 @@ function telaCompeticao(){
       +`<br><br>Campo com borda vermelha é passagem menor que a anterior — em tempo acumulado isso não acontece. O número é guardado mesmo assim: quem decide é você.`)}</div>
       ${abas}${cartoes}`;
   })()}
+  ${(S.meetOff&&ehAdmin())?`<div class="note warn small"><b>Competição compartilhada desligada.</b> O Firestore recusou o documento compartilhado: as regras da v2.23 ainda não foram publicadas no console. Até lá, cada equipe segue com a sua competição, como na v2.22.</div>`:''}
   ${rosterCard(c)}
   ${blocoBalizamento()}
   ${blocoEnviarMarcas(c)}
@@ -12384,7 +12491,7 @@ async function criarComp(){
   if(window._ccPdf){
     let perguntou=false;
     try{ const txt=await pdfTexto(window._ccPdf); const provas=parseBalizTec(txt);
-      if(provas.length){ await incorporar(provas,programaSGE(txt)); toast(`${provas.length} prova(s) importada(s) do PDF`); }
+      if(provas.length){ await incorporar(provas,programaSGE(txt)); await ligarAoMeet(txt); toast(`${provas.length} prova(s) importada(s) do PDF`); }
       /* ⚠️ A FOLHA DE ESCOLHA NÃO PODE SER FECHADA LOGO DEPOIS DE ABRIR. O
          `fecharSheet()` no fim desta função mataria o seletor de clube no mesmo
          instante em que ele aparecesse. */
@@ -12412,7 +12519,9 @@ function abrirNovaCompTec(){
     <div class="field"><label>Balizamento em PDF <span class="xs muted">(opcional)</span></label>
       <input type="file" accept="application/pdf,.pdf" onchange="window._ccPdf=this.files[0]||null"></div>
     <div class="xs muted" style="margin:-4px 0 8px">Crie só com o nome e adicione as provas depois, <b>ou</b> já suba o PDF do balizamento — ele importa as provas/séries/raias/tempos dos seus atletas do Elenco.</div>
-    <button class="primary full" onclick="criarComp()">Criar</button>`);
+    <button class="primary full" onclick="criarComp()">Criar</button>
+    ${(podeMeet()&&!S.meetOff)?`<div class="xs muted" style="text-align:center;margin:12px 0 6px">ou</div>
+      <button class="ghost full" onclick="abrirMeetsDisponiveis()">Entrar numa competição já carregada por outra equipe</button>`:''}`);
 }
 /* ⚠️ AS COMPETIÇÕES QUE JÁ EXISTEM NÃO TÊM DATA DE ENCERRAMENTO. Elas foram
    criadas quando o cadastro tinha uma data só, e sem isto a única saída seria
@@ -12528,6 +12637,7 @@ function rosterCard(c){
 }
 async function abrirComp(id){
   push(); S.comp=await DB.get(kCmp(S.u.equipe,id)); S.provaSel=null; S.compVista=null;
+  await carregarMeetDaComp();
   if(S.comp&&ehGestor()&&(S.comp.vincV!==VINC_V||S.comp.vincE!==assinaturaElenco())){
     try{ const n=await revincularInscritos(); if(n)toast(`${n} correção(ões) de nome e vínculo`); }catch(_){}
   }
@@ -12665,6 +12775,8 @@ function programaSGE(txt){
 const numCod=x=>{ const n=parseInt(x,10); return isNaN(n)?9999:n; };
 const ordProg=(a,b)=>String(a.data||'').localeCompare(String(b.data||''))||(numCod(a.codigo)-numCod(b.codigo));
 function programaDaComp(c){
+  const m=meetDaComp(c);
+  if(m&&m.programa&&m.programa.length)return m.programa.slice().sort(ordProg);
   if(c&&c.programa&&c.programa.length)return c.programa.slice().sort(ordProg);
   /* ⚠️ COMPETIÇÃO IMPORTADA ANTES DA v2.22 NÃO TEM PROGRAMA. Cai nas provas da
      equipe, sem séries e sem duração — e `soEquipe` avisa a tela, para ela não
@@ -12707,7 +12819,10 @@ const hhmm=m=>{
   m=Math.round(m);
   return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(((m%60)+60)%60).padStart(2,'0');
 };
-function etapasDoDia(c,dia){ return (((c&&c.etapas)||{})[dia]||[]).filter(e=>e&&minDe(e.inicio)!=null); }
+/* com competição compartilhada, o horário é UM para todas as equipes — quem
+   ajusta, ajusta para todo mundo */
+const fonteHorario=c=>meetDaComp(c)||c;
+function etapasDoDia(c,dia){ return (((fonteHorario(c)||{}).etapas||{})[dia]||[]).filter(e=>e&&minDe(e.inicio)!=null); }
 /* devolve, por índice da prova no dia, {ini,fim,etapa} em minutos desde 0h */
 function horariosDoDia(c,dia,prog){
   const et=etapasDoDia(c,dia), out={};
@@ -12750,7 +12865,7 @@ function mapaHorarios(c){
 
 /* ── pontuação ───────────────────────────────────────────────────────────── */
 const PONTUACOES={FAP:{id:'FAP',nome:'FAP',tabela:[10,8,7,6,5,4,3,2],demais:1,revMult:2}};
-function pontuacaoDe(c){ const p=c&&c.pontuacao; return (p&&Array.isArray(p.tabela)&&p.tabela.length)?p:PONTUACOES.FAP; }
+function pontuacaoDe(c){ const m=meetDaComp(c); const p=(m&&m.pontuacao)||(c&&c.pontuacao); return (p&&Array.isArray(p.tabela)&&p.tabela.length)?p:PONTUACOES.FAP; }
 /* ⚠️ A COLOCAÇÃO DO RESULTADO OFICIAL É TEXTO: “1º”, “12º”, “DQL”, “N/C”.
    `parseInt` tira o número e devolve NaN para os códigos — que `situacaoProva`
    reconhece, para um DQL não virar um lugar vazio que ainda espera ponto. */
@@ -12834,7 +12949,7 @@ function abasVistaComp(tec,ativa){
     `<button role="tab" aria-selected="${k===ativa}" class="sm ${k===ativa?'sel':'ghost'}" onclick="S.compVista='${k}';render();window.scrollTo(0,0)">${r}</button>`).join('')}</div>`;
 }
 function cabecalhoComp(c,tec){
-  return `<div class="row" style="margin:16px 0 4px"><button class="sm ghost" onclick="push();S.comp=null;S.provaSel=null;S.compVista=null;render()">‹ Competições</button></div>
+  return `<div class="row" style="margin:16px 0 4px"><button class="sm ghost" onclick="push();S.comp=null;S.meet=null;S.provaSel=null;S.compVista=null;render()">‹ Competições</button></div>
   <div class="row" style="align-items:flex-start">
     <div class="grow"><div class="eyebrow">${periodoComp(c)} · ${esc(c.local||'')} · ${c.piscina}</div><h2>${esc(c.nome)}</h2></div>
     ${(tec&&(ehGestor()||ehDev()))?`<button class="sm ghost noprint" onclick="abrirDatasComp()">editar</button>`:''}
@@ -12906,6 +13021,7 @@ function vistaPrograma(c){
   return `<div class="eyebrow" style="margin-top:14px">programação${info('Programação',
       `Todas as provas da competição, dia a dia. Toque numa prova da equipe para ver quem nada.`
       +`<br><br>O horário é <b>estimado</b>: a partir do início de cada etapa, soma a série mais lenta de cada série, pelo tempo balizado, mais a troca de série. Atrasa e adianta junto com a competição real — confira o painel da piscina.`)}</div>
+    ${meetDaComp(c)?`<div class="xs muted" style="margin:2px 0 4px">Programação e horário compartilhados com ${(meetDaComp(c).equipes||[]).length} equipe(s) da competição.</div>`:''}
     ${abasDiasComp(dias,ativo)}
     <h3 class="dia-comp">${rotuloDia(ativo)}${ativo===hoje()?' <span class="tag y">hoje</span>':''}</h3>
     ${parcial?`<div class="note warn small">Esta competição foi importada antes da programação completa existir: aparecem só as provas da equipe, sem séries e sem horário. ${tec?'Reenvie o balizamento em <b>Lançar tempos</b> para completar.':'O técnico completa reenviando o balizamento.'}</div>`:''}
@@ -13100,7 +13216,7 @@ function abrirHorariosComp(){
   sheet(`<h2>Horário das provas</h2>
     <p class="small muted">Use o horário que a organização divulgou. Daqui o app estima cada prova somando a série mais lenta de cada série, pelo balizamento.</p>
     ${lista.map((d,di)=>{
-      const et=((c.etapas||{})[d])||[];
+      const et=((fonteHorario(c).etapas||{})[d])||[];
       const doDia=prog.filter(x=>(x.data||lista[0])===d);
       const opts=sel=>doDia.map(x=>`<option value="${esc(x.codigo||'')}" ${String(sel||'')===String(x.codigo||'')?'selected':''}>${x.codigo?'Prova '+esc(x.codigo)+' · ':''}${esc(tituloProva(x))}</option>`).join('');
       return `<div class="card tight"><b>${rotuloDia(d)}</b>
@@ -13138,6 +13254,12 @@ async function salvarHorariosComp(){
     if(arr.length)novo[lista[di]]=arr;
   }
   window._etDias=null;
+  const m=meetDaComp(S.comp);
+  if(m){
+    const g=await mutarMeet(m.id,a=>{ if(!a)return undefined; const n=Object.assign({},a); n.etapas=novo; return n; });
+    if(!g)return toast('Não consegui salvar o horário compartilhado.');
+    S.meet=g; fecharSheet(); toast('Horário salvo para todas as equipes'); render(); return;
+  }
   await mutarComp(c=>{ c.etapas=novo; });
   fecharSheet(); toast('Horários salvos');
 }
@@ -13164,6 +13286,12 @@ async function salvarPontuacaoComp(padrao){
     const dem=+val('ptDem')||0, rv=+((document.getElementById('ptRev')||{}).value)||1;
     if(dem<0||dem>1000)return toast('Valor inválido para os demais lugares.');
     novo={id:'custom',nome:val('ptNome')||'Personalizada',tabela:tab,demais:dem,revMult:rv};
+  }
+  const m=meetDaComp(S.comp);
+  if(m){
+    const g=await mutarMeet(m.id,a=>{ if(!a)return undefined; const n=Object.assign({},a); n.pontuacao=novo; return n; });
+    if(!g)return toast('Não consegui salvar a pontuação compartilhada.');
+    S.meet=g; fecharSheet(); toast('Pontuação salva para todas as equipes'); render(); return;
   }
   await mutarComp(c=>{ if(novo)c.pontuacao=novo; else delete c.pontuacao; });
   fecharSheet(); toast('Pontuação salva');
@@ -13227,6 +13355,268 @@ function relatorioCompeticao(){
     <p class="rodape">Gerado pelo ${esc(APP_NOME)} em ${brData(hoje())}. Tempos e lugares anotados pela equipe, ou do resultado oficial quando enviado.</p></div>`;
   enviarParaImpressao(`<style>${CSS_REL_COMP}</style>${corpo}`,`${c.nome} — ${eqNome}`);
 }
+/* ══ FASE 2 — A COMPETIÇÃO COMPARTILHADA ENTRE EQUIPES (v2.23) ═══════════════
+   Decisão do Bruno em 13/12: uma competição para todas as equipes. Um
+   balizamento e um resultado oficial servem A3, TNT e quem mais estiver no app.
+
+   Dois documentos, duas naturezas:
+
+     meet_<id>             o OFICIAL, compartilhado: balizamento de todos os
+                           clubes, programação, horário, pontuação, resultado.
+                           Lido por membro aprovado de equipe participante.
+     eq_<slug>_cmp_<id>    o da EQUIPE, fechado: os inscritos do clube, os
+                           tempos anotados na beira da piscina, as observações.
+                           Ganha `meetId` e `clube`.
+
+   ⚠️ O ID NASCE DO CONTEÚDO, NÃO DE QUEM IMPORTA. É um resumo das datas, do
+   local e da lista de provas do balizamento. Duas equipes que sobem o MESMO PDF
+   caem no MESMO documento sem precisar se conhecer — e sem o app precisar
+   listar a coleção, que as regras fecharam.
+
+   ⚠️ TUDO AQUI FUNCIONA ANTES DE A REGRA SER PUBLICADA. Sem a regra nova, o
+   Firestore recusa meet_* e o app volta, calado, ao comportamento da fase 1:
+   `S.meetOff` liga e nada mais tenta. Publicar a regra liga a fase 2 sem
+   precisar de outra versão do app. */
+const kMeet=id=>`meet_${id}`;
+const K_MEET_IDX='meetidx';
+const ehRecusa=e=>/permission|insufficient/i.test(String((e&&(e.code||e.message))||''));
+
+function hashHex16(s){
+  /* dois FNV-1a de 32 bits com sementes diferentes: 64 bits, sem depender de
+     crypto.subtle, que é assíncrono e não existe em todo navegador antigo */
+  let a=0x811c9dc5, b=0x9747b28c;
+  for(let i=0;i<s.length;i++){
+    const c=s.charCodeAt(i);
+    a=Math.imul(a^c,0x01000193)>>>0;
+    b=Math.imul(b^c,0x5bd1e995)>>>0; b=(b^(b>>>13))>>>0;
+  }
+  return a.toString(16).padStart(8,'0')+b.toString(16).padStart(8,'0');
+}
+function idMeet(r){
+  const cp=(r&&r.comp)||{};
+  const assin=[cp.de||'',cp.ate||'',normNome(cp.local||''),
+    ...((r&&r.provas)||[]).map(p=>[p.codigo,p.tipo||'ind',p.dist,p.estilo,p.sexo,p.data].join(':'))].join('|');
+  return hashHex16(assin);
+}
+/* ⚠️ O ANO DE NASCIMENTO NÃO VAI PARA O DOCUMENTO COMPARTILHADO. Vira faixa
+   (“45+”) aqui, e o campo some. É dado pessoal de centenas de pessoas que
+   nunca usaram o app; a faixa é o que a competição de fato usa. */
+function semNascimento(provas,ano){
+  return (provas||[]).map(p=>Object.assign({},p,{inscritos:(p.inscritos||[]).map(i=>{
+    const o=Object.assign({},i);
+    const fx=faixaMaster(o.nasc,ano||anoDaComp(p,null));
+    delete o.nasc;
+    if(fx&&!o.faixa)o.faixa=fx;
+    return o;
+  })}));
+}
+function montarMeet(r,nome,id){
+  const cp=(r&&r.comp)||{};
+  const ano=+String(cp.de||hoje()).slice(0,4);
+  return {id,nome:nome||'',de:cp.de||null,ate:cp.ate||cp.de||null,local:cp.local||'',
+    criadoPor:(S.u&&S.u.id)||null,criadoEm:Date.now(),equipes:[S.u.equipe],
+    programa:programaDoBalizamento(r.provas),provas:semNascimento(r.provas,ano),
+    etapas:{},pontuacao:null,resultados:null,resultadosEm:null,ver:VER};
+}
+function podeMeet(){ return !!(S.u&&S.u.equipe&&(ehGestor()||ehDev())); }
+function meetDaComp(c){ return (c&&c.meetId&&S.meet&&S.meet.id===c.meetId)?S.meet:null; }
+/* o clube como está escrito no PDF — é ele que filtra a parte da equipe. Quem
+   importou antes da v2.23 não tem `clube`: vale o mais frequente entre os
+   inscritos individuais, que vieram todos do mesmo filtro. */
+function clubeDaComp(c){
+  if(c&&c.clube)return c.clube;
+  const n={};
+  for(const p of ((c&&c.provas)||[]))if(p.tipo!=='rev')for(const i of (p.inscritos||[])){
+    const e=String(i.equipe||'').trim(); if(e)n[e]=(n[e]||0)+1;
+  }
+  let m=null,x=0; for(const k in n)if(n[k]>x){x=n[k];m=k;}
+  return m;
+}
+
+/* devolve o documento, `null` se não existe, `undefined` se o banco recusou */
+async function lerMeet(id){
+  if(!id)return null;
+  if(FB){
+    try{ const s=await fdb.collection('kv').doc(fkey(kMeet(id))).get(); return s.exists?JSON.parse(s.data().v):null; }
+    catch(e){ if(ehRecusa(e))S.meetOff=true; console.warn('lerMeet',e.message); return undefined; }
+  }
+  return await DB.get(kMeet(id));
+}
+/* ⚠️ NÃO USA `transacao`. Aquela, quando o servidor recusa, regrava pelo
+   caminho antigo — e o caminho antigo avisa “Falha ao salvar” na tela de
+   alguém que não fez nada de errado: só a regra ainda não foi publicada. */
+async function mutarMeet(id,fn){
+  const k=kMeet(id);
+  const aplica=v=>{ const n=fn(v); if(n===undefined)return undefined; n.atualizado=Date.now(); return n; };
+  if(FB){
+    const ref=fdb.collection('kv').doc(fkey(k));
+    try{
+      return await fdb.runTransaction(async tx=>{
+        const s=await tx.get(ref);
+        let v=null; if(s.exists){ try{ v=JSON.parse(s.data().v); }catch(_){ v=null; } }
+        const n=aplica(v); if(n===undefined)return v;
+        const json=JSON.stringify(n);
+        if(!checaTamanho(k,json).ok)throw new Error('documento acima do limite');
+        tx.set(ref,Object.assign({v:json,at:firebase.firestore.FieldValue.serverTimestamp()},camposSeguranca(k,n)));
+        return n;
+      });
+    }catch(e){ if(ehRecusa(e))S.meetOff=true; console.warn('mutarMeet',e.message); return undefined; }
+  }
+  const v=await DB.get(k); const n=aplica(v); if(n===undefined)return v; await DB.set(k,n); return n;
+}
+async function lerIndiceMeets(){
+  if(FB){
+    try{ const s=await fdb.collection('kv').doc(fkey(K_MEET_IDX)).get(); return s.exists?(JSON.parse(s.data().v)||[]):[]; }
+    catch(e){ if(ehRecusa(e))S.meetOff=true; console.warn('meetidx',e.message); return null; }
+  }
+  return (await DB.get(K_MEET_IDX))||[];
+}
+async function registrarNoIndice(m){
+  if(!m||!m.id)return;
+  const ent={id:m.id,nome:m.nome||'',de:m.de||null,ate:m.ate||null,local:m.local||'',n:(m.programa||[]).length,em:Date.now()};
+  /* o índice não cresce para sempre: fica este ano e o anterior */
+  const corte=(+hoje().slice(0,4)-1)+'-01-01';
+  const muta=l=>{ l=Array.isArray(l)?l:[]; if(l.some(x=>x&&x.id===m.id))return undefined;
+    return [...l.filter(x=>x&&(!x.ate||x.ate>=corte)),ent]; };
+  if(FB){
+    const ref=fdb.collection('kv').doc(fkey(K_MEET_IDX));
+    try{ await fdb.runTransaction(async tx=>{
+      const s=await tx.get(ref); let v=null; if(s.exists){ try{ v=JSON.parse(s.data().v); }catch(_){} }
+      const n=muta(v); if(n===undefined)return;
+      tx.set(ref,Object.assign({v:JSON.stringify(n),at:firebase.firestore.FieldValue.serverTimestamp()},camposSeguranca(K_MEET_IDX,n)));
+    }); }catch(e){ if(ehRecusa(e))S.meetOff=true; console.warn('meetidx',e.message); }
+    return;
+  }
+  const v=await DB.get(K_MEET_IDX); const n=muta(v); if(n!==undefined)await DB.set(K_MEET_IDX,n);
+}
+
+/* ── importar balizamento → criar ou entrar ──────────────────────────────── */
+async function ligarAoMeet(txt,clube){
+  if(!podeMeet()||S.meetOff||!S.comp)return null;
+  let r=null;
+  try{ const t=(txt&&typeof txt==='object')?(txt.linhas||''):(txt||''); r=t?parseSGE(t):null; }catch(_){ r=null; }
+  if(!r||!r.provas||!r.provas.length)return null;
+  const id=idMeet(r), eq=S.u.equipe;
+  const m=await mutarMeet(id,atual=>{
+    if(!atual)return montarMeet(r,S.comp.nome,id);
+    const ja=Array.isArray(atual.equipes)&&atual.equipes.includes(eq);
+    if(ja&&atual.programa&&atual.programa.length)return undefined;
+    const n=Object.assign({},atual);
+    n.equipes=[...new Set([...(atual.equipes||[]),eq])];
+    if(!n.programa||!n.programa.length)n.programa=programaDoBalizamento(r.provas);
+    return n;
+  });
+  if(!m)return null;
+  await registrarNoIndice(m);
+  const cl=clube||clubeDaComp(S.comp);
+  await mutarComp(c=>{ c.meetId=id; if(cl)c.clube=cl; });
+  S.meet=m;
+  /* o índice da equipe também leva o vínculo, para a lista de “já carregadas”
+     não oferecer de novo uma competição em que a equipe já está */
+  const idx=(await DB.get(kCIdx(S.u.equipe))||[]).map(x=>x.id===S.comp.id?Object.assign({},x,{meetId:id}):x);
+  await DB.set(kCIdx(S.u.equipe),idx); S.cidx=idx;
+  return m;
+}
+
+/* ── entrar sem o PDF ────────────────────────────────────────────────────── */
+async function abrirMeetsDisponiveis(){
+  if(!podeMeet())return;
+  const lista=await lerIndiceMeets();
+  if(lista==null)return toast('A competição compartilhada ainda não está disponível.');
+  const ja=new Set((S.cidx||[]).map(c=>c.meetId).filter(Boolean));
+  const abertas=lista.filter(x=>x&&!ja.has(x.id)).sort((a,b)=>String(b.de||'').localeCompare(String(a.de||'')));
+  sheet(`<h2>Competições já carregadas</h2>
+    <p class="small muted">Outra equipe já importou o balizamento. Entrar usa a mesma programação, o mesmo horário e o mesmo resultado oficial — você só escolhe o seu clube.</p>
+    ${abertas.length?abertas.map(x=>`<button class="lst full" style="text-align:left" onclick="escolherClubeDoMeet('${esc(x.id)}')">
+      <span class="av">▲</span><span class="grow"><b>${esc(x.nome||'Competição')}</b><span class="xs muted" style="display:block">${x.de?brData(x.de):''}${(x.ate&&x.ate!==x.de)?' a '+brData(x.ate):''}${x.local?' · '+esc(x.local):''} · ${+x.n||0} provas</span></span>
+      <span class="tag o">entrar</span></button>`).join('')
+      :'<div class="empty"><div class="big">Nenhuma por enquanto</div><p class="small">Quando outra equipe importar um balizamento, ele aparece aqui.</p></div>'}
+    <button class="ghost full" style="margin-top:10px" onclick="fecharSheet()">Fechar</button>`);
+}
+async function escolherClubeDoMeet(id){
+  if(!/^[a-f0-9]{16}$/.test(String(id)))return;
+  const m=await lerMeet(id);
+  if(m===null)return toast('Essa competição não existe mais.');
+  if(!m)return toast('Não consegui abrir a competição compartilhada.');
+  const cl=clubesDoBalizamento(m.provas||[]);
+  window._meetEntrar=m; window._meetClubes=cl;
+  sheet(`<h2>Qual é a sua equipe?</h2>
+    <div class="small muted">${esc(m.nome||'')} · ${cl.length} clubes. Escolha o seu — o app traz só as inscrições dele.</div>
+    ${cl.map((c,k)=>`<button class="lst" onclick="criarCompDoMeet(${k})"><span class="av" style="font-size:13px">${c.atletas}</span>
+      <span class="grow"><b>${esc(c.clube)}</b><span class="xs muted" style="display:block">${c.n} inscrição(ões) · ${c.atletas} atleta(s)</span></span>
+      <span class="tag o">entrar</span></button>`).join('')}
+    <button class="ghost full" style="margin-top:12px" onclick="fecharSheet()">Cancelar</button>`);
+}
+async function criarCompDoMeet(k){
+  const m0=window._meetEntrar, cl=(window._meetClubes||[])[k];
+  if(!m0||!cl||!podeMeet())return;
+  window._meetEntrar=null; window._meetClubes=null;
+  const eq=S.u.equipe;
+  const m=await mutarMeet(m0.id,atual=>{
+    if(!atual||(atual.equipes||[]).includes(eq))return undefined;
+    const n=Object.assign({},atual); n.equipes=[...(atual.equipes||[]),eq]; return n;
+  });
+  if(m===undefined)return toast('Não consegui entrar na competição compartilhada.');
+  if(m===null)return toast('Essa competição não existe mais.');
+  const c={id:uid(),nome:m.nome||'Competição',data:m.de||hoje(),dataFim:(m.ate&&m.de&&m.ate>m.de)?m.ate:null,
+    local:m.local||'',piscina:'SC25',provas:[],criadoEm:Date.now(),meetId:m.id,clube:cl.clube};
+  await DB.set(kCmp(eq,c.id),c);
+  const idx=[{id:c.id,nome:c.nome,data:c.data,dataFim:c.dataFim,local:c.local,piscina:c.piscina,meetId:c.meetId},...(await DB.get(kCIdx(eq))||[])];
+  await DB.set(kCIdx(eq),idx); S.cidx=idx; S.comp=c; S.meet=m; S.compVista=null; S.provaSel=null;
+  await incorporar(sgeParaIncorporar(filtrarPorClube(m.provas||[],cl.clube)),m.programa||[]);
+  await sincronizarResultadosDoMeet();
+  fecharSheet(); toast('Você entrou em '+c.nome); render();
+}
+
+/* ── resultado oficial: um sobe, todos recebem ───────────────────────────── */
+async function publicarResultadosNoMeet(txt){
+  const c=S.comp;
+  if(!c||!c.meetId||S.meetOff||!podeMeet())return false;
+  let r=null; try{ r=parseResultadosSGE(txt); }catch(_){ r=null; }
+  if(!r||!r.provas||!r.provas.length)return false;
+  const res=semNascimento(r.provas);
+  const eq=S.u.equipe;
+  const m=await mutarMeet(c.meetId,atual=>{
+    if(!atual)return undefined;
+    const n=Object.assign({},atual);
+    n.resultados=res; n.resultadosEm=Date.now();
+    n.equipes=[...new Set([...(atual.equipes||[]),eq])];
+    /* ⚠️ O DOCUMENTO TEM LIMITE. Um estadual inteiro, com todas as passagens
+       de todos os clubes, pode passar do teto. As passagens são o que sai
+       primeiro: o tempo final e a colocação são o que todas as equipes usam. */
+    if(JSON.stringify(n).length>LIM_AVISO)
+      n.resultados=res.map(p=>Object.assign({},p,{inscritos:(p.inscritos||[]).map(i=>{ const o=Object.assign({},i); delete o.splits; return o; })}));
+    return n;
+  });
+  if(!m)return false;
+  S.meet=m;
+  await mutarComp(cc=>{ cc.meetResEm=m.resultadosEm; });
+  toast('Resultado publicado para todas as equipes da competição');
+  return true;
+}
+/* cada equipe, ao abrir, puxa a parte dela do resultado oficial. É idempotente
+   — incorporar duas vezes o mesmo resultado dá o mesmo documento — e grava por
+   transação, então três celulares abrindo juntos não se atrapalham. */
+async function sincronizarResultadosDoMeet(){
+  const c=S.comp, m=meetDaComp(c);
+  if(!c||!m||!m.resultados||!m.resultadosEm)return 0;
+  if((c.meetResEm||0)>=m.resultadosEm)return 0;
+  if(!podeAnotarComp())return 0;
+  const cl=clubeDaComp(c); if(!cl)return 0;
+  const f=resSgeParaIncorporar(filtrarPorClube(m.resultados,cl));
+  if(f.length)await incorporarResultados(f);
+  await mutarComp(cc=>{ cc.meetResEm=m.resultadosEm; });
+  return f.length;
+}
+async function carregarMeetDaComp(){
+  S.meet=null;
+  const c=S.comp; if(!c||!c.meetId||S.meetOff)return;
+  const m=await lerMeet(c.meetId);
+  if(!m)return;
+  S.meet=m;
+  try{ const n=await sincronizarResultadosDoMeet(); if(n)toast('Resultado oficial da competição incorporado'); }catch(_){}
+}
+
 
 /* ⚠️ NO REVEZAMENTO O TEMPO É DE CADA NADADOR, NÃO ACUMULADO. Quem está na borda
    crava a passagem e o percurso de cada um que entra na água; somar os quatro é
@@ -13898,6 +14288,7 @@ async function importarClubeSGE(k){
   if(!lista.length)return toast('Nada a importar desse clube');
   /* a programação sai de `r.provas`, o arquivo INTEIRO — não da lista já filtrada */
   await incorporar(lista,programaDoBalizamento(r.provas));
+  await ligarAoMeet(txt,cl.clube);
   /* ⚠️ O PERÍODO DA COMPETIÇÃO ESTÁ NO PRÓPRIO BALIZAMENTO (“29/05/2026 à
      31/05/2026”). Pedir que o técnico redigite o que o arquivo já diz é dar
      trabalho de graça — mas só preenche o que está em branco. */
@@ -13924,6 +14315,7 @@ async function lerBalizamento(inp){
     }
     if(!provas.length){ if(st)st.innerHTML=diagBalizTec(t); return; }
     await incorporar(provas,programaSGE(t));
+    await ligarAoMeet(t);
     const n=provas.reduce((s,p)=>s+p.inscritos.length,0);
     if(st)st.textContent=`${provas.length} prova(s) e ${n} inscrição(ões) da sua equipe importadas.`;
     toast('Balizamento carregado');
@@ -14276,7 +14668,7 @@ function sgeParaIncorporar(provas){
        a faixa (“45+”) é o que a competição usa, e o ano de nascimento de cada
        atleta não precisa morar no documento que a equipe inteira lê. */
     inscritos:(p.inscritos||[]).map(i=>({serie:i.serie,raia:i.raia,nome:i.nome,
-      matr:i.reg||null, equipe:i.clube||'', inscricao:i.inscricao, nasc:i.nasc||null}))}));
+      matr:i.reg||null, equipe:i.clube||'', inscricao:i.inscricao, nasc:i.nasc||null, faixa:i.faixa||''}))}));
 }
 /* O clube do técnico pelo nome e pela sigla do catálogo — os mesmos alvos que
    os outros leitores já usam. Quando nenhum casa, quem escolhe é ele, numa
@@ -14831,6 +15223,7 @@ async function importarClubeRes(k){
   fecharSheet();
   if(!provas.length)return toast('Nada a importar desse clube');
   await incorporarResultados(provas);
+  await publicarResultadosNoMeet(txt);
   const n=provas.reduce((s,p)=>s+p.inscritos.filter(i=>i.tempo!=null).length,0);
   const el=st&&document.getElementById(st);
   if(el)el.textContent=`${n} resultado(s) oficiais de ${cl.clube} importados.`;
@@ -14854,6 +15247,7 @@ async function lerResultados(inp){
     }
     if(!provas.length){ if(st)st.textContent='Não achei resultados da sua equipe no PDF. Confira se a equipe bate com a coluna EQUIPE.'; return; }
     await incorporarResultados(provas);
+    await publicarResultadosNoMeet(t.linhas);
     const n=provas.reduce((s,p)=>s+p.inscritos.filter(i=>i.tempo!=null).length,0);
     if(st)st.textContent=`${n} resultado(s) oficiais importados. Cada atleta consolida no seu Marcas.`;
     toast('Resultados carregados');

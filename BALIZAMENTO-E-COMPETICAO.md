@@ -1056,3 +1056,76 @@ Também ficam para depois: o **link com QR** que leva o auxiliar ao cadastro já
 apontando para a equipe; um perfil próprio de **auxiliar** (hoje ele entra
 como atleta aprovado, e aparece no elenco como tal); e o aviso de **comissão
 na água**, que precisa saber quem é da comissão técnica.
+
+---
+
+## v2.23 — fase 2: a competição compartilhada entre equipes
+
+Um balizamento e um resultado oficial passam a servir todas as equipes do app
+que estão na mesma competição. A A3 importa o PDF; a TNT entra sem PDF, escolhe
+o clube dela numa lista e recebe só as inscrições dele. Quem sobe o resultado
+oficial sobe para todas.
+
+### Dois documentos, duas naturezas
+
+| Documento | O que guarda | Quem lê |
+|---|---|---|
+| `meet_<16 hex>` | o OFICIAL: balizamento de todos os clubes, programação, horário, pontuação, resultado | membro aprovado de equipe participante; técnico aprovado de qualquer equipe (para decidir entrar) |
+| `eq_<slug>_cmp_<id>` | o da EQUIPE: inscritos do clube, tempos de beira de piscina, observações. Ganha `meetId`, `clube`, `meetResEm` | membro aprovado da equipe |
+| `meetidx` | lista das competições compartilhadas (este ano e o anterior), para achar sem o PDF | técnico aprovado |
+
+### ⚠️ O id nasce do conteúdo
+
+É um resumo de 64 bits das datas, do local e da lista de provas do
+balizamento. Duas equipes que sobem o MESMO arquivo caem no MESMO documento sem
+precisar se conhecer — e sem o app precisar listar a coleção, que as regras
+fecharam. Local com outra caixa ou outro espaçamento não separa a competição.
+
+### ⚠️ O que o documento compartilhado NÃO leva
+
+O ano de nascimento. Vira faixa (“45+”) na hora de montar, e o campo some. O
+balizamento tem centenas de pessoas que nunca usaram o app; a faixa é o que a
+competição usa. Nome e clube vão, porque são o próprio balizamento — documento
+que a federação publica — e é por eles que cada equipe acha a sua parte.
+
+### Quem pode o quê (regras, com teste)
+
+- **Criar**: técnico aprovado, assinado por ele, só com a equipe dele dentro.
+- **Alterar**: técnico aprovado. A lista de equipes **só cresce**, e **só com a
+  equipe de quem grava** — entrar é gravar. O dono não muda. Sem a segunda
+  trava, um técnico abriria a leitura para uma equipe que não pediu.
+- **Apagar**: quem criou (o administrador sempre pode).
+- **Atleta** de equipe participante lê; não altera. Pendente não lê.
+
+18 casos no emulador (M1–M18), rodando no GitHub a cada mudança em `firebase/`.
+
+### O que cada equipe faz com ele
+
+- **Horário e pontuação** são UM para todos: quem ajusta, ajusta para todas as
+  equipes, e a tela avisa “compartilhados com N equipe(s)”.
+- **Resultado oficial**: a equipe que sobe o PDF grava o arquivo inteiro no
+  compartilhado. Cada equipe, ao abrir a competição, puxa a parte do próprio
+  clube. É idempotente e vai por transação: três celulares abrindo juntos não
+  se atrapalham, e abrir de novo não reincorpora.
+- Se o documento passar do teto, as **passagens** saem primeiro — tempo final e
+  colocação são o que todas as equipes usam.
+
+### ⚠️ Funciona antes de a regra ser publicada
+
+Sem a regra nova, o Firestore recusa `meet_*`. O app percebe, liga
+`S.meetOff`, e volta calado ao comportamento da v2.22: cada equipe com a sua
+competição. Não aparece “Falha ao salvar” para ninguém — por isso o
+compartilhado não usa `transacao`, que nesse caso regravaria pelo caminho
+antigo e avisaria. O administrador vê, em Lançar tempos, que a fase 2 está
+desligada e por quê.
+
+Publicar a regra liga a fase 2 sem precisar de outra versão do app.
+
+### Limites conhecidos
+
+- Só o formato **SGE** cria competição compartilhada; HY-TEK e ABMN seguem por
+  equipe.
+- Competição importada antes da v2.23 passa a compartilhar quando o técnico
+  **reenvia o balizamento**.
+- Apagar a competição da equipe não a tira do compartilhado (a regra não deixa
+  ninguém sair da lista).

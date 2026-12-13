@@ -56,7 +56,11 @@ saúde; o 6 e o 7 são a escalada de privilégio que motivou toda a correção.
 
 ---
 
-## B. Suíte automatizada (precisa de Node)
+## B. Suíte automatizada
+
+**Ela roda sozinha no GitHub** (`.github/workflows/regras.yml`) a cada mudança em `firebase/`, no emulador, numa máquina do próprio GitHub. Não toca o Firebase de verdade e não usa segredo. O resultado fica em *Actions › regras do Firestore*. É o caminho normal desde a v2.23: a máquina de trabalho não tem Node nem Java 21, e a suíte ficou sem rodar por isso.
+
+Para rodar localmente, com Node 22 e Java 21 instalados:
 
 Na pasta `firebase`:
 
