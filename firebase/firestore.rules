@@ -16,6 +16,11 @@ rules_version = '2';
 // INTEIRA, o que estas regras negam (ver varrerKv no index.html).
 // Rollback: republicar `firestore.rules.v1-rollback` (versão anterior) — 30 segundos.
 //
+// v2.23 (competição compartilhada, `meet_*` e `meetidx`): pode ser publicada
+// antes OU depois do app v2.23. Sem ela, o app recua sozinho para a v2.22;
+// com ela e app antigo, ninguém escreve meet_* e nada muda. Conferir antes
+// que o workflow “regras do Firestore” do GitHub passou neste conteúdo.
+//
 // O QUE MUDA
 //   Antes: qualquer pessoa logada lia, alterava e APAGAVA tudo que não fosse
 //          pro_*. Como o cadastro é aberto, isso valia para qualquer um.
@@ -284,8 +289,30 @@ service cloud.firestore {
                                 && request.resource.data.dono == meuUid(); }
       function ehOutro() { return !ehPro() && !ehTreinoPessoal() && !ehU() && !ehEq() && !ehTime()
         && !ehDespedida() && !ehGarmin() && !ehPedido() && !ehVinculo() && !ehConexao()
-        && !ehFila() && !ehSaida(); }
+        && !ehFila() && !ehSaida() && !ehMeet() && !ehMeetIdx(); }
       function ehCatalogo() { return chave == 'dev_equipes'; }
+
+      // ── Competição compartilhada entre equipes (v2.23) ─────────────────────
+      // Um balizamento e um resultado oficial servem todas as equipes do app que
+      // estão na mesma competição. É o ÚNICO documento lido por membros de mais
+      // de uma equipe — por isso quem participa é um campo ESPELHADO (`equipes`),
+      // que a regra enxerga, e não algo dentro de `v`, que ela não enxerga.
+      //
+      // O conteúdo é o balizamento e o resultado oficiais, que a federação
+      // publica. As anotações de cada equipe (tempo de beira de piscina,
+      // observação) continuam em eq_<slug>_cmp_*, fechadas para a equipe.
+      function ehMeet()    { return chave.matches('meet_[a-f0-9]{16}'); }
+      function ehMeetIdx() { return chave == 'meetidx'; }
+      // técnico aprovado de ALGUMA equipe: precisa ler uma competição em que
+      // ainda não está, para decidir entrar nela.
+      function tecnicoAprovado() {
+        return aprovado() && minhaEq() != null && meuDoc().perfil == 'tecnico';
+      }
+      function participoDoMeet() {
+        return aprovado() && minhaEq() != null
+          && resource.data.get('equipes', []) is list
+          && minhaEq() in resource.data.get('equipes', []);
+      }
 
       // Documento da equipe em si (eq_<slug>, um único "_"). Precisa ser legível
       // por qualquer logado: no CADASTRO o app confere se a equipe existe antes
@@ -333,7 +360,11 @@ service cloud.firestore {
         || ( ehEq() && ( ehDev() || ( aprovado() && resource.data.equipe == minhaEq() ) ) )
         || ( ehGarmin() && ehMeuGarmin() )
         || ( ehVinculo() && ehMeuVinculo() )
-        || ( ehCatalogo() && logado() );
+        || ( ehCatalogo() && logado() )
+        // competição compartilhada: quem participa lê; técnico de qualquer
+        // equipe lê para decidir entrar. O índice delas, só técnico.
+        || ( ehMeet() && ( participoDoMeet() || tecnicoAprovado() ) )
+        || ( ehMeetIdx() && tecnicoAprovado() );
 
       // ──────────────────────── CRIAÇÃO ─────────────────────────
       allow create: if
@@ -367,6 +398,12 @@ service cloud.firestore {
         // criar, nunca ler nem editar: ninguém varre a lista de quem saiu.
         || ( ehDespedida() && chave == 'despedida_' + meuUid()
              && request.resource.data.dono == meuUid() )
+        // a competição compartilhada nasce de um técnico aprovado, assinada
+        // por ele e só com a equipe dele dentro
+        || ( ehMeet() && tecnicoAprovado()
+             && request.resource.data.dono == meuUid()
+             && request.resource.data.equipes == [minhaEq()] )
+        || ( ehMeetIdx() && tecnicoAprovado() )
         || ( ehOutro() && ehAdmin() );
 
       // ─────────────────────── ATUALIZAÇÃO ──────────────────────
@@ -405,6 +442,20 @@ service cloud.firestore {
         || ( ehTime() && ehMeuTime() && resource.data.dono == meuUid()
              && request.resource.data.dono == meuUid() && naoMexeEm('dono')
              && naoMexeEm('categoria') )
+        // ⚠️ NINGUÉM TIRA EQUIPE DA COMPETIÇÃO, E NINGUÉM PÕE A DOS OUTROS. A
+        // lista só cresce, e só com a equipe de quem grava: entrar é gravar.
+        // O dono não muda. Técnico de fora entra; não expulsa ninguém e não
+        // abre a leitura para uma equipe que não pediu.
+        || ( ehMeet() && tecnicoAprovado()
+             && naoMexeEm('dono')
+             && request.resource.data.equipes is list
+             && request.resource.data.equipes.size() <= 50
+             && request.resource.data.equipes.hasAll(resource.data.get('equipes', []))
+             && request.resource.data.equipes.toSet()
+                  .difference(resource.data.get('equipes', []).toSet())
+                  .hasOnly([minhaEq()])
+             && minhaEq() in request.resource.data.equipes )
+        || ( ehMeetIdx() && tecnicoAprovado() )
         || ( ehOutro() && ehAdmin() );
 
       // ───────────────────────── EXCLUSÃO ───────────────────────
@@ -419,6 +470,9 @@ service cloud.firestore {
         || ( ehEq() && meuPerf() )
         || ( ehEq() && tecnicoDe(resource.data.equipe) )
         || ( ehTime() && ehMeuTime() && resource.data.dono == meuUid() )
+        // apagar tira a programação de TODAS as equipes: só quem criou (o
+        // administrador está no primeiro ramo)
+        || ( ehMeet() && logado() && resource.data.dono == meuUid() )
         || ( ehOutro() && ehAdmin() );
     }
   }

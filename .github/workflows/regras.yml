@@ -1,0 +1,37 @@
+# Roda a suíte de regras do Firestore no emulador, numa máquina do GitHub.
+#
+# Por que aqui e não no computador de quem desenvolve: a máquina de trabalho
+# não tem Node nem Java 21, e a suíte nunca tinha rodado nela. Regra de
+# segurança que não roda em teste é regra que só se descobre errada em
+# produção. Nada disto toca o Firebase de verdade: é o emulador, com um
+# projeto de mentira, e nenhum segredo é usado.
+name: regras do Firestore
+
+on:
+  push:
+    paths: ['firebase/**', '.github/workflows/regras.yml']
+  pull_request:
+    paths: ['firebase/**', '.github/workflows/regras.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emulador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: firebase
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npx --yes firebase-tools@latest emulators:exec --only firestore --project parcial-regras-test --config firebase.test.json "npm run test:rules"

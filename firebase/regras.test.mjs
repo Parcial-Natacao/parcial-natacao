@@ -5,7 +5,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 
 const PROJECT_ID = 'parcial-regras-test';
 const ADMIN_EMAIL = 'barbato.bruno@gmail.com';
@@ -47,6 +47,10 @@ const dadosBase = {
   'pt_UID_PRO_idx': { v: '[]', dono: 'UID_PRO', donoEmail: null, equipe: null, perfil: null, aprovado: null },
   'pt_UID_PRO_t1': { v: '{}', dono: 'UID_PRO', donoEmail: null, equipe: null, perfil: null, aprovado: null },
   'time_UID_OUTRO': timePublico({ uid: 'UID_OUTRO', nome: 'Equipe do Outro' }),
+  // competição compartilhada (v2.23)
+  'u_tecnico-b@x.com': perfil({ uid: 'UID_TEC_B', email: 'tecnico-b@x.com', equipe: 'b', tipo: 'tecnico' }),
+  'meet_0123456789abcdef': { v: '{}', dono: 'UID_TECNICO', equipes: ['a3'] },
+  'meetidx': { v: '[]' },
 };
 
 const banco = (uid, email) => env.authenticatedContext(uid, { email }).firestore();
@@ -294,5 +298,69 @@ describe('regras do PARCIAL', () => {
     await assertFails(setDoc(kv(db, 'pro_UID_VITIMA_bk0'), {
       v: '{}', dono: 'UID_OUTRO', donoEmail: null, equipe: null, perfil: null, aprovado: null,
     }));
+  });
+});
+
+describe('competição compartilhada entre equipes (v2.23)', () => {
+  const M = 'meet_0123456789abcdef';
+  const novo = (equipes, dono) => ({ v: '{}', dono, equipes });
+
+  test('M1. técnico da equipe participante lê', async () => {
+    await assertSucceeds(getDoc(kv(banco('UID_TECNICO', 'tecnico@x.com'), M)));
+  });
+  test('M2. atleta aprovado da equipe participante lê', async () => {
+    await assertSucceeds(getDoc(kv(banco('UID_ATLETA', 'atleta@x.com'), M)));
+  });
+  test('M3. pendente da equipe participante NÃO lê', async () => {
+    await assertFails(getDoc(kv(banco('UID_PENDENTE', 'pendente@x.com'), M)));
+  });
+  test('M4. atleta de equipe de fora NÃO lê', async () => {
+    await assertFails(getDoc(kv(banco('UID_OUTRO', 'outro@x.com'), M)));
+  });
+  test('M5. técnico de equipe de fora lê, para decidir entrar', async () => {
+    await assertSucceeds(getDoc(kv(banco('UID_TEC_B', 'tecnico-b@x.com'), M)));
+  });
+  test('M6. técnico de fora entra acrescentando a própria equipe', async () => {
+    await assertSucceeds(setDoc(kv(banco('UID_TEC_B', 'tecnico-b@x.com'), M), novo(['a3', 'b'], 'UID_TECNICO')));
+  });
+  test('M7. ninguém tira equipe da lista', async () => {
+    await assertFails(setDoc(kv(banco('UID_TEC_B', 'tecnico-b@x.com'), M), novo(['b'], 'UID_TECNICO')));
+  });
+  test('M8. ninguém põe a equipe dos outros', async () => {
+    await assertFails(setDoc(kv(banco('UID_TEC_B', 'tecnico-b@x.com'), M), novo(['a3', 'b', 'c'], 'UID_TECNICO')));
+  });
+  test('M9. o dono não muda', async () => {
+    await assertFails(setDoc(kv(banco('UID_TEC_B', 'tecnico-b@x.com'), M), novo(['a3', 'b'], 'UID_TEC_B')));
+  });
+  test('M10. técnico aprovado cria, assinado e só com a própria equipe', async () => {
+    await assertSucceeds(setDoc(kv(banco('UID_TECNICO', 'tecnico@x.com'), 'meet_fedcba9876543210'), novo(['a3'], 'UID_TECNICO')));
+  });
+  test('M11. não cria em nome de outra equipe', async () => {
+    await assertFails(setDoc(kv(banco('UID_TECNICO', 'tecnico@x.com'), 'meet_fedcba9876543210'), novo(['b'], 'UID_TECNICO')));
+  });
+  test('M12. não cria assinado por outra pessoa', async () => {
+    await assertFails(setDoc(kv(banco('UID_TECNICO', 'tecnico@x.com'), 'meet_fedcba9876543210'), novo(['a3'], 'UID_TEC_B')));
+  });
+  test('M13. PRO não cria nem altera', async () => {
+    await assertFails(setDoc(kv(banco('UID_PRO', 'pro@x.com'), 'meet_fedcba9876543210'), novo(['a3'], 'UID_PRO')));
+    await assertFails(setDoc(kv(banco('UID_PRO', 'pro@x.com'), M), novo(['a3'], 'UID_TECNICO')));
+  });
+  test('M14. atleta participante não altera', async () => {
+    await assertFails(setDoc(kv(banco('UID_ATLETA', 'atleta@x.com'), M), novo(['a3'], 'UID_TECNICO')));
+  });
+  test('M15. técnico pendente não cria', async () => {
+    await assertFails(setDoc(kv(banco('UID_DONO_PENDENTE', 'dono-pendente@x.com'), 'meet_fedcba9876543210'), novo(['falsa'], 'UID_DONO_PENDENTE')));
+  });
+  test('M16. chave fora do formato não é competição compartilhada', async () => {
+    await assertFails(setDoc(kv(banco('UID_TECNICO', 'tecnico@x.com'), 'meet_QUALQUER'), novo(['a3'], 'UID_TECNICO')));
+  });
+  test('M17. índice: técnico lê e grava, atleta não lê', async () => {
+    await assertSucceeds(getDoc(kv(banco('UID_TEC_B', 'tecnico-b@x.com'), 'meetidx')));
+    await assertSucceeds(setDoc(kv(banco('UID_TEC_B', 'tecnico-b@x.com'), 'meetidx'), { v: '[]' }));
+    await assertFails(getDoc(kv(banco('UID_ATLETA', 'atleta@x.com'), 'meetidx')));
+  });
+  test('M18. só quem criou apaga', async () => {
+    await assertFails(deleteDoc(kv(banco('UID_TEC_B', 'tecnico-b@x.com'), M)));
+    await assertSucceeds(deleteDoc(kv(banco('UID_TECNICO', 'tecnico@x.com'), M)));
   });
 });
