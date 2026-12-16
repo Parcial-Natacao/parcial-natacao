@@ -695,6 +695,8 @@ button.lnk{background:none;border:0;padding:0;margin:0;min-height:0;color:inheri
 .btnlink.out{background:var(--card);color:var(--ink)}
 .destin{display:flex;align-items:center;gap:11px;padding:11px 2px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink)}
 .hide{display:none!important}
+.rodape-publico{text-align:center;font-size:12px;color:var(--ink-3);margin:22px 0 calc(18px + var(--sab))}
+.rodape-publico a{color:var(--ink-2)}
 /* apresentação pública */
 .lp-hero{text-align:center;padding:22px 0 4px}
 .lp-hero h1{font-size:28px;line-height:1.15;margin:16px 0 8px}
@@ -2795,6 +2797,14 @@ const LP_COMPARA=[
   ['Registro de treinos',1,1],['Competições da equipe',1,1],['Tempos e marcas pessoais',0,1],
   ['Garmin (VFC, sono, prontidão)',0,1],['Saúde e check-in diário',0,1],['Relatório de análise',0,1]];
 function irCriarContaComo(k){ S.perfilEscolhido=k; S.pedePerfil=false; irCriarConta(); }
+/* ⚠️ OS LINKS LEGAIS APARECEM ANTES DE QUALQUER DADO SER PEDIDO. A
+   Privacidade só surgia na etapa 3 do cadastro — depois de nascimento,
+   WhatsApp e CPF já digitados. */
+function rodapePublico(){
+  return `<footer class="rodape-publico">
+    <a href="./privacidade.html" target="_blank" rel="noopener">Privacidade</a> ·
+    <a href="./termos.html" target="_blank" rel="noopener">Termos de uso</a></footer>`;
+}
 function telaApresentacao(){
   return`
   <div class="lp-hero">
@@ -3018,11 +3028,17 @@ function telaCadastro(){
          O `max` já barra no seletor do aparelho; a nota explica o porquê. */''}
     <div class="grid2">
       <div class="field"><label for="cdNasc">Data de nascimento</label><input id="cdNasc" value="${esc(CAD.nascimento||'')}" type="date" max="${dataMaxNascimento()}">
-        <div class="xs muted" style="margin-top:5px">O cadastro é para <b>maiores de ${IDADE_MINIMA} anos</b>. Menor de idade só com o responsável — fale com o administrador.</div></div>
+        <div class="xs muted" style="margin-top:5px">O cadastro é para <b>maiores de ${IDADE_MINIMA} anos</b>. Menor de idade só com o responsável — fale com o administrador.${info('Por que a data de nascimento',
+          `Para confirmar a idade mínima do cadastro e para calcular a sua faixa etária nas provas, que é por onde a natação master classifica e pontua.`
+          +`<br><br>A data não aparece publicamente.`)}</div></div>
       <div class="field"><label for="cdTel">WhatsApp${telefoneObrigatorio(p)?'':' <span class="muted">(opcional)</span>'}</label><input id="cdTel" value="${esc(CAD.telefone||'')}" type="tel" inputmode="tel" autocomplete="tel" placeholder="(67) 99999-9999">
         <div class="xs muted" style="margin-top:5px">Não exibimos seu número${info('Para que serve o WhatsApp',ajudaWhatsApp(p))}</div></div>
     </div>
-    ${atleta?`<div class="field"><label for="cdCpf">CPF <span class="muted">(opcional)</span></label><input id="cdCpf" value="${esc(CAD.cpf||'')}" inputmode="numeric" placeholder="000.000.000-00"></div>`:''}
+    ${atleta?`<div class="field"><label for="cdCpf">CPF <span class="muted">(opcional)</span></label><input id="cdCpf" value="${esc(CAD.cpf||'')}" inputmode="numeric" placeholder="000.000.000-00">
+      <div class="xs muted" style="margin-top:5px">Só se a sua equipe pediu${info('Por que o CPF',
+        `Para a sua equipe liberar o seu acesso sem precisar aprovar à mão: o técnico cadastra o CPF antes, e quando você cria a conta o app reconhece.`
+        +`<br><br>Sem equipe, ou se o técnico vai aprovar você pela lista, deixe em branco.`
+        +`<br><br>O técnico da sua equipe vê o número — é ele quem cadastra a liberação. Ele não aparece publicamente.`)}</div></div>`:''}
     ${p!=='tecnico'?`<div class="field"><label>Onde você compete</label><div class="opt"><button type="button" id="tpA" class="${TIPO==='piscina'?'on':''}" onclick="selTipo('piscina')">Piscina</button><button type="button" id="tpB" class="${TIPO==='aguas'?'on':''}" onclick="selTipo('aguas')">Águas abertas</button></div></div>`:''}`;
   const confirmar=`<div class="cad-resumo"><b>${esc(CAD.nome||'Novo usuário')}</b><span>${esc(CAD.email||'')}</span><span>${CAD.semEquipe?'Sem equipe por enquanto':esc(nomeEquipeExib(CAD.equipe||''))} · ${titulo}</span></div>
     <div class="grid2">
@@ -3688,7 +3704,8 @@ function renderInterno(){
   document.body.classList.remove('t-escura'); document.body.style.background='';
   if(!S.u){
     hdr.classList.add('hide');nav.classList.add('hide');
-    app.innerHTML={apresentacao:telaApresentacao,entrada:telaEntrada,login:telaLogin,cadastro:telaCadastro,reset:telaReset,verificar:telaVerificarEmail}[S.vista]();
+    app.innerHTML={apresentacao:telaApresentacao,entrada:telaEntrada,login:telaLogin,cadastro:telaCadastro,reset:telaReset,verificar:telaVerificarEmail}[S.vista]()
+      +rodapePublico();
     return;
   }
   /* Só o técnico depende da aprovação administrativa. Atleta e PRO continuam
@@ -7053,6 +7070,22 @@ teste('cadastro','a apresentação mostra os três perfis, compara atleta e PRO,
     a.eq(S.vista,'cadastro','o botão do card leva direto ao cadastro');
     a.eq(S.perfilEscolhido,'pro','já com o perfil escolhido');
   } finally { [S.vista,S.u,S.perfilEscolhido]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
+teste('cadastro','toda tela pública mostra Privacidade e Termos, e cada dado sensível diz por quê',a=>{
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
+  try{
+    S.u=null; CAD={};
+    for(const v of ['apresentacao','entrada','login','cadastro']){
+      S.vista=v; S.perfilEscolhido='atleta'; CAD_PASSO=1; render();
+      const h=document.getElementById('app').innerHTML;
+      a.ok(/privacidade\.html/.test(h)&&/termos\.html/.test(h),'“'+v+'” tem os dois links');
+    }
+    S.vista='cadastro'; S.perfilEscolhido='atleta'; CAD_PASSO=2; render();
+    const h=document.getElementById('app').innerHTML;
+    a.ok(/Por que a data de nascimento/.test(h),'nascimento explica por quê');
+    a.ok(/Por que o CPF/.test(h),'CPF explica por quê');
+    a.ok(/Para que serve o WhatsApp/.test(h),'WhatsApp explica por quê');
+  } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
 });
 teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
   const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];

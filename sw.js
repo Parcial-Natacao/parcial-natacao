@@ -33,7 +33,7 @@ const CACHE  = 'meros360-' + VERSAO;
    para resgatar dados sobrescritos, e precisa ser sempre a versão do servidor
    — uma cópia velha dela atrapalharia exatamente quem mais precisa. Ela é
    servida pela regra de documento (rede primeiro) como qualquer página. */
-const ESSENCIAIS = ['./', './index.html', './manifest.webmanifest', './privacidade.html',
+const ESSENCIAIS = ['./', './index.html', './manifest.webmanifest', './privacidade.html', './termos.html',
                     './persistencia-segura.js?v=v2.18.1', './inicio-e-grupos.js?v=v2.18.1',
                     './icone-m360-192.png', './icone-m360-512.png', './icone-m360-180.png',
                     './logo-m360.png', './logo-m360-claro.png'];
