@@ -890,8 +890,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.6"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.6"></script>
+<script src="./persistencia-segura.js?v=v2.25.7"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.7"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -912,7 +912,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.6';
+const VER='v2.25.7';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -4894,7 +4894,9 @@ function telaTreinoDetalhe(){
          são somente leitura porque não há o que digitar: ou o relógio mediu,
          ou fica o traço. */''}
     <div class="grid2">
-      ${[['FC média',s.fc,'bpm'],['FC máxima',s.fcMax,'bpm'],['Calorias',s.kcal,'kcal'],['SWOLF médio',s.swolf,'']].map(([r,v,u])=>
+      ${/* sem SWOLF: o resumo de atividade da Garmin não o envia, e campo que
+           fica sempre vazio não informa nada (decisão do Bruno, 16/12) */''}
+      ${[['FC média',s.fc,'bpm'],['FC máxima',s.fcMax,'bpm'],['Calorias',s.kcal,'kcal']].map(([r,v,u])=>
         `<div class="field"><label>${r}${u?` <span class="xs muted">${u}</span>`:''}</label>
           <input class="campo-relogio" value="${v!=null?v:''}" placeholder="—" readonly tabindex="-1" aria-readonly="true" title="medido pelo relógio"></div>`).join('')}
     </div>
@@ -7438,7 +7440,7 @@ teste('saúde','compartilhar o contato de um profissional pelo WhatsApp',a=>{
   const t=decodeURIComponent(l.split('text=')[1]);
   a.ok(/Dra\. Ana Exemplo/.test(t)&&/Nutricionista/.test(t)&&/\(67\) 99999-0000/.test(t)&&/Rua A, 10/.test(t),'com nome, especialidade, telefone e endereço');
 });
-teste('treino','duração do relógio em h:mm:ss; FC máxima e SWOLF entram na sessão',a=>{
+teste('treino','duração do relógio em h:mm:ss; FC máxima entra na sessão; sem SWOLF',a=>{
   a.eq(duracaoHMS(63+25/60),'1:03:25','uma hora, três minutos e 25 segundos');
   a.eq(duracaoHMS(52+10/60),'0:52:10','abaixo de uma hora continua com a hora');
   a.quase(durMin('1:03:25'),63+25/60,0.01,'e o que se digita volta para minutos');
@@ -7452,7 +7454,7 @@ teste('treino','duração do relógio em h:mm:ss; FC máxima e SWOLF entram na s
     const s=sessaoDoTreino({id:'t',data:h,sessao:{}},'UA');
     a.quase(s.dur,60.5,0.01,'a duração guarda os segundos');
     a.eq(s.fcMax,161,'FC máxima é a maior das atividades');
-    a.eq(s.swolf,Math.round((38*40.5+44*20)/60.5),'SWOLF médio ponderado pela duração');
+    a.ok(!('swolf' in s),'SWOLF não existe na sessão');
     a.eq(s.kcal,600,'calorias somam');
   } finally { [S.u,S.pro]=bk; }
 });
@@ -18045,7 +18047,7 @@ function tipoSecoDoRelogio(t){
    técnico alimentaria a sessão do atleta. */
 function sessaoDoTreino(t,atId){
   const s=(t&&t.sessao&&t.sessao[atId])||{};
-  const out={rpe:s.rpe!=null?s.rpe:null,dur:s.dur!=null?s.dur:null,fc:null,kcal:null,fcMax:null,swolf:null,
+  const out={rpe:s.rpe!=null?s.rpe:null,dur:s.dur!=null?s.dur:null,fc:null,kcal:null,fcMax:null,
     durDoRelogio:false,fcDoRelogio:false,kcalDoRelogio:false};
   if(!S.u||atId!==S.u.id||!t||!t.data)return out;
   const rec=((S.pro&&S.pro.garmin)||[]).find(x=>x&&x.data===t.data);
@@ -18057,8 +18059,6 @@ function sessaoDoTreino(t,atId){
     if(m>0){ out.dur=+m.toFixed(2); out.durDoRelogio=true; } }
   const mx=nados.filter(x=>x.fcMax!=null);
   if(mx.length)out.fcMax=Math.max(...mx.map(x=>x.fcMax));
-  const sw=nados.filter(x=>x.swolf!=null);
-  if(sw.length){ const tot=sw.reduce((a,x)=>a+x.min,0); out.swolf=Math.round(sw.reduce((a,x)=>a+x.swolf*x.min,0)/tot); }
   const cf=nados.filter(x=>x.fc!=null);
   if(cf.length){ const tot=cf.reduce((a,x)=>a+x.min,0);
     out.fc=Math.round(cf.reduce((a,x)=>a+x.fc*x.min,0)/tot); out.fcDoRelogio=true; }
@@ -20266,11 +20266,9 @@ async function importarGarmin(raw,silencioso,ctx){
                            :`${dia}|${o.activityType}|${Math.round(min)}|${Math.round(o.distance||0)}`);
         const at={k:String(k),tipo:o.activityType,min:+min.toFixed(1),origem:'garmin'};
         if(fcAt!=null)at.fc=Math.round(fcAt);
-        /* FC máxima e SWOLF médio: só o que o relógio mediu, sem estimar */
+        /* FC máxima: só o que o relógio mediu, sem estimar */
         const fcMx=o.maxHR??o.maxHr??o.maxHeartRate;
         if(fcMx!=null&&fcMx>0)at.fcMax=Math.round(fcMx);
-        const sw=o.avgSwolf??o.averageSwolf;
-        if(sw!=null&&sw>0)at.swolf=Math.round(sw);
         if(o.distance!=null)at.dist=Math.round(o.distance);
         g.ativs=[...(g.ativs||[]).filter(x=>x.k!==at.k),at];
         derivarTotaisDoDia(g);
