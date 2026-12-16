@@ -24,6 +24,10 @@
 body{margin:0;background:var(--papel);color:var(--tinta);
   font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   -webkit-text-size-adjust:100%}
+.fechar{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:9;width:40px;height:40px;
+  border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;
+  text-decoration:none;color:var(--tinta);background:var(--cartao);border:1px solid var(--linha-forte);
+  box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .wrap{max-width:760px;margin:0 auto;padding:28px 16px 64px}
 header{border-bottom:2px solid var(--tinta);padding-bottom:14px;margin-bottom:8px}
 .marca{font-weight:800;letter-spacing:.14em;font-size:13px;color:var(--tinta2);text-transform:uppercase}
@@ -50,10 +54,21 @@ ul{padding-left:22px}
 </style>
 </head>
 <body>
+<a class="fechar" href="./" aria-label="Fechar e voltar ao app" onclick="return fecharPagina()">&#x2715;</a>
+<script>
+/* Aberta pelo app numa aba nova: fecha a aba. Aberta por link na mesma aba:
+   volta. Aberta direto (link compartilhado): segue o href e cai no app. */
+function fecharPagina(){
+  if(history.length>1&&document.referrer.indexOf(location.origin)===0){history.back();return false}
+  window.close();
+  setTimeout(function(){location.href='./'},200);
+  return false;
+}
+</script>
 <div class="wrap">
 
 <header>
-  <div class="marca">Meros360 · Swim Performance &amp; Analytics</div>
+  <div class="marca">Meros360</div>
   <h1>Política de Privacidade</h1>
   <p class="sub">Versão 1.2 · atualizada em 15 de dezembro de 2026</p>
 </header>
@@ -71,8 +86,8 @@ ul{padding-left:22px}
 (Lei nº 13.709/2018), é <b>Bruno Barbato de Macedo</b>, pessoa física, responsável pelo
 desenvolvimento e pela operação do aplicativo Meros360.</p>
 <p><b>Contato para assuntos de privacidade:</b>
-<a href="mailto:barbato.bruno@gmail.com">barbato.bruno@gmail.com</a>. É o mesmo endereço
-para exercer qualquer um dos direitos descritos na seção 7.</p>
+<a href="mailto:contato@meros360.com">contato@meros360.com</a>. É o mesmo endereço
+para exercer qualquer um dos direitos descritos na seção 8.</p>
 
 <h2>2. O que o aplicativo coleta, e para quê</h2>
 <p>O Meros360 coleta apenas o que você — ou o seu técnico — digita ou importa. Não há coleta
@@ -210,7 +225,7 @@ armazenada pelo aplicativo</b>.</p>
 sincronização posterior. Em aparelho compartilhado, use contas do sistema separadas
 e não limpe os dados do site antes de sincronizar ou exportar pendências.</p>
 <p>Os dados são mantidos <b>enquanto a sua conta existir</b>. Pedida a exclusão, eles são
-apagados conforme a seção 7. Registros que a lei obrigue a conservar podem ser mantidos pelo
+apagados conforme a seção 8. Registros que a lei obrigue a conservar podem ser mantidos pelo
 prazo legal, de forma isolada.</p>
 
 <h2>6. Dados do seu relógio (Garmin e outros fabricantes)</h2>
@@ -273,7 +288,7 @@ porque eles não existem neste aplicativo.</p>
 da tela. O aplicativo lista o que será apagado, pede que você digite <code>APAGAR</code> e
 confirma a sua senha. A exclusão é <b>imediata e irreversível</b>.</p>
 <p><b>Sem acesso ao aplicativo?</b> Escreva para
-<a href="mailto:barbato.bruno@gmail.com?subject=Exclus%C3%A3o%20de%20conta%20%E2%80%94%20Meros360">barbato.bruno@gmail.com</a>
+<a href="mailto:contato@meros360.com?subject=Exclus%C3%A3o%20de%20conta%20%E2%80%94%20Meros360">contato@meros360.com</a>
 a partir do e-mail cadastrado, com o assunto <i>Exclusão de conta</i>. A exclusão é feita em
 <b>até 15 dias</b>.</p>
 
@@ -332,10 +347,10 @@ histórico de alterações fica público no repositório do projeto.</p>
 <a href="https://www.gov.br/anpd" rel="noopener">gov.br/anpd</a>.</p>
 
 <footer>
-  Meros360 · Swim Performance &amp; Analytics · Política de Privacidade versão 1.2 ·
+  Meros360 · Política de Privacidade versão 1.2 ·
   15 de dezembro de 2026<br>
   Controlador: Bruno Barbato de Macedo ·
-  <a href="mailto:barbato.bruno@gmail.com">barbato.bruno@gmail.com</a>
+  <a href="mailto:contato@meros360.com">contato@meros360.com</a>
 </footer>
 
 </div>
