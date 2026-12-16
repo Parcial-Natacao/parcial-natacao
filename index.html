@@ -695,6 +695,15 @@ button.lnk{background:none;border:0;padding:0;margin:0;min-height:0;color:inheri
 .btnlink.out{background:var(--card);color:var(--ink)}
 .destin{display:flex;align-items:center;gap:11px;padding:11px 2px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink)}
 .hide{display:none!important}
+/* apresentação pública */
+.lp-hero{text-align:center;padding:22px 0 4px}
+.lp-hero h1{font-size:28px;line-height:1.15;margin:16px 0 8px}
+.lp-hero p{max-width:34em;margin:0 auto}
+.lp-perfil h3{margin:0 0 2px}
+.lp-perfil ul{margin:10px 0 12px;padding-left:18px;line-height:1.5}
+.compara{width:100%;border-collapse:collapse;font-size:14px}
+.compara th,.compara td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+.compara .c{text-align:center;width:64px}
 /* tela de carregamento (HTML estático do #app, até o primeiro render) */
 .carregando-app{min-height:72vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
 .carregando-app .marca-img{width:min(220px,60vw);height:auto}
@@ -1576,7 +1585,7 @@ const kTok=t=>`tok_${t}`;
 
 /* ---------- estado ---------- */
 const S={
-  vista:'entrada', perfilEscolhido:null, u:null, eq:null,
+  vista:'apresentacao', perfilEscolhido:null, u:null, eq:null,
   aba:'treinos', sub:null, treino:null, tridx:[], cidx:[], comp:null,
   provaSel:null, atletaSel:null, pro:null, elenco:[], libs:[],
   escrevendo:false, selMulti:[], filtroNivel:'todos'
@@ -1606,7 +1615,7 @@ async function voltar(){
   const f=S.pilha.pop();
   if(!f){
     if(S.u)return toast('Você já está no início');
-    S.vista='entrada'; S.perfilEscolhido=null; return render();
+    S.vista='apresentacao'; S.perfilEscolhido=null; return render();
   }
   S.vista=f.vista; S.perfilEscolhido=f.perfil; S.aba=f.aba; S.sub=f.sub;
   S.atletaSel=f.atletaSel; S.provaSel=f.provaSel; S.editando=false;
@@ -2763,6 +2772,55 @@ async function guardarVersaoDoDia(){
 /* =====================================================================
    TELAS DE ENTRADA
    ===================================================================== */
+/* ⚠️ A APRESENTAÇÃO DESCREVE O QUE EXISTE, NÃO O QUE ESTÁ PLANEJADO. Cada
+   linha abaixo corresponde a uma aba que o perfil abre hoje (ver o `mapa` de
+   renderInterno). Quando a Saúde passar a ser de todos, a tabela muda junto —
+   antes disso ela continua marcada só no PRO. Preço não aparece: ainda não há
+   plano definido, e inventar valor seria pior que não ter a seção. */
+const LP_PERFIS=[
+  ['atleta','Atleta','Para quem nada por saúde ou lazer.',[
+    'Registrar os treinos de forma simples, no calendário',
+    'Ver as competições da equipe: programação, horário previsto e resultado',
+    'Receber os treinos do técnico, se você treina com um']],
+  ['pro','Atleta PRO','Para quem compete.',[
+    'Tudo o que o atleta tem',
+    'Todos os tempos e as marcas pessoais, prova a prova',
+    'Garmin: VFC, sono e prontidão, com o check-in do dia',
+    'Saúde e relatório de análise da sua evolução']],
+  ['tecnico','Técnico','Para quem comanda uma equipe.',[
+    'Equipe com aprovação de cada atleta',
+    'Treinos por nível, enviados para cada grupo',
+    'Competição: balizamento, cronometragem, pontos da equipe e relatório']]];
+const LP_COMPARA=[
+  ['Registro de treinos',1,1],['Competições da equipe',1,1],['Tempos e marcas pessoais',0,1],
+  ['Garmin (VFC, sono, prontidão)',0,1],['Saúde e check-in diário',0,1],['Relatório de análise',0,1]];
+function irCriarContaComo(k){ S.perfilEscolhido=k; S.pedePerfil=false; irCriarConta(); }
+function telaApresentacao(){
+  return`
+  <div class="lp-hero">
+    <div class="brand grande">${APP_MARCA}</div>
+    <div class="eyebrow" style="margin-top:4px">prancheta digital de natação</div>
+    <h1>Treino, prova e equipe no mesmo lugar.</h1>
+    <p class="muted">Para quem nada por saúde, para quem compete e para quem treina uma equipe. Você registra, acompanha a evolução e, se tiver técnico, recebe os treinos dele aqui.</p>
+    <div class="grid2" style="margin-top:16px">
+      <button class="primary" onclick="push();S.vista='entrada';render();window.scrollTo(0,0)">Criar conta</button>
+      <button onclick="push();S.vista='login';render();window.scrollTo(0,0)">Já tenho conta</button>
+    </div>
+  </div>
+  <div class="eyebrow" style="margin:24px 0 8px">o que cada perfil faz</div>
+  ${LP_PERFIS.map(([k,t,d,itens])=>`<div class="card lp-perfil">
+    <h3>${t}</h3><div class="small muted">${d}</div>
+    <ul>${itens.map(i=>`<li>${i}</li>`).join('')}</ul>
+    <button class="ghost full" onclick="irCriarContaComo('${k}')">Criar conta ${k==='atleta'?'de atleta':(k==='pro'?'PRO':'de técnico')}</button>
+    ${k==='tecnico'?'<div class="xs muted" style="margin-top:6px">A conta de técnico passa pela aprovação do administrador.</div>':''}
+  </div>`).join('')}
+  <div class="eyebrow" style="margin:24px 0 8px">atleta ou atleta PRO</div>
+  <div class="card"><table class="compara">
+    <thead><tr><th></th><th class="c">Atleta</th><th class="c">PRO</th></tr></thead>
+    <tbody>${LP_COMPARA.map(([r,a,p])=>`<tr><td>${r}</td><td class="c">${a?'<span aria-label="sim">✓</span>':'<span class="muted" aria-label="não">—</span>'}</td><td class="c">${p?'<span aria-label="sim">✓</span>':'<span class="muted" aria-label="não">—</span>'}</td></tr>`).join('')}</tbody>
+  </table></div>
+  <div style="height:16px"></div>`;
+}
 function telaEntrada(){
   return`
   <div style="height:26px"></div>
@@ -3630,7 +3688,7 @@ function renderInterno(){
   document.body.classList.remove('t-escura'); document.body.style.background='';
   if(!S.u){
     hdr.classList.add('hide');nav.classList.add('hide');
-    app.innerHTML={entrada:telaEntrada,login:telaLogin,cadastro:telaCadastro,reset:telaReset,verificar:telaVerificarEmail}[S.vista]();
+    app.innerHTML={apresentacao:telaApresentacao,entrada:telaEntrada,login:telaLogin,cadastro:telaCadastro,reset:telaReset,verificar:telaVerificarEmail}[S.vista]();
     return;
   }
   /* Só o técnico depende da aprovação administrativa. Atleta e PRO continuam
@@ -6980,6 +7038,21 @@ teste('cadastro','as telas públicas não têm texto de exemplo sem acento',a=>{
     a.ok(!/voce@|\bvoce\b/i.test(h),'nada de “voce”');
     a.ok(/placeholder="seu@email\.com"/.test(h),'o e-mail de exemplo é seu@email.com');
   } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; }
+});
+teste('cadastro','a apresentação mostra os três perfis, compara atleta e PRO, e não inventa preço',a=>{
+  const h=telaApresentacao();
+  a.ok(/Criar conta/.test(h)&&/Já tenho conta/.test(h),'as duas portas de entrada');
+  a.ok(/Atleta PRO/.test(h)&&/Técnico/.test(h),'os três perfis');
+  a.ok(/class="compara"/.test(h),'a comparação atleta × PRO');
+  a.ok(!/R\$|\/mês|grátis|gratuito/i.test(h),'nenhum preço nem promessa de gratuidade');
+  const bk=[S.vista,S.u,S.perfilEscolhido,CAD,CAD_PASSO];
+  try{
+    S.u=null; S.vista='apresentacao'; render();
+    a.ok(/o que cada perfil faz/.test(document.getElementById('app').innerHTML),'é a tela que quem chega sem conta vê');
+    irCriarContaComo('pro');
+    a.eq(S.vista,'cadastro','o botão do card leva direto ao cadastro');
+    a.eq(S.perfilEscolhido,'pro','já com o perfil escolhido');
+  } finally { [S.vista,S.u,S.perfilEscolhido]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
 });
 teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
   const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
@@ -23453,7 +23526,7 @@ registrarTestesInicioGrupos();
         const u=await DB.get(kUser(em));
         if(u&&u.ativo!==false){if(u.confirmacaoEmail?.status!=='confirmado'){u.confirmacaoEmail={status:'confirmado',atualizadoEm:Date.now(),erro:null};await DB.set(kUser(em),u)}await entrarSessao(u);return}
       }
-      if(!S.u){S.vista='entrada';render()}
+      if(!S.u){S.vista='apresentacao';render()}
     });
     return;
   }
