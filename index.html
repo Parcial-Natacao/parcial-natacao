@@ -1868,6 +1868,15 @@ const val=id=>(document.getElementById(id)?.value||'').trim();
 /* ---------- telefone ---------- */
 const soDig=t=>(t||'').replace(/\D/g,'');
 function telValido(t){const d=soDig(t);return d.length>=10&&d.length<=13}
+/* ⚠️ DECISÃO DE 15/12: o WhatsApp é OPCIONAL para atleta e PRO e OBRIGATÓRIO
+   para técnico — é por ele que os atletas falam com o técnico. A regra mora
+   aqui e vale nas três validações do cadastro (etapa 2, com e sem Firebase);
+   antes a tela não dizia que era obrigatório e o app barrava mesmo assim.
+   Preenchido, precisa ser válido em qualquer perfil. */
+function telefoneObrigatorio(perfil){ return perfil==='tecnico'; }
+function telefoneCadastroOk(perfil,t){
+  return soDig(t).length?telValido(t):!telefoneObrigatorio(perfil);
+}
 function telWa(t){                       /* formato internacional para o link */
   let d=soDig(t); if(!d)return null;
   if(d.length<=11)d='55'+d;              /* assume Brasil quando vier só DDD + número */
@@ -2033,7 +2042,7 @@ async function cadastrarFB(dados){
   const id=idadeDe(nascimento);
   if(!nascimento||id==null||id>110)return toast('Data de nascimento inválida');
   if(id<IDADE_MINIMA)return toast(`O cadastro é para maiores de ${IDADE_MINIMA} anos. Menor de idade só com o responsável — fale com o administrador.`);
-  if(!telValido(telefone))return toast('Telefone inválido — use DDD + número');
+  if(!telefoneCadastroOk(perfil,telefone))return toast('Telefone inválido — use DDD + número');
   if(!senhaForte(senha))return toast('Use uma senha de 10 a 72 caracteres, com letras e números');
   if(senha!==senha2)return toast('As senhas não conferem');
 
@@ -2123,7 +2132,7 @@ async function cadastrar(dados){
   const id=idadeDe(nascimento);
   if(!nascimento||id==null||id>110)return toast('Data de nascimento inválida');
   if(id<IDADE_MINIMA)return toast(`O cadastro é para maiores de ${IDADE_MINIMA} anos. Menor de idade só com o responsável — fale com o administrador.`);
-  if(!telValido(telefone))return toast('Telefone inválido — use DDD + número');
+  if(!telefoneCadastroOk(perfil,telefone))return toast('Telefone inválido — use DDD + número');
   if(!senhaForte(senha))return toast('Use uma senha de 10 a 72 caracteres, com letras e números');
   if(senha!==senha2)return toast('As senhas não conferem');
   if(await DB.get(kUser(email)))return toast('Já existe conta com este e-mail');
@@ -2790,7 +2799,8 @@ function passoCadastro(dir){
     CAD.sugEmail=null;
     const idade=idadeDe(CAD.nascimento);
     if(!CAD.nascimento||idade==null||idade<IDADE_MINIMA||idade>110)return toast(`Informe uma data de nascimento válida (idade entre ${IDADE_MINIMA} e 110 anos)`);
-    if(!telValido(CAD.telefone))return toast('Informe WhatsApp com DDD');
+    if(!telefoneCadastroOk(S.perfilEscolhido,CAD.telefone))return toast(telefoneObrigatorio(S.perfilEscolhido)
+      ?'Informe o WhatsApp com DDD':'Confira o WhatsApp (DDD + número) ou deixe em branco');
     if(['atleta','pro'].includes(S.perfilEscolhido)&&CAD.cpf&&!cpfValido(CAD.cpf))return toast('Confira o CPF ou deixe o campo vazio');
   }
   limparToastAoNavegar();
@@ -2874,7 +2884,7 @@ function telaCadastro(){
     <div class="grid2">
       <div class="field"><label for="cdNasc">Data de nascimento</label><input id="cdNasc" value="${esc(CAD.nascimento||'')}" type="date" max="${dataMaxNascimento()}">
         <div class="xs muted" style="margin-top:5px">O cadastro é para <b>maiores de ${IDADE_MINIMA} anos</b>. Menor de idade só com o responsável — fale com o administrador.</div></div>
-      <div class="field"><label for="cdTel">WhatsApp</label><input id="cdTel" value="${esc(CAD.telefone||'')}" type="tel" inputmode="tel" autocomplete="tel" placeholder="(67) 99999-9999">
+      <div class="field"><label for="cdTel">WhatsApp${telefoneObrigatorio(p)?'':' <span class="muted">(opcional)</span>'}</label><input id="cdTel" value="${esc(CAD.telefone||'')}" type="tel" inputmode="tel" autocomplete="tel" placeholder="(67) 99999-9999">
         <div class="xs muted" style="margin-top:5px">Não exibimos seu número${info('Para que serve o WhatsApp',ajudaWhatsApp(p))}</div></div>
     </div>
     ${atleta?`<div class="field"><label for="cdCpf">CPF <span class="muted">(opcional)</span></label><input id="cdCpf" value="${esc(CAD.cpf||'')}" inputmode="numeric" placeholder="000.000.000-00"></div>`:''}
@@ -6822,6 +6832,21 @@ teste('cadastro','o aviso não atravessa a troca de tela, mas sobrevive ao próp
   limparToastAoNavegar();
   a.ok(!e.classList.contains('on'),'navegar depois apaga o aviso da tela anterior');
   a.ok(!/Digite o e-mail antes/.test(telaLogin()),'o login não abre com frase de erro');
+});
+teste('cadastro','WhatsApp opcional para atleta e PRO, obrigatório para técnico',a=>{
+  a.ok(telefoneCadastroOk('atleta',''),'atleta em branco passa');
+  a.ok(telefoneCadastroOk('pro',''),'PRO em branco passa');
+  a.ok(!telefoneCadastroOk('tecnico',''),'técnico em branco não passa');
+  a.ok(!telefoneCadastroOk('atleta','123'),'preenchido errado não passa em perfil nenhum');
+  a.ok(telefoneCadastroOk('tecnico','(67) 99999-9999'),'preenchido certo passa');
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
+  try{
+    S.u=null; S.vista='cadastro'; CAD={}; CAD_PASSO=2;
+    S.perfilEscolhido='atleta'; render();
+    a.ok(/WhatsApp <span class="muted">\(opcional\)/.test(document.getElementById('app').innerHTML),'o rótulo do atleta diz opcional');
+    S.perfilEscolhido='tecnico'; render();
+    a.ok(!/WhatsApp <span class="muted">\(opcional\)/.test(document.getElementById('app').innerHTML),'o do técnico não diz');
+  } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
 });
 teste('cadastro','a ajuda do WhatsApp fala com o perfil que está se cadastrando',a=>{
   a.ok(/seus atletas/.test(ajudaWhatsApp('tecnico')),'técnico lê sobre os atletas dele');
