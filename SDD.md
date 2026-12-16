@@ -82,6 +82,7 @@ provar que ainda vale.
 | O id do item de treino **sobrevive à releitura** | os tempos lançados moram em `registros[atleta][itemId]`; reler o texto gerava ids novos e os tempos ficavam órfãos dentro do documento — sumiam da tela sem aviso | `casarItens`, teste `metragem` |
 | Metragem é dado, não enfeite | volume errado vira carga, ACWR, extrato e relatório errados; o parser tem teste com treinos reais, como vieram do WhatsApp | `interpretar`, teste `metragem` |
 | Aviso que depende da aba certa não é aviso | a fila de liberação vivia dentro da tela Equipe: quem se cadastrava ficava parado e quem aprova não sabia que havia fila | `bannerPendentes`, `conferirLiberacao` |
+| Nova conta e pedido de aprovação são eventos diferentes | Atleta e PRO independentes entravam normalmente e ficavam fora do aviso administrativo | Equipes → Cadastros, `node --test tests/avisos-cadastro.cjs` e fluxo de cadastro em emulador |
 | Parcial de prova se lê por trecho **ou** acumulada, e o app diz qual entendeu | o 200 livre de Buenos Aires foi anotado por trecho e não salvava; exigir um formato só faz o atleta digitar errado | `lerParciaisProva`, teste `tempo` |
 | A aspa de segundo é separador decimal | `30"68` virava 3068 segundos — 51 minutos — porque a aspa era apagada | `parseTempo`, teste `tempo` |
 | Balizamento com sorteio tem série e raia, e elas não podem se perder | o Meet Program de Buenos Aires foi lido pelo parser do psych sheet: achou a prova e perdeu série, raia e a série inteira — funcionou o bastante para parecer certo | `parseHytekPrograma`, teste `balizamento` |
@@ -283,8 +284,9 @@ Cada uma custou tempo de verdade.
   Script que manda e-mail. Cloud Functions exigiriam o plano Blaze.
 - **`aprovado=false` não quer dizer "esperando".** Toda conta nasce assim — a
   regra do Firestore exige. O atleta independente fica assim para sempre.
-  Pendente de verdade é quem tem `equipe` ou é `perfil==='tecnico'`; sem esse
-  filtro, cada PRO que se cadastra sozinho virava um e-mail para o administrador.
+  Pendente de verdade é cadastro ativo com `equipe` ou `perfil==='tecnico'`.
+  O Apps Script avisa sobre contas novas independentemente dessa fila. Atualizar
+  o site não atualiza o gatilho. Ver `backend/NOTIFICACOES.md`.
 - **O cadastro não guarda o e-mail em campo.** `camposSeguranca` espelha
   `dono`, `equipe`, `perfil` e `aprovado`, mas o e-mail é o próprio id do
   documento (`u_<email>`). Quem for ler o Firestore de fora do app vai

@@ -4,6 +4,7 @@ Três buracos no cadastro, e o que cobre cada um:
 
 | Buraco | Coberto por |
 |---|---|
+| Novas contas independentes não geravam aviso | Equipes → Cadastros e resumo de novas contas por e-mail |
 | Quem aprova não sabe que tem gente esperando | `bannerPendentes()` no app (v193) **e** e-mail (este script) |
 | Quem foi aprovado não é avisado | `conferirLiberacao()` no app (v193) **e** e-mail (este script) |
 | O e-mail de confirmação não parecia do Meros360 | Console + Google Cloud + código — [parte 2](#2-o-e-mail-de-confirmação-do-firebase) |
@@ -44,28 +45,39 @@ Roda de graça na conta Google do administrador. Não precisa do plano Blaze.
 | `PROJETO` | `parcial-cdb0e` |
 | `ADMIN_EMAIL` | seu e-mail |
 
-4. Rode `testarLeitura` uma vez (▶). O Google vai pedir autorização: aceite.
-   Deve aparecer no log a lista de pendentes. Se der erro aqui, o problema é a
-   chave ou o papel — ninguém recebeu nada ainda.
-5. Rode `primeiraVezSemAvisar` **uma vez**. Isso marca quem já está na fila
-   hoje como "já visto". Sem isso, a estreia do script despeja um e-mail com
-   todo o histórico, e depois um "foi aprovado" para cada um que você aprovar
-   na limpeza.
+4. Rode `testarLeitura` (▶) e confira o projeto, a contagem de contas e de
+   pendências. A função só lê dados, sem enviar e-mail.
+5. Rode `iniciarAvisosDeNovasContas` uma vez. Isso registra o ponto de partida
+   dos avisos, evita disparo para todo o histórico e preserva a fila já
+   acompanhada. Rodar de novo não move o ponto de partida.
 6. Rode `instalarGatilho` uma vez. A partir daí ele confere a cada 15 min.
+
+### Atualizar uma instalação existente
+
+Abra o projeto de **avisos** existente na conta que instalou o gatilho e
+substitua o conteúdo pelo `backend/notificacoes.gs` atualizado. Preserve as
+propriedades e rode `testarLeitura` e `iniciarAvisosDeNovasContas`. Só rode
+`instalarGatilho` se o diagnóstico mostrar zero gatilhos nessa conta.
+
+Depois de atualizar o app, crie uma conta independente de teste, confirme o
+e-mail e confira a entrada em **Equipes → Cadastros** com a conta de
+administrador. Aguarde o próximo ciclo do gatilho e confira se chega o
+resumo, inclusive no spam. O deploy do site não atualiza o Apps Script.
+Os cadastros anteriores continuam pesquisáveis no painel.
 
 ### 1.3 O que chega
 
-**Para você, quando alguém se cadastra:**
+**Para a administração, quando alguém cria conta:**
 
-> **Assunto:** [Meros360] 1 cadastro aguardando liberação
+> **Assunto:** [Meros360] Novos cadastros
 >
-> Um cadastro novo está esperando liberação no Meros360:
->
+> Contas criadas
 > • Fulano de Tal <fulano@email.com>
->   atleta PRO · equipe: A3 Swim Team CG/MS
->
-> Técnico é liberado por você, na aba Equipes. Atleta é liberado pelo técnico
-> da equipe, na tela Equipe.
+>   Atleta PRO · Cadastro independente
+
+Se houver uma solicitação de vínculo, o resumo indica quem deve aprová-la.
+O aviso de conta criada pode chegar enquanto o usuário ainda confirma o
+e-mail. Equipes → Cadastros mostra o último estado registrado pelo app.
 
 **Para a pessoa, quando você aprova:**
 
@@ -84,9 +96,10 @@ melhor — a pessoa pode responder e falar com gente de verdade.
 
 ### 1.4 Limites
 
-Conta Gmail comum: 100 destinatários por dia. Um cadastro gasta 2 (um para
-você, um para a pessoa). Folgado para o piloto; se um dia apertar, o caminho é
-Google Workspace (1.500/dia) ou um serviço de envio.
+Contas novas são agrupadas por execução em um e-mail à administração.
+Os avisos de liberação e de exclusão são individuais. Acompanhe as cotas
+de e-mail e de leituras do projeto conforme o piloto crescer: o gatilho
+consulta os perfis de cadastro, sem ler os documentos de Saúde ou treinos.
 
 ### 1.5 Consertos
 
@@ -94,8 +107,7 @@ Google Workspace (1.500/dia) ou um serviço de envio.
 |---|---|
 | `Troca do JWT falhou (400): invalid_grant` | o `SA_KEY` perdeu as quebras de linha, ou o relógio |
 | `Firestore 403` | falta o papel **Cloud Datastore User** na conta de serviço |
-| `Firestore 400 ... requires an index` | não deve acontecer: `aprovado ==` é campo simples |
-| Ninguém recebe nada | rode `testarLeitura` à mão e leia o log |
+| Ninguém recebe nada | rode `testarLeitura` e confira se o cursor e o gatilho estão ativos. Veja também **Execuções** no Apps Script |
 | Alguém foi aprovado antes do script existir | `avisarLiberadoManual('email@dapessoa.com')` |
 
 ---
