@@ -24,6 +24,10 @@
 body{margin:0;background:var(--papel);color:var(--tinta);
   font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   -webkit-text-size-adjust:100%}
+.fechar{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:9;width:40px;height:40px;
+  border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;
+  text-decoration:none;color:var(--tinta);background:var(--cartao);border:1px solid var(--linha-forte);
+  box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .wrap{max-width:760px;margin:0 auto;padding:28px 16px 64px}
 header{border-bottom:2px solid var(--tinta);padding-bottom:14px;margin-bottom:8px}
 .marca{font-weight:800;letter-spacing:.14em;font-size:13px;color:var(--tinta2);text-transform:uppercase}
@@ -50,10 +54,21 @@ ul{padding-left:22px}
 </style>
 </head>
 <body>
+<a class="fechar" href="./" aria-label="Fechar e voltar ao app" onclick="return fecharPagina()">&#x2715;</a>
+<script>
+/* Aberta pelo app numa aba nova: fecha a aba. Aberta por link na mesma aba:
+   volta. Aberta direto (link compartilhado): segue o href e cai no app. */
+function fecharPagina(){
+  if(history.length>1&&document.referrer.indexOf(location.origin)===0){history.back();return false}
+  window.close();
+  setTimeout(function(){location.href='./'},200);
+  return false;
+}
+</script>
 <div class="wrap">
 
 <header>
-  <div class="marca">Meros360 · Swim Performance &amp; Analytics</div>
+  <div class="marca">Meros360</div>
   <h1>Termos de Uso</h1>
   <p class="sub">Rascunho · dezembro de 2026</p>
 </header>
