@@ -699,6 +699,34 @@ function conexoesMapaKcal(campo) {
     + '\n\nO anterior ficou em GARMIN_MAPA_ANTES.');
   return msg;
 }
+/* Uso: conexoesMapaCampo('fcMax', 'nomeDoCampo') — acrescenta ou troca a regra
+   de UM campo opcional da atividade (kcal, fcMax, swolf), com as mesmas
+   garantias da conexoesMapaKcal: valida o JSON antes de gravar, guarda o mapa
+   anterior em GARMIN_MAPA_ANTES e rodar duas vezes só troca o valor.
+   ⚠️ O nome do campo vem da especificação do fabricante e NÃO entra no
+   repositório. O ▶ Executar do editor não passa argumento: crie uma função de
+   uma linha que chame esta, rode, e apague a função antes de sair. */
+function conexoesMapaCampo(chave, campo) {
+  const permitidas = ['kcal', 'fcMax', 'swolf'];
+  if (permitidas.indexOf(chave) < 0) throw new Error('Chave desconhecida: ' + chave + '. Use uma de: ' + permitidas.join(', '));
+  if (!campo) throw new Error('Diga o nome do campo: conexoesMapaCampo("' + chave + '", "nomeDoCampo")');
+  const p = props_();
+  const txt = p.getProperty('GARMIN_MAPA');
+  if (!txt) throw new Error('Falta a propriedade GARMIN_MAPA.');
+  const m = JSON.parse(txt);   /* se nao for JSON valido, para aqui, antes de gravar */
+  if (!m.activities || !m.activities.atividade)
+    throw new Error('O mapa nao tem activities.atividade. Habilite o resumo de atividade antes.');
+  const antes = m.activities.atividade[chave] || null;
+  m.activities.atividade[chave] = String(campo);
+  p.setProperty('GARMIN_MAPA_ANTES', txt);
+  p.setProperty('GARMIN_MAPA', JSON.stringify(m));
+  const msg = antes
+    ? chave + ' trocado de "' + antes + '" para "' + campo + '".'
+    : chave + ' acrescentado: "' + campo + '".';
+  Logger.log(msg + '\n\nRegras da atividade agora: ' + Object.keys(m.activities.atividade).join(', ')
+    + '\n\nO mapa anterior ficou em GARMIN_MAPA_ANTES.');
+  return msg;
+}
 /* gatilho da fila: separado do gatilho do coletor antigo, de propósito */
 function conexoesInstalarGatilho() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
