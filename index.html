@@ -2757,7 +2757,11 @@ function guardarCadastro(){
 }
 function passoCadastro(dir){
   guardarCadastro();
-  if(dir>0&&CAD_PASSO===1&&!CAD.equipe&&!CAD.semEquipe)return toast('Informe sua equipe ou escolha “Ainda não tenho equipe”');
+  /* ⚠️ O RÓTULO DIZ “OPCIONAL”, ENTÃO O BOTÃO NÃO PODE BARRAR. Antes, quem
+     tocava em Continuar sem escolher equipe levava um erro — o app pedia o que
+     a própria tela dizia não ser obrigatório. Sem equipe escolhida, a conta
+     segue sem equipe, e o resumo da etapa 3 mostra isso antes de criar. */
+  if(dir>0&&CAD_PASSO===1&&!CAD.equipe&&!CAD.semEquipe){ CAD.semEquipe=true; CAD.situacao='sem'; }
   if(dir>0&&CAD_PASSO===2){
     if(!CAD.nome||CAD.nome.split(/\s+/).length<2)return toast('Informe nome e sobrenome');
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(CAD.email||''))return toast('Informe um e-mail válido');
@@ -2783,7 +2787,7 @@ function manterEmailDigitado(){
   passoCadastro(1);
 }
 function selSituacaoEquipe(v){
-  guardarCadastro(); CAD.semEquipe=v==='sem'; if(CAD.semEquipe)CAD.equipe=''; render();
+  guardarCadastro(); CAD.situacao=v; CAD.semEquipe=v==='sem'; if(CAD.semEquipe)CAD.equipe=''; render();
 }
 function telaCadastro(){
   const p=S.perfilEscolhido;
@@ -2816,8 +2820,11 @@ function telaCadastro(){
                 `As equipes são criadas pelo administrador do app, não no cadastro — é o que impede alguém de inventar uma equipe e virar gestor sem revisão.`
                 +`<br><br>Peça ao administrador para criar a sua primeiro.`)}</div>`));
   const escolhaEquipe=`<div class="field"><label>Qual é sua situação hoje?</label><div class="opt">
-      <button type="button" class="${!CAD.semEquipe?'on':''}" aria-pressed="${!CAD.semEquipe}" onclick="selSituacaoEquipe('com')">Tenho uma equipe</button>
-      <button type="button" class="${CAD.semEquipe?'on':''}" aria-pressed="${!!CAD.semEquipe}" onclick="selSituacaoEquipe('sem')">Ainda não tenho equipe</button>
+      ${/* ⚠️ NENHUMA OPÇÃO VEM MARCADA. “Tenho uma equipe” aparecia selecionado
+           só porque a outra não estava — e a tela afirmava uma coisa que a
+           pessoa não tinha dito. */''}
+      <button type="button" class="${CAD.situacao==='com'?'on':''}" aria-pressed="${CAD.situacao==='com'}" onclick="selSituacaoEquipe('com')">Tenho uma equipe</button>
+      <button type="button" class="${(CAD.situacao==='sem'||CAD.semEquipe)?'on':''}" aria-pressed="${!!(CAD.situacao==='sem'||CAD.semEquipe)}" onclick="selSituacaoEquipe('sem')">Ainda não tenho equipe</button>
     </div></div>`;
   const equipe=`${p==='pro'?`<div class="note ok" style="margin:0 0 12px"><b>Perfil competitivo.</b> Você terá acompanhamento diário, registro completo dos tempos, Garmin, histórico e relatório de análise. Equipe e técnico continuam opcionais.</div>`:''}${escolhaEquipe}${CAD.semEquipe?`<div class="note ok"><b>Tudo bem.</b> Equipe e técnico são opcionais. Depois de confirmar o e-mail, você já poderá registrar seus próprios treinos e escolher qualquer um dos dois quando quiser.</div>`:`<div class="field"><label for="cdEquipe">${atleta?'Equipe ou clube <span class="muted">(opcional)</span>':'Equipe'}</label>${campoEquipe}</div>`}`;
   const pessoal=`<div class="field"><label for="cdNome">Nome completo</label><input id="cdNome" value="${esc(CAD.nome||'')}" autocapitalize="words" autocomplete="name" placeholder="Nome e sobrenome"></div>
@@ -6779,6 +6786,18 @@ teste('equipe','só o técnico da própria equipe ou o administrador mexem na lo
     await salvarLogoEquipe({files:[f],value:''},'outra-equipe');
     a.ok(dito.some(m=>/técnico da equipe/.test(m)),'e ouve o motivo, em vez de nada acontecer');
   } finally { window.toast=toastReal; S.u=bk[0]; S.gestao=bk[1]; S.adminOrig=bk[2]; }});
+teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
+  try{
+    S.u=null; S.vista='cadastro'; S.perfilEscolhido='atleta'; CAD={}; CAD_PASSO=1; render();
+    const h=document.getElementById('app').innerHTML;
+    a.ok(!/class="on"[^>]*>Tenho uma equipe/.test(h),'“Tenho uma equipe” não vem selecionado');
+    a.ok(!/class="on"[^>]*>Ainda não tenho/.test(h),'nem “Ainda não tenho”');
+    passoCadastro(1);
+    a.eq(CAD_PASSO,2,'Continuar sem escolher avança para a etapa 2');
+    a.ok(CAD.semEquipe,'e a conta segue sem equipe');
+  } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
 teste('competição compartilhada','o id nasce do conteúdo: mesmo PDF, mesmo documento',a=>{
   const r={comp:{de:'2026-12-13',ate:'2026-12-13',local:'São Paulo'},provas:[
     {codigo:'1',tipo:'ind',dist:50,estilo:'livre',sexo:'F',data:'2026-12-13',inscritos:[]},
