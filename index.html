@@ -2801,6 +2801,7 @@ let TIPO='piscina', CAD_PASSO=1, CAD={}, CAD_ENVIANDO=false;
 function guardarCadastro(){
   const ids={cdEquipe:'equipe',cdNome:'nome',cdEmail:'email',cdNasc:'nascimento',cdTel:'telefone',cdCpf:'cpf',cdSenha:'senha',cdSenha2:'senha2'};
   Object.entries(ids).forEach(([id,k])=>{const el=document.getElementById(id);if(el)CAD[k]=el.value.trim()}); CAD.tipo=TIPO;
+  if(CAD.equipe==='__outra__'){ CAD.equipeOutra=true; CAD.equipeOutraNome=val('cdEquipeOutra'); CAD.equipe=CAD.equipeOutraNome; }
 }
 function passoCadastro(dir){
   guardarCadastro();
@@ -2847,6 +2848,56 @@ function ajudaWhatsApp(p){
   return `Para o seu técnico mandar treinos e tempos direto no seu WhatsApp, se você treina com um.`
     +`<br><br>O número <b>não aparece publicamente</b> em lugar nenhum do app — só o técnico da sua equipe enxerga.`;
 }
+/* ⚠️ O TÉCNICO DIGITAVA, O ATLETA ESCOLHIA — E O VÍNCULO DEPENDIA DE OS DOIS
+   ESCREVEREM IGUAL. A equipe nasce de `slug(nome)`, e o administrador cria a
+   equipe a partir do MESMO catálogo que o atleta usa. “A3 Swim Team” digitado
+   pelo técnico e “A3 SWIM TEAM CG/MS” escolhido pelo atleta eram duas equipes.
+   Agora o técnico escolhe do catálogo também. Se a equipe dele não está lá,
+   ele digita — e antes de aceitar um nome novo o app mostra as parecidas. O
+   nome novo segue para o administrador, que já aprova todo técnico. */
+function campoEquipeTecnico(opcoes){
+  return `<input id="cdEqBusca" type="search" autocomplete="off" placeholder="Buscar pelo nome ou sigla" oninput="filtrarSelectEquipes(this.value)" style="margin-bottom:6px">
+    <select id="cdEquipe" onchange="trocarEquipeTecnico(this.value)">
+      <option value="">— escolha a sua equipe —</option>
+      ${opcoes.map(e=>`<option value="${esc(e.nome)}" ${(!CAD.equipeOutra&&CAD.equipe===e.nome)?'selected':''}>${esc(nomeEquipeExib(e.nome))}</option>`).join('')}
+      <option value="__outra__" ${CAD.equipeOutra?'selected':''}>Minha equipe não está na lista</option>
+    </select>
+    ${CAD.equipeOutra?`<input id="cdEquipeOutra" value="${esc(CAD.equipeOutraNome||'')}" autocapitalize="words" placeholder="Nome oficial da equipe" style="margin-top:8px" oninput="sugerirEquipeCatalogo(this.value)">
+      <div id="cdEquipeSug"></div>
+      <div class="xs muted" style="margin-top:5px">O administrador confere o nome antes de criar a equipe — isso evita duas versões do mesmo clube.</div>`
+    :`<div class="xs muted" style="margin-top:5px">Escolha na lista. É a mesma que os seus atletas usam, e é isso que liga vocês.</div>`}`;
+}
+function trocarEquipeTecnico(v){
+  guardarCadastro(); CAD.equipeOutra=v==='__outra__';
+  if(!CAD.equipeOutra){ CAD.equipe=v; CAD.equipeOutraNome=''; }
+  render();
+}
+/* ⚠️ AS PARECIDAS SÃO AS QUE MAIS BATEM, NÃO TODAS AS QUE BATEM. Com “uma
+   palavra em comum”, digitar “a3 swim” trazia todo clube com “swim” no nome
+   — e a sugestão útil sumia no meio. Conta quantas palavras do que foi
+   digitado aparecem em cada equipe e fica só com as de pontuação máxima.
+   Palavra com número (“a3”) vale mesmo curta: é sigla, não preposição. */
+function equipesParecidas(txt){
+  const t=normNome(txt||''); if(t.length<2)return [];
+  const pal=[...new Set(t.split(/[^a-z0-9]+/).filter(w=>w.length>=3||/\d/.test(w)))];
+  if(!pal.length)return [];
+  const pont=CATALOGO_EQUIPES.map(e=>{
+    const n=normNome(nomeEquipeExib(e.nome)+' '+(e.sigla||''));
+    const ws=n.split(/[^a-z0-9]+/);
+    return {e,p:pal.filter(w=>ws.some(x=>x.indexOf(w)===0)).length};
+  }).filter(x=>x.p>0);
+  const max=Math.max(0,...pont.map(x=>x.p));
+  return pont.filter(x=>x.p===max).map(x=>x.e).slice(0,4);
+}
+function sugerirEquipeCatalogo(txt){
+  const el=document.getElementById('cdEquipeSug'); if(!el)return;
+  const l=equipesParecidas(txt);
+  el.innerHTML=l.length?`<div class="note" style="margin-top:8px"><b>Alguma destas é a sua?</b>
+    ${l.map(e=>`<button type="button" class="sm" style="margin:6px 6px 0 0" onclick='escolherEquipeSugerida(${JSON.stringify(e.nome)})'>${esc(nomeEquipeExib(e.nome))}</button>`).join('')}</div>`:'';
+}
+function escolherEquipeSugerida(nome){
+  guardarCadastro(); CAD.equipeOutra=false; CAD.equipeOutraNome=''; CAD.equipe=nome; render();
+}
 function telaCadastro(){
   const p=S.perfilEscolhido;
   const atleta=p==='atleta'||p==='pro';
@@ -2854,8 +2905,8 @@ function telaCadastro(){
   /* No Firebase a lista operacional só pode ser lida depois que o Auth cria a
      conta. Antes disso o técnico usa entrada por nome; atletas usam o catálogo
      público embutido e podem ajustar equipe/técnico depois. */
-  const precisaLista=p==='tecnico'&&!FB;
-  if(precisaLista&&S.equipesDisp==null){carregarEquipesDisp().then(()=>render());}
+  /* o técnico usa o mesmo catálogo embutido que o atleta, com ou sem Firebase
+     — ver campoEquipeTecnico */
   const opcoesCatalogo=[...CATALOGO_EQUIPES].sort((a,b)=>nomeEquipeExib(a.nome).localeCompare(nomeEquipeExib(b.nome),'pt-BR'));
   const campoEquipe=atleta
     ? `<input id="cdEqBusca" type="search" autocomplete="off" placeholder="Buscar pelo nome ou sigla" oninput="filtrarSelectEquipes(this.value)" style="margin-bottom:6px">
@@ -2866,18 +2917,7 @@ function telaCadastro(){
        <div class="xs muted" style="margin-top:5px">Opcional${info('Equipe no cadastro',
          `A equipe é opcional e <b>não precisa ter técnico</b> — ela é só a sua afiliação.`
          +`<br><br>Se a sua não estiver na lista, crie a conta sem equipe e registre-a depois. Nada se perde por começar sem.`)}</div>`
-    : !precisaLista
-    ? `<input id="cdEquipe" value="${esc(CAD.equipe||'')}" autocapitalize="words" placeholder="ex.: A3 Swim Team">
-       <div class="xs muted" style="margin-top:5px">${p==='tecnico'?'Digite o nome oficial da equipe. Se ela já existir, seu cadastro será vinculado a ela.':'Digite exatamente o nome informado pelo seu técnico.'}</div>`
-    : (S.equipesDisp==null
-        ? `<select id="cdEquipe" disabled><option>carregando equipes…</option></select>`
-        : (S.equipesDisp.length
-            ? `<input id="cdEquipe" value="${esc(CAD.equipe||'')}" list="listaEquipes" autocomplete="off" autocapitalize="characters" placeholder="digite para buscar sua equipe">
-               <datalist id="listaEquipes">${[...S.equipesDisp].sort((a,b)=>a.nome.localeCompare(b.nome)).map(e=>`<option value="${esc(e.nome)}"></option>`).join('')}</datalist>
-               <div class="xs muted" style="margin-top:5px">${p==='tecnico'?'Escolha a equipe que o desenvolvedor já criou (digite para buscar).':'Digite e escolha a mesma equipe do seu técnico.'}</div>`
-            : `<div class="note" style="border-color:var(--clock)">Nenhuma equipe disponível ainda${info('Sem equipes na lista',
-                `As equipes são criadas pelo administrador do app, não no cadastro — é o que impede alguém de inventar uma equipe e virar gestor sem revisão.`
-                +`<br><br>Peça ao administrador para criar a sua primeiro.`)}</div>`));
+    : campoEquipeTecnico(opcoesCatalogo);
   const escolhaEquipe=`<div class="field"><label>Qual é sua situação hoje?</label><div class="opt">
       ${/* ⚠️ NENHUMA OPÇÃO VEM MARCADA. “Tenho uma equipe” aparecia selecionado
            só porque a outra não estava — e a tela afirmava uma coisa que a
@@ -6891,6 +6931,26 @@ teste('cadastro','a lista de equipes mostra nomes legíveis e grava o nome da AB
     a.eq(vis.join(),'GREMIO NAUTICO GAUCHO','a busca acha sem acento e sem caixa');
     filtrarSelectEquipes('PAINEIRAS');
     a.ok([...sel.options].some(x=>x.value==='CLUBE PAINEIRAS DO MORUMBY'&&!x.hidden),'e acha pela sigla');
+  } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
+teste('cadastro','técnico escolhe a equipe do mesmo catálogo do atleta',a=>{
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
+  try{
+    S.u=null; S.vista='cadastro'; S.perfilEscolhido='tecnico'; CAD={}; CAD_PASSO=1; render();
+    const sel=document.getElementById('cdEquipe');
+    a.eq(sel&&sel.tagName,'SELECT','é uma lista, não um campo de texto livre');
+    a.ok([...sel.options].some(o=>o.value==='A3 SWIM TEAM CG/MS'),'com as equipes do catálogo');
+    sel.value='A3 SWIM TEAM CG/MS'; guardarCadastro();
+    a.eq(CAD.equipe,'A3 SWIM TEAM CG/MS','grava o MESMO nome que o atleta grava — mesma chave');
+    trocarEquipeTecnico('__outra__');
+    a.ok(document.getElementById('cdEquipeOutra'),'quem não acha a equipe pode digitar');
+    a.eq(equipesParecidas('a3 swim').map(e=>e.nome).join(),'A3 SWIM TEAM CG/MS','e o app sugere a parecida antes de aceitar um nome novo');
+    a.eq(equipesParecidas('Gremio Nautico').length,2,'acha as duas do Grêmio Náutico');
+    document.getElementById('cdEquipeOutra').value='Equipe Nova Teste'; guardarCadastro();
+    a.eq(CAD.equipe,'Equipe Nova Teste','o nome digitado é o que segue');
+    escolherEquipeSugerida('TNT MASTERS SP');
+    a.eq(CAD.equipe,'TNT MASTERS SP','tocar na sugestão troca para a equipe do catálogo');
+    a.ok(!CAD.equipeOutra,'e sai do modo “não está na lista”');
   } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
 });
 teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
