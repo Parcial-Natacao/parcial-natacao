@@ -234,3 +234,35 @@ Duas correções vieram junto, e nenhuma é sobre a logo:
 - **Recusar saía calado.** `ehGestor()` falso devolvia `return` sem dizer
   nada: escolher o arquivo não produzia reação alguma, e quem clicou não
   tinha como saber por quê. Agora diz o motivo.
+
+## 8. Revisão externa de 15/12 (v2.24)
+
+Uma revisão das telas públicas apontou 12 itens. Antes de corrigir, cada um
+foi conferido na tela real: várias frases citadas pelo revisor nunca existiram
+no app, então o que valeu foi o problema de fundo, não a redação dele.
+
+**Decisões do Bruno**, que valem daqui em diante:
+
+- **WhatsApp**: opcional para atleta e PRO, obrigatório para técnico. A regra
+  mora em `telefoneCadastroOk()`.
+- **CPF**: fica no cadastro, com a explicação ao lado. Ele alimenta a
+  liberação automática por CPF; movê-lo quebraria esse fluxo.
+- **Endereços**: `#/entrar`, `#/criar-conta`, `#/criar-conta/<perfil>`. O site
+  é estático; caminho de verdade exigiria uma página de erro que redireciona.
+- **Menores de 18**: continuam bloqueados. O fluxo com autorização do
+  responsável, para atender equipes de base, é o próximo passo.
+- **Saúde**: passa a ser para todos os perfis de atleta — a ser construída.
+
+**O que mudou no desenho:**
+
+- O **aviso (toast) fica no alto**, não a 88px do pé, onde caía em cima do
+  botão que a pessoa ia tocar. E é da tela em que nasceu: navegar apaga.
+- **Ícone de interface segue a cor do texto.** Emoji colorido só quando é
+  conteúdo (o 🔹 que o técnico cola no treino).
+- **A apresentação descreve o que existe hoje**, perfil por perfil. Sem preço
+  enquanto não houver plano.
+- **O nome da equipe tem duas formas**: a chave (o nome da ABMN, que vira
+  `eq_<slug>`) e a exibição (`nomeEquipeExib`). Nunca corrigir a grafia na
+  fonte — desligaria a equipe dos dados dela.
+- **O #app nunca começa vazio**: a marca aparece em HTML puro até o primeiro
+  render.
