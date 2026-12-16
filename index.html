@@ -695,6 +695,19 @@ button.lnk{background:none;border:0;padding:0;margin:0;min-height:0;color:inheri
 .btnlink.out{background:var(--card);color:var(--ink)}
 .destin{display:flex;align-items:center;gap:11px;padding:11px 2px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink)}
 .hide{display:none!important}
+/* rótulo que é TEXTO (consentimento, item de lista), não nome de campo:
+   o label do app é caixa alta, ótimo para campo e ruim para frase */
+label.lbl-texto{font-family:var(--body);font-size:inherit;letter-spacing:normal;text-transform:none;color:var(--ink);margin:0}
+/* calendário da saúde: as cores são de DOMÍNIO (DESIGN.md) — relógio para a
+   consulta marcada, água para medição, corda para exame */
+.cal-sau{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal-sau .cab{font-size:11px;color:var(--ink-3);padding:2px 0}
+.cal-sau-d{min-height:42px;padding:4px 0 2px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.cal-sau-d.hoje{border-color:var(--ink-3)}
+.cal-sau-d.sel{outline:2px solid var(--acao);outline-offset:-1px;background:var(--card-2)}
+.cal-sau-d .pts{display:flex;gap:2px;min-height:6px}
+.cal-sau i,.ilg{display:inline-block;width:6px;height:6px;border-radius:50%}
+.pc{background:var(--clock)}.pm{background:var(--water)}.pe{background:var(--rope)}
 .rodape-publico{text-align:center;font-size:12px;color:var(--ink-3);margin:22px 0 calc(18px + var(--sab))}
 .rodape-publico a{color:var(--ink-2)}
 /* apresentação pública */
@@ -881,8 +894,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.24.0"></script>
-<script src="./inicio-e-grupos.js?v=v2.24.0"></script>
+<script src="./persistencia-segura.js?v=v2.25.0"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.0"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -903,7 +916,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.24.0';
+const VER='v2.25.0';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -1569,7 +1582,10 @@ const DIAS_BK=['dom','seg','ter','qua','qui','sex','sáb'];
    O prefixo `pro_` é de propósito: herda as regras do Firestore que já
    restringem leitura e escrita ao dono, sem precisar republicar nada. */
 const kSau=uid=>`pro_${uid}_sau`;
-const CAMPOS_SAUDE=['garmin','exames','bioimp','seco'];
+/* v2.25: o cuidado do atleta (medicamentos, consultas, profissionais) entra
+   aqui e herda tudo: documento só do dono, fila offline, mescla, trava de
+   apagamento em massa. */
+const CAMPOS_SAUDE=['garmin','exames','bioimp','seco','medicamentos','tomadas','profissionais','consultas','consentimentos'];
 function soSaude(pro){
   const o={_dono:(pro&&pro._dono)||null};
   for(const k of CAMPOS_SAUDE)o[k]=Array.isArray(pro&&pro[k])?pro[k]:[];
@@ -2662,13 +2678,7 @@ async function salvarPro(op){
   if(okPro===false)return false;
   /* snapshot visível ao técnico (desempenho + carga + composição p/ a assinatura de sprint;
      SEM Saúde: Garmin (VFC/sono) e exames laboratoriais ficam só no pro_ privado) */
-  if(S.u.equipe&&S.u.aprovado!==false)await gravarComEspera(kPerf(S.u.equipe,S.u.id),{nome:S.u.nome,nivel:S.u.nivel||null,
-    pbs:S.pro.pbs||{},resultados:S.pro.resultados||[],seco:S.pro.seco||[],alvos:S.pro.alvos||null,
-    bioimp:S.pro.bioimp||[],prontidao:(typeof prontidaoSubj==='function'?prontidaoSubj(7):null),
-    /* o técnico precisa saber se o atleta está bem para ajustar a carga. Vai só
-       o PLACAR (0-100) e a origem — VFC/sono/exames continuam privados. */
-    prontidaoGar:(typeof prontidaoGarmin==='function'?(()=>{const p=prontidaoGarmin(S.pro,null);return p?{score:p.score,dias:p.dias}:null;})():null),
-    at:Date.now()});
+  if(S.u.equipe&&S.u.aprovado!==false)await gravarComEspera(kPerf(S.u.equipe,S.u.id),montarSnapshotTecnico());
   /* o censo acompanha o que acabou de ser gravado: quem apaga um item por vez
      não topa com a trava no último, e o que ficou gravado é a nova referência */
   S._proCenso=censoPro(S.pro);
@@ -2753,7 +2763,7 @@ function mesclarSaude(remoto,local){
   if(!remoto)return local;
   const o=Object.assign({},local);
   o.garmin=unirPorChave(remoto.garmin,local.garmin,'data');
-  for(const k of ['exames','bioimp','seco'])o[k]=unirPorChave(remoto[k],local[k],'id');
+  for(const k of ['exames','bioimp','seco','medicamentos','tomadas','profissionais','consultas','consentimentos'])o[k]=unirPorChave(remoto[k],local[k],'id');
   return o;
 }
 async function guardarVersaoDoDia(){
@@ -2776,26 +2786,27 @@ async function guardarVersaoDoDia(){
    ===================================================================== */
 /* ⚠️ A APRESENTAÇÃO DESCREVE O QUE EXISTE, NÃO O QUE ESTÁ PLANEJADO. Cada
    linha abaixo corresponde a uma aba que o perfil abre hoje (ver o `mapa` de
-   renderInterno). Quando a Saúde passar a ser de todos, a tabela muda junto —
-   antes disso ela continua marcada só no PRO. Preço não aparece: ainda não há
+   renderInterno). Desde a v2.25 a Saúde é de todo atleta; o Garmin continua
+   sendo do PRO. Preço não aparece: ainda não há
    plano definido, e inventar valor seria pior que não ter a seção. */
 const LP_PERFIS=[
   ['atleta','Atleta','Para quem nada por saúde ou lazer.',[
     'Registrar os treinos de forma simples, no calendário',
     'Ver as competições da equipe: programação, horário previsto e resultado',
-    'Receber os treinos do técnico, se você treina com um']],
+    'Receber os treinos do técnico, se você treina com um',
+    'Saúde: check-in do dia, medições, consultas e medicamentos']],
   ['pro','Atleta PRO','Para quem compete.',[
     'Tudo o que o atleta tem',
     'Todos os tempos e as marcas pessoais, prova a prova',
     'Garmin: VFC, sono e prontidão, com o check-in do dia',
-    'Saúde e relatório de análise da sua evolução']],
+    'Relatório de análise da sua evolução']],
   ['tecnico','Técnico','Para quem comanda uma equipe.',[
     'Equipe com aprovação de cada atleta',
     'Treinos por nível, enviados para cada grupo',
     'Competição: balizamento, cronometragem, pontos da equipe e relatório']]];
 const LP_COMPARA=[
   ['Registro de treinos',1,1],['Competições da equipe',1,1],['Tempos e marcas pessoais',0,1],
-  ['Garmin (VFC, sono, prontidão)',0,1],['Saúde e check-in diário',0,1],['Relatório de análise',0,1]];
+  ['Garmin (VFC, sono, prontidão)',0,1],['Saúde: check-in, medições, consultas e medicamentos',1,1],['Relatório de análise',0,1]];
 function irCriarContaComo(k){ S.perfilEscolhido=k; S.pedePerfil=false; irCriarConta(); }
 /* ⚠️ OS LINKS LEGAIS APARECEM ANTES DE QUALQUER DADO SER PEDIDO. A
    Privacidade só surgia na etapa 3 do cadastro — depois de nascimento,
@@ -3806,7 +3817,8 @@ function renderInterno(){
     mapa={treinos:telaTreinosAtleta,competicao:telaCompAtleta,marcas:telaMarcas,garmin:telaGarmin,relatorio:telaRelatorio};
   else{ mapa={treinos:telaTreinosAtleta,competicao:telaCompAtleta};
     if(S.u.podeMarcas)mapa.marcas=telaMarcas;
-    if(S.u.podeSaude)mapa.garmin=telaGarmin;
+    /* decisão de 15/12: a Saúde é de todo atleta, não só do PRO */
+    if(S.u.podeSaude||S.u.perfil==='atleta')mapa.garmin=telaGarmin;
     if(S.u.podeRelatorio)mapa.relatorio=telaRelatorio; }
   if(ehDev())mapa.equipes=telaEquipes;   /* aba do desenvolvedor */
   mapa.grupos=telaGrupos;
@@ -4038,6 +4050,19 @@ function temPro(u){ u=u||S.u;
 /* Todo atleta tem um espaço privado para registrar os próprios treinos, mesmo
    sem equipe e sem técnico. As abas avançadas continuam seguindo as permissões
    de `temPro`; aqui decidimos apenas se o pro_<uid> existe e pode ser salvo. */
+/* ⚠️ O QUE O TÉCNICO VÊ É MONTADO CAMPO A CAMPO, NUNCA POR CÓPIA. Desempenho,
+   carga, composição e o PLACAR de prontidão — VFC, sono, exames, medicamentos,
+   consultas e profissionais ficam no documento privado. Copiar S.pro e tirar
+   o que não pode levaria junto todo campo novo que alguém criasse depois. */
+function montarSnapshotTecnico(){
+  return {nome:S.u.nome,nivel:S.u.nivel||null,
+    pbs:S.pro.pbs||{},resultados:S.pro.resultados||[],seco:S.pro.seco||[],alvos:S.pro.alvos||null,
+    bioimp:S.pro.bioimp||[],prontidao:(typeof prontidaoSubj==='function'?prontidaoSubj(7):null),
+    /* o técnico precisa saber se o atleta está bem para ajustar a carga. Vai só
+       o PLACAR (0-100) e a origem — VFC/sono/exames continuam privados. */
+    prontidaoGar:(typeof prontidaoGarmin==='function'?(()=>{const p=prontidaoGarmin(S.pro,null);return p?{score:p.score,dias:p.dias}:null;})():null),
+    at:Date.now()};
+}
 function temDadosPessoais(u){ u=u||S.u;
   return !!(u&&(u.perfil==='atleta'||u.perfil==='pro'||(u===S.u&&temDoisChapeus(u)&&S.modoAtleta))); }
 /* Cadastros novos separam afiliação pública de vínculo técnico. Cadastros
@@ -4058,7 +4083,7 @@ function navBar(){
     abas=[['treinos','≡','Treinos'],['competicao','▲','Competição'],['marcas','★','Marcas'],['garmin','♡','Saúde'],['relatorio','◈','Relatório']];
   else{ abas=[['treinos','≡','Treinos'],['competicao','▲','Competição']];
     if(S.u.podeMarcas)abas.push(['marcas','★','Marcas']);
-    if(S.u.podeSaude)abas.push(['garmin','♡','Saúde']);
+    if(S.u.podeSaude||S.u.perfil==='atleta')abas.push(['garmin','♡','Saúde']);
     if(S.u.podeRelatorio)abas.push(['relatorio','◈','Relatório']); }
   if(ehDev())abas.push(['equipes','▤','Equipes']);
   document.getElementById('nav').classList.remove('hide');
@@ -4453,7 +4478,7 @@ function grupoTreinos(lista,cardFn){
    ⚠️ `saude` SÓ VEM VERDADEIRO NA VISTA DO PRÓPRIO ATLETA. VFC, FC de repouso e
    sono são dele; esta mesma função também desenha a tela do técnico, e lá o
    bloco do corpo não entra. */
-const podeVerSaude=()=>!!(S.u&&(S.u.perfil==='pro'||S.u.podeSaude)&&!S.laudoAtleta&&!ehGestor());
+const podeVerSaude=()=>!!(S.u&&(S.u.perfil==='pro'||S.u.perfil==='atleta'||S.u.podeSaude)&&!S.laudoAtleta&&!ehGestor());
 function calendarioTreinos(lista,cardFn,criarFn,saude){
   /* a metragem do dia sai do treino escrito, e isso exige os documentos lidos.
      Antes só a tela de Saúde pedia a consolidação, e aqui a coluna Nado dizia
@@ -7169,6 +7194,137 @@ teste('cadastro','a interface não usa emoji colorido como ícone',a=>{
   const fonte=[...document.scripts].filter(x=>!x.src).map(x=>x.textContent).join('\n');
   a.ok(!/\u{1F4C5}|\u{1F4C4}|\u{1F512}/u.test(fonte),'nada de calendário, PDF ou cadeado coloridos');
   a.ok(/<svg[^>]*>.*currentColor/.test(ICONE_CADEADO),'o cadeado segue a cor do texto');
+});
+teste('saúde','é de todo atleta; o Garmin continua do PRO',a=>{
+  const bk=[S.u,S.pro,S.aba,S.acc];
+  try{
+    S.acc={sa_imp:true};
+    S.u={id:'UA',nome:'Atleta Comum',email:'a@x.com',perfil:'atleta',aprovado:true}; S.pro=proVazio('UA');
+    a.ok(podeVerSaude(),'o atleta comum vê a Saúde');
+    a.ok(!temGarminApp(),'mas não o Garmin');
+    let h=telaGarmin();
+    a.ok(/Lançar à mão/.test(h),'lança à mão');
+    a.ok(!/Enviar o ZIP do export/.test(h),'sem o envio do export do relógio');
+    a.ok(/Consultas/.test(h)&&/Medicamentos e suplementos/.test(h)&&/Calendário da saúde/.test(h),'com as seções novas');
+    S.u={id:'UP',nome:'Atleta Pro',email:'p@x.com',perfil:'pro',aprovado:true};
+    a.ok(temGarminApp(),'o PRO tem o Garmin');
+    h=telaGarmin();
+    a.ok(/Enviar o ZIP do export/.test(h),'e o envio do export');
+  } finally { [S.u,S.pro,S.aba,S.acc]=bk; }
+});
+teste('saúde','o cuidado mora no documento privado e não vai para o técnico',a=>{
+  for(const k of ['medicamentos','tomadas','profissionais','consultas','consentimentos'])
+    a.ok(CAMPOS_SAUDE.includes(k),k+' é campo de Saúde');
+  const pro={_dono:'U1',pbs:{},medicamentos:[{id:'m1',nome:'X'}],consultas:[{id:'c1'}],profissionais:[{id:'p1'}],tomadas:[{id:'t'}],consentimentos:[{id:'k'}]};
+  a.eq(soSaude(pro).medicamentos.length,1,'vai para pro_<uid>_sau');
+  a.ok(!('medicamentos' in semSaude(pro))&&!('consultas' in semSaude(pro)),'e sai do pro_ principal');
+  const bk=[S.u,S.pro];
+  try{
+    S.u={id:'U1',nome:'Atleta',nivel:null}; S.pro=Object.assign(proVazio('U1'),pro,{garmin:[{data:'2026-12-01',hrv:60}],exames:[{id:'e1'}]});
+    const snap=JSON.stringify(montarSnapshotTecnico());
+    for(const k of ['medicamentos','consultas','profissionais','tomadas','consentimentos','garmin','exames'])
+      a.ok(!snap.includes('"'+k+'"'),'o técnico não recebe '+k);
+  } finally { [S.u,S.pro]=bk; }
+});
+teste('saúde','consentimento antes de registrar o cuidado',async a=>{
+  const bk=[S.pro,window.salvarSaude];
+  try{
+    S.pro=proVazio('U1'); window.salvarSaude=async()=>true;
+    a.ok(!consentiuCuidado(),'começa sem consentimento');
+    a.ok(/Concordo em guardar/.test(comConsent('CONTEUDO')),'e a seção mostra o pedido, não o conteúdo');
+    document.body.insertAdjacentHTML('beforeend','<input type="checkbox" id="ckCuidado">');
+    await consentirCuidado();
+    a.ok(!consentiuCuidado(),'sem marcar a caixa, não vale');
+    document.getElementById('ckCuidado').checked=true;
+    await consentirCuidado();
+    a.ok(consentiuCuidado(),'marcada, vale');
+    a.eq(S.pro.consentimentos[0].versao,VERSAO_CONSENT_CUIDADO,'com a versão do texto');
+    a.eq(comConsent('CONTEUDO'),'CONTEUDO','e a seção abre');
+  } finally { const x=document.getElementById('ckCuidado'); if(x)x.remove(); [S.pro,window.salvarSaude]=bk; }
+});
+teste('saúde','estoque: previsão de fim pelo consumo e aviso de acabando',a=>{
+  const bk=S.pro;
+  try{
+    const h=hoje();
+    S.pro=Object.assign(proVazio('U1'),{medicamentos:[
+      {id:'a',nome:'Duas por dia',horarios:['08:00','20:00'],porDose:1,estoque:30,estoqueEm:h,inicio:h},
+      {id:'b',nome:'Quase no fim',horarios:['08:00'],porDose:1,estoque:4,estoqueEm:h,inicio:h},
+      {id:'c',nome:'Sem estoque informado',horarios:['08:00'],porDose:1,inicio:h},
+      {id:'d',nome:'Suspenso',horarios:['08:00'],porDose:1,estoque:1,estoqueEm:h,inicio:h,suspenso:true}]});
+    const m=S.pro.medicamentos;
+    a.eq(consumoDiario(m[0]),2,'duas doses de uma unidade por dia');
+    a.eq(diasParaAcabar(m[0]),14,'30 unidades duram 15 dias: o último é daqui a 14');
+    a.eq(diasParaAcabar(m[1]),3,'4 unidades: acaba daqui a 3 dias');
+    a.eq(diasParaAcabar(m[2]),null,'sem estoque, sem previsão — nada inventado');
+    a.eq(medsAcabando().map(x=>x.m.id).join(),'b','avisa só o que acaba em até 7 dias');
+    a.ok(!medsAtivos().some(x=>x.id==='d'),'suspenso não conta como em uso');
+    const ontem=maisDias(h,-5);
+    a.eq(estoqueAtual({estoque:30,estoqueEm:ontem,horarios:['08:00','20:00'],porDose:1}),20,'o estoque de hoje desconta o consumo desde a contagem');
+  } finally { S.pro=bk; }
+});
+teste('saúde','adesão: “tomou hoje?” conta dias respondidos',async a=>{
+  const bk=[S.pro,window.salvarSaude];
+  try{
+    window.salvarSaude=async()=>true;
+    const h=hoje();
+    S.pro=Object.assign(proVazio('U1'),{medicamentos:[{id:'m',nome:'X',horarios:['08:00'],inicio:maisDias(h,-10)}],
+      tomadas:[{id:'m|'+maisDias(h,-1),medId:'m',data:maisDias(h,-1),ok:true},{id:'m|'+maisDias(h,-2),medId:'m',data:maisDias(h,-2),ok:false}]});
+    await setTomada('m',true);
+    const r=adesao('m',30);
+    a.eq(r.resp,3,'três dias respondidos');
+    a.eq(r.ok,2,'em dois tomou');
+    await setTomada('m',false);
+    a.eq(adesao('m',30).ok,1,'responder de novo no mesmo dia troca a resposta, não duplica');
+    a.eq(blocoTomadasHoje(),'','sem consentimento, o check-in não pergunta');
+    S.pro.consentimentos=[{id:'k',tipo:'cuidado',versao:VERSAO_CONSENT_CUIDADO}];
+    a.ok(/tomou hoje\?/.test(blocoTomadasHoje()),'com consentimento, pergunta');
+  } finally { [S.pro,window.salvarSaude]=bk; }
+});
+teste('saúde','o arquivo de calendário do celular sai no formato certo',a=>{
+  const ev=icsEvento({uid:'x1',titulo:'Consulta, retorno; Dra. A',data:'2026-12-20',hora:'14:30',durMin:60,descricao:'linha 1\nlinha 2',alarmeMin:60});
+  const f=icsArquivo([ev]);
+  a.ok(f.startsWith('BEGIN:VCALENDAR\r\n'),'começa como calendário, com CRLF');
+  a.ok(/DTSTART:20261220T143000\r\n/.test(f),'início no horário local');
+  a.ok(/DTEND:20261220T153000\r\n/.test(f),'uma hora depois');
+  a.ok(/SUMMARY:Consulta\\, retorno\\; Dra\. A/.test(f),'vírgula e ponto e vírgula escapados');
+  a.ok(/DESCRIPTION:linha 1\\nlinha 2/.test(f),'quebra de linha escapada');
+  a.ok(/BEGIN:VALARM[\s\S]*TRIGGER:-PT60M[\s\S]*END:VALARM/.test(f),'lembrete uma hora antes');
+  const bk=S.pro;
+  try{
+    S.pro=Object.assign(proVazio('U1'),{medicamentos:[{id:'m',nome:'Vitamina D',dose:'1 cápsula',horarios:['08:00','20:00'],inicio:hoje(),fim:maisDias(hoje(),29)}]});
+    const g=icsArquivo(icsDosMedicamentos());
+    a.eq((g.match(/BEGIN:VEVENT/g)||[]).length,2,'um lembrete por horário');
+    a.ok(/RRULE:FREQ=DAILY;UNTIL=\d{8}T235959/.test(g),'todo dia, até o fim do tratamento');
+  } finally { S.pro=bk; }
+});
+teste('saúde','remarcar pelo WhatsApp: mensagem pronta para o consultório',a=>{
+  const bk=[S.pro,S.u];
+  try{
+    S.u={nome:'Atleta Teste'};
+    S.pro=Object.assign(proVazio('U1'),{profissionais:[{id:'p1',nome:'Dra. Ana',tel:'67999990000'},{id:'p2',nome:'Sem telefone'}]});
+    const l=linkRemarcar({profId:'p1',data:'2026-12-20',hora:'14:30'});
+    a.ok(/^https:\/\/wa\.me\/\d+\?text=/.test(l),'abre o WhatsApp do consultório');
+    a.ok(/20%2F12%2F2026/.test(l)&&/14%3A30/.test(l),'com a data e a hora');
+    a.eq(linkRemarcar({profId:'p2',data:'2026-12-20'}),null,'sem telefone, sem botão');
+  } finally { [S.pro,S.u]=bk; }
+});
+teste('saúde','medições lançadas no dia escolhido no calendário, não só hoje',async a=>{
+  const bk=[S.pro,S.diaSaude,window.salvarSaude];
+  try{
+    window.salvarSaude=async()=>true;
+    S.pro=proVazio('U1');
+    const d=maisDias(hoje(),-3);
+    S.diaSaude=d;
+    await setHidratacao(750);
+    const r=(S.pro.garmin||[]).find(x=>x.data===d);
+    a.eq(r&&r.hid,750,'a hidratação foi para o dia escolhido');
+    a.ok(!(S.pro.garmin||[]).some(x=>x.data===hoje()&&x.hid!=null),'e não para hoje');
+    S.pro.consultas=[{id:'c1',data:d,sit:'agendada'}];
+    S.pro.consentimentos=[{id:'k',tipo:'cuidado',versao:VERSAO_CONSENT_CUIDADO}];
+    S.calSaude=d.slice(0,7);
+    a.ok(/class="pc"/.test(cardCalendarioSaude()),'o calendário marca o dia da consulta');
+    a.ok(/class="pm"/.test(cardCalendarioSaude()),'e o da medição');
+  } finally { [S.pro,S.diaSaude,window.salvarSaude]=bk; S.calSaude=null; }
 });
 teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
   const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
@@ -17842,6 +17998,453 @@ async function limparFixAtividade(ds,k){
   const r=acharAtividade(ds,k); if(!r)return;
   await gravarFixAtividade(r.rec,r.x0,{},'De volta ao que o relógio mediu');
 }
+/* ══ SAÚDE PARA TODOS — O CUIDADO DO ATLETA (v2.25) ══════════════════════════
+   Decisão de 15/12 (SAUDE-BEM-ESTAR.md): a Saúde deixa de ser só do PRO e
+   ganha o cuidado do dia a dia — profissionais, consultas, medicamentos e
+   suplementos, um calendário e o relatório para levar à consulta.
+
+   ⚠️ TUDO AQUI MORA EM pro_<uid>_sau. As listas novas entraram em
+   CAMPOS_SAUDE e, por isso, herdam o que a Saúde já tinha: só o dono lê e
+   grava (regra do Firestore), fila offline, mescla entre dois aparelhos e a
+   trava que impede apagar em massa sem querer. O resumo que o técnico vê é
+   montado campo a campo (montarSnapshotTecnico) e não leva nada disto.
+
+   ⚠️ REGISTRAR, NÃO INTERPRETAR. Nada aqui diz se um valor está bom ou ruim,
+   sugere dose ou diagnostica. Isso mantém o app fora da regulação de software
+   médico e está escrito nos Termos. */
+const VERSAO_CONSENT_CUIDADO='2026-12-15';
+/* o Garmin continua sendo do PRO; o resto da Saúde é de todo atleta */
+function temGarminApp(){ return !!(S.u&&(S.u.perfil==='pro'||S.u.podeSaude||(temDoisChapeus()&&S.modoAtleta))); }
+
+/* ── datas (AAAA-MM-DD, em UTC para a conta de dias ser exata) ──────────── */
+function difDias(a,b){ return Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000); }
+function maisDias(d,n){ const t=new Date(Date.parse(d+'T00:00:00Z')+n*86400000); return t.toISOString().slice(0,10); }
+/* o dia das medições: hoje, ou o que o calendário escolheu */
+function diaMed(){ return S.diaSaude||hoje(); }
+
+/* ── consentimento ───────────────────────────────────────────────────────── */
+/* ⚠️ DADO SENSÍVEL PEDE CONSENTIMENTO ESPECÍFICO E EM DESTAQUE (LGPD art. 11).
+   Medicamento, consulta e profissional de saúde só são registrados depois que
+   o atleta concorda, com data e versão guardadas. Se o texto mudar, a versão
+   muda e a pergunta volta. */
+function consentiuCuidado(){ return ((S.pro&&S.pro.consentimentos)||[]).some(c=>c&&c.tipo==='cuidado'&&c.versao===VERSAO_CONSENT_CUIDADO); }
+function cardConsentCuidado(){
+  return`<div class="note" style="margin:2px 0 0"><b>Antes de começar.</b> Medicamentos, consultas e profissionais de saúde são <b>dado de saúde</b>, a categoria mais protegida pela LGPD.
+    <ul style="margin:8px 0;padding-left:18px;line-height:1.5">
+      <li>Ficam na sua área privada. <b>Nem o seu técnico vê.</b></li>
+      <li>Servem para organizar o seu cuidado: lembrar, prever o fim do remédio, levar o histórico à consulta.</li>
+      <li>O app registra e mostra. Não interpreta, não sugere dose, não diagnostica.</li>
+      <li>Você apaga quando quiser, e excluir a conta apaga junto.</li>
+    </ul>
+    <label class="row lbl-texto" style="gap:8px;align-items:flex-start"><input type="checkbox" id="ckCuidado" style="width:auto;margin-top:3px">
+      <span class="small">Concordo em guardar esses dados no Meros360 para essa finalidade. <a href="./privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></span></label>
+    <button class="primary full" style="margin-top:10px" onclick="consentirCuidado()">Continuar</button></div>`;
+}
+async function consentirCuidado(){
+  const el=document.getElementById('ckCuidado');
+  if(!el||!el.checked)return toast('Marque a concordância para continuar.');
+  S.pro=S.pro||proVazio();
+  S.pro.consentimentos=S.pro.consentimentos||[];
+  S.pro.consentimentos.push({id:uid(),tipo:'cuidado',versao:VERSAO_CONSENT_CUIDADO,em:Date.now()});
+  if(await salvarSaude()===false)return;
+  render();
+}
+const comConsent=html=>consentiuCuidado()?html:cardConsentCuidado();
+
+/* ── profissionais ───────────────────────────────────────────────────────── */
+const ESPECIALIDADES=['Médico(a)','Cardiologista','Endocrinologista','Ortopedista','Médico(a) do esporte','Nutricionista','Fisioterapeuta','Psicólogo(a)','Educador(a) físico(a)','Dentista','Outro'];
+function profPorId(id){ return ((S.pro&&S.pro.profissionais)||[]).find(p=>p&&p.id===id)||null; }
+function cardProfissionais(){
+  const l=[...((S.pro&&S.pro.profissionais)||[])].sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt-BR'));
+  return`${l.length?l.map(p=>`<div class="lst"><span class="grow"><b>${esc(p.nome)}</b>
+      <span class="xs muted" style="display:block">${esc(p.esp||'')}${p.tel?' · '+esc(telBr(p.tel)):''}</span></span>
+      <button class="sm ghost" onclick="abrirProfissional('${p.id}')">editar</button></div>`).join('')
+    :'<div class="small muted">Nenhum ainda. Cadastre quem cuida de você para ligar as consultas a ele.</div>'}
+    <button class="primary full" style="margin-top:10px" onclick="abrirProfissional()">+ Profissional</button>`;
+}
+function abrirProfissional(id){
+  const p=(id&&profPorId(id))||{};
+  sheet(`<h2>${id?'Editar profissional':'Novo profissional'}</h2>
+    <div class="field"><label for="pfNome">Nome</label><input id="pfNome" value="${esc(p.nome||'')}" autocapitalize="words" placeholder="ex.: Dra. Ana Souza"></div>
+    <div class="field"><label for="pfEsp">Especialidade</label><select id="pfEsp">${ESPECIALIDADES.map(e=>`<option ${p.esp===e?'selected':''}>${e}</option>`).join('')}</select></div>
+    <div class="field"><label for="pfTel">WhatsApp do consultório <span class="muted">(opcional)</span></label><input id="pfTel" type="tel" inputmode="tel" value="${esc(p.tel?telBr(p.tel):'')}" placeholder="(67) 99999-9999">
+      <div class="xs muted" style="margin-top:5px">Com ele, a consulta ganha o botão de remarcar pelo WhatsApp.</div></div>
+    <div class="field"><label for="pfEnd">Endereço <span class="muted">(opcional)</span></label><input id="pfEnd" value="${esc(p.end||'')}" placeholder="vai para o calendário do celular"></div>
+    <button class="primary full" onclick="salvarProfissional('${esc(id||'')}')">Salvar</button>
+    ${id?`<button class="ghost full" style="margin-top:8px;color:var(--clock)" onclick="removerProfissional('${esc(id)}')">Remover</button>`:''}`);
+}
+async function salvarProfissional(id){
+  const nome=val('pfNome'), tel=val('pfTel'), esp=(document.getElementById('pfEsp')||{}).value||'', end=val('pfEnd');
+  if(!nome)return toast('Informe o nome.');
+  if(tel&&!telValido(tel))return toast('Confira o WhatsApp (DDD + número) ou deixe em branco.');
+  S.pro.profissionais=S.pro.profissionais||[];
+  const p=id?profPorId(id):null;
+  const dados={nome,esp,tel:tel?soDig(tel):'',end};
+  if(p)Object.assign(p,dados); else S.pro.profissionais.push(Object.assign({id:uid()},dados));
+  if(await salvarSaude()===false)return;
+  fecharSheet(); toast('Profissional salvo'); render();
+}
+async function removerProfissional(id){
+  if(!confirm('Remover este profissional? As consultas dele continuam, sem o nome.'))return;
+  S.pro.profissionais=(S.pro.profissionais||[]).filter(p=>p.id!==id);
+  if(await salvarSaude({apagando:true})===false)return;
+  fecharSheet(); toast('Removido'); render();
+}
+
+/* ── consultas ───────────────────────────────────────────────────────────── */
+const SIT_CONSULTA={agendada:'agendada',remarcar:'a remarcar',feita:'feita',cancelada:'cancelada'};
+function consultasOrdenadas(){ return [...((S.pro&&S.pro.consultas)||[])].sort((a,b)=>((a.data||'')+(a.hora||'')).localeCompare((b.data||'')+(b.hora||''))); }
+function proximaConsulta(){ const h=hoje(); return consultasOrdenadas().find(c=>c.data>=h&&c.sit!=='cancelada'&&c.sit!=='feita')||null; }
+function consultasSub(){
+  if(!consentiuCuidado())return 'agenda, exames antes e remarcar pelo WhatsApp';
+  const p=proximaConsulta(); if(!p)return 'nenhuma agendada';
+  const pend=(p.exames||[]).filter(e=>!e.ok).length;
+  return `próxima: ${brData(p.data)}${p.hora?' às '+p.hora:''}${pend?` · ${pend} exame(s) a fazer antes`:''}`;
+}
+function linhaConsulta(c){
+  const p=profPorId(c.profId), pend=(c.exames||[]).filter(e=>!e.ok);
+  return`<div class="lst" style="align-items:flex-start"><span class="grow"><b>${brData(c.data)}${c.hora?' · '+esc(c.hora):''}</b>
+      <span class="xs muted" style="display:block">${[p?esc(p.nome):'',esc(c.motivo||''),SIT_CONSULTA[c.sit]||''].filter(Boolean).join(' · ')}</span>
+      ${pend.length?`<span class="xs" style="display:block;margin-top:4px">${pend.map(e=>`<label class="row lbl-texto" style="gap:6px;margin-top:3px"><input type="checkbox" style="width:auto" onchange="toggleExameConsulta('${c.id}','${e.id}')"> ${esc(e.txt)}${e.prazo?` <span class="muted">até ${brCurta(e.prazo)}</span>`:''}</label>`).join('')}</span>`:''}</span>
+    <button class="sm ghost" onclick="abrirConsulta('${c.id}')">abrir</button></div>`;
+}
+function cardConsultas(){
+  const h=hoje(), l=consultasOrdenadas();
+  const prox=l.filter(c=>c.data>=h&&c.sit!=='cancelada'&&c.sit!=='feita');
+  const ant=l.filter(c=>!prox.includes(c)).reverse().slice(0,5);
+  return`${prox.length?`<div class="eyebrow">próximas</div>${prox.map(linhaConsulta).join('')}`:'<div class="small muted">Nenhuma consulta agendada.</div>'}
+    ${ant.length?`<div class="eyebrow" style="margin-top:12px">anteriores</div>${ant.map(linhaConsulta).join('')}`:''}
+    <button class="primary full" style="margin-top:10px" onclick="abrirConsulta()">+ Consulta</button>
+    <button class="ghost full" style="margin-top:8px" onclick="abrirRelatorioConsulta()">Relatório para levar à consulta</button>`;
+}
+function abrirConsulta(id,dataPadrao){
+  const c=(id&&((S.pro.consultas||[]).find(x=>x.id===id)))||{data:dataPadrao||hoje(),sit:'agendada',exames:[]};
+  const profs=(S.pro.profissionais||[]);
+  const p=profPorId(c.profId);
+  const wa=id?linkRemarcar(c):null;
+  sheet(`<h2>${id?'Consulta':'Nova consulta'}</h2>
+    <div class="grid2">
+      <div class="field"><label for="ctData">Data</label><input id="ctData" type="date" value="${esc(c.data||'')}"></div>
+      <div class="field"><label for="ctHora">Hora</label><input id="ctHora" type="time" value="${esc(c.hora||'')}"></div>
+    </div>
+    <div class="field"><label for="ctProf">Profissional</label><select id="ctProf"><option value="">— sem profissional —</option>
+      ${profs.map(x=>`<option value="${x.id}" ${c.profId===x.id?'selected':''}>${esc(x.nome)}${x.esp?' · '+esc(x.esp):''}</option>`).join('')}</select>
+      ${profs.length?'':'<div class="xs muted" style="margin-top:5px">Cadastre o profissional em <b>Profissionais</b> para ligar a consulta a ele.</div>'}</div>
+    <div class="field"><label for="ctMot">Motivo <span class="muted">(opcional)</span></label><input id="ctMot" value="${esc(c.motivo||'')}" placeholder="ex.: retorno, check-up"></div>
+    <div class="field"><label for="ctSit">Situação</label><select id="ctSit">${Object.entries(SIT_CONSULTA).map(([k,r])=>`<option value="${k}" ${c.sit===k?'selected':''}>${r}</option>`).join('')}</select></div>
+    <div class="field"><label for="ctEx">Exames a fazer antes <span class="muted">(um por linha)</span></label>
+      <textarea id="ctEx" rows="3" placeholder="ex.: hemograma&#10;ferritina">${esc((c.exames||[]).filter(e=>!e.ok).map(e=>e.txt).join('\n'))}</textarea></div>
+    <div class="field"><label for="ctPrazo">Fazer os exames até</label><input id="ctPrazo" type="date" value="${esc(((c.exames||[]).find(e=>!e.ok)||{}).prazo||(c.data?maisDias(c.data,-3):''))}"></div>
+    <button class="primary full" onclick="salvarConsulta('${esc(id||'')}')">Salvar</button>
+    ${id?`<button class="full" style="margin-top:8px" onclick="baixarIcsConsulta('${esc(id)}')">Adicionar ao calendário do celular</button>`:''}
+    ${wa?`<a class="btnlink zap" style="display:block;text-align:center;margin-top:8px" href="${wa}" target="_blank" rel="noopener" onclick="marcarARemarcar('${esc(id)}')">Remarcar pelo WhatsApp</a>`
+      :(id&&p&&!p.tel?'<div class="xs muted" style="margin-top:8px">Cadastre o WhatsApp do consultório para remarcar daqui.</div>':'')}
+    ${id?`<button class="ghost full" style="margin-top:8px;color:var(--clock)" onclick="removerConsulta('${esc(id)}')">Remover</button>`:''}`);
+}
+async function salvarConsulta(id){
+  const data=val('ctData'); if(!data)return toast('Informe a data.');
+  const hora=val('ctHora'), profId=(document.getElementById('ctProf')||{}).value||'', motivo=val('ctMot');
+  const sit=(document.getElementById('ctSit')||{}).value||'agendada', prazo=val('ctPrazo')||null;
+  const linhas=(document.getElementById('ctEx')||{}).value||'';
+  S.pro.consultas=S.pro.consultas||[];
+  const c=id?S.pro.consultas.find(x=>x.id===id):null;
+  /* os exames já feitos ficam; os pendentes passam a ser o que está na caixa */
+  const feitos=c?(c.exames||[]).filter(e=>e.ok):[];
+  const pend=linhas.split('\n').map(t=>t.trim()).filter(Boolean).map(t=>{
+    const ja=c&&(c.exames||[]).find(e=>!e.ok&&e.txt===t);
+    return {id:ja?ja.id:uid(),txt:t,prazo,ok:false};
+  });
+  const dados={data,hora,profId,motivo,sit,exames:[...feitos,...pend]};
+  if(c)Object.assign(c,dados); else S.pro.consultas.push(Object.assign({id:uid()},dados));
+  if(await salvarSaude(c?{apagando:true}:undefined)===false)return;
+  fecharSheet(); toast('Consulta salva'); render();
+}
+async function removerConsulta(id){
+  if(!confirm('Remover esta consulta?'))return;
+  S.pro.consultas=(S.pro.consultas||[]).filter(c=>c.id!==id);
+  if(await salvarSaude({apagando:true})===false)return;
+  fecharSheet(); toast('Removida'); render();
+}
+async function toggleExameConsulta(cid,eid){
+  const c=(S.pro.consultas||[]).find(x=>x.id===cid), e=c&&(c.exames||[]).find(x=>x.id===eid);
+  if(!e)return; e.ok=!e.ok; e.em=Date.now();
+  if(await salvarSaude()===false)return; render();
+}
+async function marcarARemarcar(id){
+  const c=(S.pro.consultas||[]).find(x=>x.id===id); if(!c||c.sit==='remarcar')return;
+  c.sit='remarcar'; await salvarSaude();
+}
+/* a mensagem é escrita em nome do atleta, e é ele quem toca em enviar */
+function linkRemarcar(c){
+  const p=profPorId(c&&c.profId); if(!p||!p.tel)return null;
+  const msg=`Olá! Aqui é ${(S.u&&S.u.nome)||''}. Preciso remarcar a consulta de ${brData(c.data)}${c.hora?' às '+c.hora:''}${p.nome?' com '+p.nome:''}. Quais horários vocês têm?`;
+  return `https://wa.me/${telWa(p.tel)}?text=${encodeURIComponent(msg)}`;
+}
+
+/* ── calendário do celular (.ics) ─────────────────────────────────────────
+   ⚠️ É ASSIM QUE O LEMBRETE FUNCIONA COM O APP FECHADO. O app não tem
+   servidor para mandar notificação; o calendário do próprio celular tem, e
+   lembra sozinho. O horário vai “flutuante” (sem fuso), que o celular lê como
+   o horário local dele. */
+function icsEsc(t){ return String(t||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'); }
+function icsHora(d,h){ return String(d).replace(/-/g,'')+'T'+String(h||'09:00').replace(':','')+'00'; }
+function icsAgora(){ return new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''); }
+function icsEvento(ev){
+  const [H,M]=String(ev.hora||'09:00').split(':').map(Number);
+  const fimMin=Math.min(23*60+59,H*60+M+(ev.durMin||30));
+  const fim=icsHora(ev.data,String(Math.floor(fimMin/60)).padStart(2,'0')+':'+String(fimMin%60).padStart(2,'0'));
+  const L=['BEGIN:VEVENT','UID:'+ev.uid+'@meros360.com','DTSTAMP:'+icsAgora(),'DTSTART:'+icsHora(ev.data,ev.hora),'DTEND:'+fim,'SUMMARY:'+icsEsc(ev.titulo)];
+  if(ev.descricao)L.push('DESCRIPTION:'+icsEsc(ev.descricao));
+  if(ev.local)L.push('LOCATION:'+icsEsc(ev.local));
+  if(ev.rrule)L.push('RRULE:'+ev.rrule);
+  if(ev.alarmeMin!=null)L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(ev.titulo),'TRIGGER:-PT'+(+ev.alarmeMin)+'M','END:VALARM');
+  L.push('END:VEVENT');
+  return L;
+}
+function icsArquivo(eventos){
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Meros360//Saude//PT-BR','CALSCALE:GREGORIAN',...[].concat(...eventos),'END:VCALENDAR'].join('\r\n')+'\r\n';
+}
+function baixarIcs(nome,txt){
+  const b=new Blob([txt],{type:'text/calendar;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=nome;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },800);
+}
+function icsDaConsulta(c){
+  const p=profPorId(c.profId), pend=(c.exames||[]).filter(e=>!e.ok);
+  return icsEvento({uid:'consulta-'+c.id,titulo:'Consulta'+(p?' · '+p.nome:''),data:c.data,hora:c.hora||'09:00',durMin:60,
+    descricao:[c.motivo,pend.length?'Exames a levar: '+pend.map(e=>e.txt).join(', '):''].filter(Boolean).join('\n'),
+    local:p&&p.end,alarmeMin:60});
+}
+function baixarIcsConsulta(id){
+  const c=(S.pro.consultas||[]).find(x=>x.id===id); if(!c)return;
+  baixarIcs('consulta-'+c.data+'.ics',icsArquivo([icsDaConsulta(c)]));
+  toast('Abra o arquivo para pôr no calendário');
+}
+
+/* ── medicamentos e suplementos ──────────────────────────────────────────── */
+/* ⚠️ O ESTOQUE É CONTADO PELO CONSUMO, NÃO PELO “TOMEI”. A previsão de fim
+   sai de: quanto havia na data em que foi contado, menos o que se usa por dia.
+   Depender de o atleta marcar cada dose faria um esquecimento virar estoque
+   fantasma. Comprou mais? “Atualizar estoque” recomeça a conta. */
+const AVISO_ESTOQUE_DIAS=7;
+function medsAtivos(d){ d=d||hoje(); return ((S.pro&&S.pro.medicamentos)||[]).filter(m=>m&&!m.suspenso&&(!m.inicio||m.inicio<=d)&&(!m.fim||m.fim>=d)); }
+function consumoDiario(m){ return (+m.porDose||1)*Math.max(1,(m.horarios||[]).length); }
+function fimDoEstoque(m){
+  if(m==null||m.estoque==null||!m.estoqueEm)return null;
+  const c=consumoDiario(m); if(!c)return null;
+  return maisDias(m.estoqueEm,Math.floor(m.estoque/c)-1);
+}
+function diasParaAcabar(m,d){ const f=fimDoEstoque(m); return f?difDias(d||hoje(),f):null; }
+function medsAcabando(){ return medsAtivos().map(m=>({m,d:diasParaAcabar(m)})).filter(x=>x.d!=null&&x.d<=AVISO_ESTOQUE_DIAS); }
+function textoEstoque(m){
+  const d=diasParaAcabar(m); if(d==null)return '';
+  if(d<0)return 'estoque acabou';
+  if(d===0)return 'acaba hoje';
+  return `acaba em ${d} dia${d===1?'':'s'} (${brCurta(fimDoEstoque(m))})`;
+}
+function adesao(medId,dias){
+  const fim=hoje(), ini=maisDias(fim,-(dias-1));
+  const t=((S.pro&&S.pro.tomadas)||[]).filter(x=>x.medId===medId&&x.data>=ini&&x.data<=fim);
+  const ok=t.filter(x=>x.ok).length;
+  return {resp:t.length,ok,pct:t.length?Math.round(ok/t.length*100):null};
+}
+function medicamentosSub(){
+  if(!consentiuCuidado())return 'estoque, aviso de fim e “tomou hoje?” no check-in';
+  const a=medsAtivos(), ac=medsAcabando();
+  if(!a.length)return 'nenhum em uso';
+  return `${a.length} em uso${ac.length?` · <b style="color:var(--clock)">${ac.length} acabando</b>`:''}`;
+}
+function cardMedicamentos(){
+  const todos=[...((S.pro&&S.pro.medicamentos)||[])], at=medsAtivos(), ac=medsAcabando();
+  const fora=todos.filter(m=>!at.includes(m));
+  const linha=m=>{ const a=adesao(m.id,30);
+    return`<div class="lst" style="align-items:flex-start"><span class="grow"><b>${esc(m.nome)}</b>${m.dose?` <span class="muted">${esc(m.dose)}</span>`:''}${m.aut?' <span class="tag">AUT</span>':''}
+      <span class="xs muted" style="display:block">${m.tipo==='suplemento'?'suplemento · ':''}${(m.horarios||[]).join(', ')||'sem horário'}${m.fim?' · até '+brCurta(m.fim):' · uso contínuo'}</span>
+      ${textoEstoque(m)?`<span class="xs" style="display:block;${(diasParaAcabar(m)??99)<=AVISO_ESTOQUE_DIAS?'color:var(--clock)':''}">${textoEstoque(m)}</span>`:''}
+      ${a.resp?`<span class="xs muted" style="display:block">tomou em ${a.ok} de ${a.resp} dia(s) respondido(s) nos últimos 30</span>`:''}</span>
+      <button class="sm ghost" onclick="abrirMedicamento('${m.id}')">editar</button></div>`; };
+  return`${ac.length?`<div class="note warn" style="margin:0 0 10px">${ac.map(x=>`<b>${esc(x.m.nome)}</b>: ${textoEstoque(x.m)}.`).join('<br>')}</div>`:''}
+    ${at.length?at.map(linha).join(''):'<div class="small muted">Nenhum em uso.</div>'}
+    ${fora.length?`<details style="margin-top:10px"><summary class="small muted">Encerrados e suspensos (${fora.length})</summary>${fora.map(linha).join('')}</details>`:''}
+    <button class="primary full" style="margin-top:10px" onclick="abrirMedicamento()">+ Medicamento ou suplemento</button>
+    ${at.some(m=>(m.horarios||[]).length)?`<button class="full" style="margin-top:8px" onclick="baixarIcsMedicamentos()">Lembretes no calendário do celular</button>`:''}
+    <div class="xs muted" style="margin-top:8px">O “tomou hoje?” aparece no check-in diário.</div>`;
+}
+function abrirMedicamento(id){
+  const m=(id&&((S.pro.medicamentos||[]).find(x=>x.id===id)))||{tipo:'medicamento',horarios:['08:00'],porDose:1,inicio:hoje()};
+  sheet(`<h2>${id?'Editar':'Novo'}</h2>
+    <div class="opt" style="margin-bottom:8px">
+      <button type="button" id="mdTipoMed" class="${m.tipo!=='suplemento'?'on':''}" onclick="this.classList.add('on');document.getElementById('mdTipoSup').classList.remove('on')">Medicamento</button>
+      <button type="button" id="mdTipoSup" class="${m.tipo==='suplemento'?'on':''}" onclick="this.classList.add('on');document.getElementById('mdTipoMed').classList.remove('on')">Suplemento</button></div>
+    <div class="field"><label for="mdNome">Nome</label><input id="mdNome" value="${esc(m.nome||'')}" autocapitalize="sentences" placeholder="ex.: vitamina D"></div>
+    <div class="field"><label for="mdDose">Dose <span class="muted">(como está na receita)</span></label><input id="mdDose" value="${esc(m.dose||'')}" placeholder="ex.: 1 cápsula de 2.000 UI"></div>
+    <div class="field"><label for="mdHor">Horários <span class="muted">(separados por vírgula)</span></label><input id="mdHor" value="${esc((m.horarios||[]).join(', '))}" placeholder="08:00, 20:00"></div>
+    <div class="grid2">
+      <div class="field"><label for="mdIni">Começa em</label><input id="mdIni" type="date" value="${esc(m.inicio||hoje())}"></div>
+      <div class="field"><label for="mdFim">Termina em <span class="muted">(vazio = contínuo)</span></label><input id="mdFim" type="date" value="${esc(m.fim||'')}"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="mdEst">Estoque hoje <span class="muted">(unidades)</span></label><input id="mdEst" inputmode="numeric" value="${m.estoque!=null?estoqueAtual(m):''}" placeholder="ex.: 60"></div>
+      <div class="field"><label for="mdPor">Unidades por dose</label><input id="mdPor" inputmode="decimal" value="${esc(String(m.porDose||1))}"></div>
+    </div>
+    <label class="row lbl-texto" style="gap:8px;margin:2px 0 4px"><input type="checkbox" id="mdAut" style="width:auto" ${m.aut?'checked':''}> <span class="small">Tenho AUT para este medicamento</span>${info('AUT',
+      `Autorização de uso terapêutico — para atleta federado que precisa usar uma substância da lista de proibidas.`
+      +`<br><br>Aqui é só um registro seu. O app não consulta a lista antidoping nem diz se algo é proibido: confirme com o seu médico e com a federação.`)}</label>
+    <div class="field"><label for="mdObs">Observações <span class="muted">(opcional)</span></label><input id="mdObs" value="${esc(m.obs||'')}" placeholder="ex.: tomar após o almoço"></div>
+    <button class="primary full" onclick="salvarMedicamento('${esc(id||'')}')">Salvar</button>
+    ${id?`<button class="full" style="margin-top:8px" onclick="suspenderMedicamento('${esc(id)}')">${m.suspenso?'Voltar a usar':'Suspender'}</button>
+      <button class="ghost full" style="margin-top:8px;color:var(--clock)" onclick="removerMedicamento('${esc(id)}')">Remover</button>`:''}`);
+}
+/* o estoque mostrado é o de hoje, já descontado o consumo desde a contagem */
+function estoqueAtual(m){
+  if(m.estoque==null||!m.estoqueEm)return '';
+  return Math.max(0,m.estoque-Math.max(0,difDias(m.estoqueEm,hoje()))*consumoDiario(m));
+}
+async function salvarMedicamento(id){
+  const nome=val('mdNome'); if(!nome)return toast('Informe o nome.');
+  const horarios=val('mdHor').split(/[,;\s]+/).map(h=>h.trim()).filter(Boolean);
+  if(horarios.some(h=>!/^([01]?\d|2[0-3]):[0-5]\d$/.test(h)))return toast('Horários no formato 08:00, separados por vírgula.');
+  const estTxt=val('mdEst'), est=estTxt===''?null:Number(estTxt.replace(',','.'));
+  if(est!=null&&(!isFinite(est)||est<0||est>100000))return toast('Estoque inválido.');
+  const por=Number((val('mdPor')||'1').replace(',','.'));
+  if(!isFinite(por)||por<=0||por>100)return toast('Unidades por dose inválidas.');
+  const ini=val('mdIni')||hoje(), fim=val('mdFim')||null;
+  if(fim&&fim<ini)return toast('O fim é anterior ao começo.');
+  const tipo=(document.getElementById('mdTipoSup')||{}).classList&&document.getElementById('mdTipoSup').classList.contains('on')?'suplemento':'medicamento';
+  S.pro.medicamentos=S.pro.medicamentos||[];
+  const m=id?S.pro.medicamentos.find(x=>x.id===id):null;
+  const dados={nome,tipo,dose:val('mdDose'),horarios:horarios.map(h=>h.padStart(5,'0')),inicio:ini,fim,
+    porDose:por,aut:!!(document.getElementById('mdAut')||{}).checked,obs:val('mdObs'),
+    /* reescrever o estoque recomeça a conta a partir de hoje */
+    estoque:est,estoqueEm:est==null?null:hoje()};
+  if(m)Object.assign(m,dados); else S.pro.medicamentos.push(Object.assign({id:uid()},dados));
+  if(await salvarSaude()===false)return;
+  fecharSheet(); toast('Salvo'); render();
+}
+async function suspenderMedicamento(id){
+  const m=(S.pro.medicamentos||[]).find(x=>x.id===id); if(!m)return;
+  m.suspenso=!m.suspenso; if(await salvarSaude()===false)return; fecharSheet(); render();
+}
+async function removerMedicamento(id){
+  if(!confirm('Remover este item e o histórico de “tomou hoje?” dele?'))return;
+  S.pro.medicamentos=(S.pro.medicamentos||[]).filter(m=>m.id!==id);
+  S.pro.tomadas=(S.pro.tomadas||[]).filter(t=>t.medId!==id);
+  if(await salvarSaude({apagando:true})===false)return;
+  fecharSheet(); toast('Removido'); render();
+}
+function icsDosMedicamentos(){
+  const ev=[];
+  for(const m of medsAtivos())for(const h of (m.horarios||[])){
+    const ate=m.fim?';UNTIL='+String(m.fim).replace(/-/g,'')+'T235959':'';
+    ev.push(icsEvento({uid:'med-'+m.id+'-'+h.replace(':',''),titulo:'Tomar '+m.nome+(m.dose?' · '+m.dose:''),
+      data:m.inicio&&m.inicio>hoje()?m.inicio:hoje(),hora:h,durMin:5,rrule:'FREQ=DAILY'+ate,alarmeMin:0}));
+  }
+  return ev;
+}
+function baixarIcsMedicamentos(){
+  const ev=icsDosMedicamentos(); if(!ev.length)return toast('Nenhum horário para lembrar.');
+  baixarIcs('lembretes-medicamentos.ics',icsArquivo(ev));
+  toast('Abra o arquivo para pôr os lembretes no calendário');
+}
+/* “tomou hoje?”, dentro do check-in diário */
+async function setTomada(medId,ok){
+  const d=hoje(), id=medId+'|'+d;
+  S.pro.tomadas=S.pro.tomadas||[];
+  const t=S.pro.tomadas.find(x=>x.id===id);
+  if(t){ t.ok=ok; t.em=Date.now(); } else S.pro.tomadas.push({id,medId,data:d,ok,em:Date.now()});
+  if(await salvarSaude()===false)return; render();
+}
+function blocoTomadasHoje(){
+  if(!consentiuCuidado())return '';
+  const a=medsAtivos().filter(m=>(m.horarios||[]).length); if(!a.length)return '';
+  const d=hoje();
+  return`<div class="sep"></div><div class="eyebrow">tomou hoje?</div>
+    ${a.map(m=>{ const t=((S.pro.tomadas)||[]).find(x=>x.id===m.id+'|'+d);
+      return`<div class="row" style="gap:8px;align-items:center;margin-top:8px"><span class="grow small"><b>${esc(m.nome)}</b> <span class="muted">${(m.horarios||[]).join(', ')}</span></span>
+        <div class="opt" style="margin:0"><button type="button" class="${t&&t.ok?'on':''}" onclick="setTomada('${m.id}',true)">Sim</button><button type="button" class="${t&&!t.ok?'on':''}" onclick="setTomada('${m.id}',false)">Não</button></div></div>`;}).join('')}`;
+}
+
+/* ── calendário da saúde ─────────────────────────────────────────────────── */
+function temMedicaoNoDia(r){ return !!(r&&(r.peso!=null||r.uDens!=null||r.uCor!=null||(r.gli||[]).length||(r.lac||[]).length||r.hid!=null||r.pa)); }
+function cardCalendarioSaude(){
+  const ym=S.calSaude||hoje().slice(0,7), [Y,M]=ym.split('-').map(Number);
+  const dow=new Date(Date.UTC(Y,M-1,1)).getUTCDay(), nd=new Date(Date.UTC(Y,M,0)).getUTCDate();
+  const cons=new Set(((S.pro&&S.pro.consultas)||[]).filter(c=>c.sit!=='cancelada').map(c=>c.data));
+  const med=new Set(((S.pro&&S.pro.garmin)||[]).filter(temMedicaoNoDia).map(r=>r.data));
+  const ex=new Set(((S.pro&&S.pro.exames)||[]).map(e=>e.data));
+  const sel=S.diaSaude||hoje(), h=hoje();
+  const mes=new Date(Date.UTC(Y,M-1,15)).toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'});
+  const ant=M===1?`${Y-1}-12`:`${Y}-${String(M-1).padStart(2,'0')}`, prox=M===12?`${Y+1}-01`:`${Y}-${String(M+1).padStart(2,'0')}`;
+  let cel=''; for(let i=0;i<dow;i++)cel+='<span></span>';
+  for(let dd=1;dd<=nd;dd++){
+    const d=`${ym}-${String(dd).padStart(2,'0')}`;
+    cel+=`<button type="button" class="cal-sau-d${d===sel?' sel':''}${d===h?' hoje':''}" onclick="escolherDiaSaude('${d}')" aria-label="${brData(d)}">${dd}
+      <span class="pts">${cons.has(d)?'<i class="pc"></i>':''}${med.has(d)?'<i class="pm"></i>':''}${ex.has(d)?'<i class="pe"></i>':''}</span></button>`;
+  }
+  const doDia=consultasOrdenadas().filter(c=>c.data===sel);
+  return`<div class="row" style="align-items:center;margin-bottom:8px">
+      <button class="sm ghost" onclick="S.calSaude='${ant}';render()" aria-label="mês anterior">‹</button>
+      <b class="grow" style="text-align:center;text-transform:capitalize">${mes}</b>
+      <button class="sm ghost" onclick="S.calSaude='${prox}';render()" aria-label="próximo mês">›</button></div>
+    <div class="cal-sau">${['D','S','T','Q','Q','S','S'].map(x=>`<span class="cab">${x}</span>`).join('')}${cel}</div>
+    <div class="xs muted" style="margin-top:8px"><i class="pc ilg"></i> consulta · <i class="pm ilg"></i> medição · <i class="pe ilg"></i> exame</div>
+    <div class="sep"></div>
+    <div class="eyebrow">${sel===h?'hoje':brData(sel)}</div>
+    ${doDia.map(linhaConsulta).join('')}
+    <div class="row" style="gap:8px;margin-top:8px">
+      ${sel<=h?`<button class="sm grow" onclick="abrirMedicoesDoDia('${sel}')">Medições deste dia</button>`:''}
+      <button class="sm grow" onclick="abrirConsulta(null,'${sel}')">+ Consulta neste dia</button></div>`;
+}
+function escolherDiaSaude(d){ S.diaSaude=d; render(); }
+function abrirMedicoesDoDia(d){
+  S.diaSaude=d; S.acc=S.acc||{}; S.acc.sa_med=true; render();
+  const el=document.getElementById('acc-sa_med'); if(el)try{ el.scrollIntoView({block:'start',behavior:'smooth'}); }catch(_){}
+}
+function cabecalhoDiaMedicoes(){
+  const d=diaMed(), h=hoje();
+  return`<div class="row" style="gap:8px;align-items:center;margin-bottom:10px">
+    <span class="grow small"><b>${d===h?'Hoje':brData(d)}</b></span>
+    <input type="date" value="${d}" max="${h}" onchange="S.diaSaude=(this.value&&this.value!=='${h}')?this.value:null;render()" style="width:auto" aria-label="dia das medições">
+    ${d!==h?`<button class="sm ghost" onclick="S.diaSaude=null;render()">hoje</button>`:''}</div>`;
+}
+
+/* ── relatório para levar à consulta ─────────────────────────────────────── */
+function abrirRelatorioConsulta(){
+  sheet(`<h2>Relatório para a consulta</h2>
+    <p class="small muted">Um resumo do período para mostrar ao profissional: medicamentos e adesão, medições, check-in e exames. Só os valores — sem interpretação.</p>
+    ${[30,90,180].map(n=>`<button class="full" style="margin-top:8px" onclick="fecharSheet();gerarRelatorioConsulta(${n})">Últimos ${n} dias</button>`).join('')}`);
+}
+function gerarRelatorioConsulta(dias){
+  const fim=hoje(), ini=maisDias(fim,-(dias-1)), pro=S.pro||{};
+  const reg=(pro.garmin||[]).filter(r=>r&&r.data>=ini&&r.data<=fim).sort((a,b)=>a.data.localeCompare(b.data));
+  const num=v=>v==null?'—':String(v).replace('.',',');
+  const meds=medsAtivos().concat((pro.medicamentos||[]).filter(m=>!medsAtivos().includes(m)&&m.fim&&m.fim>=ini));
+  const tMed=meds.length?`<table><thead><tr><th>Item</th><th>Dose</th><th>Horários</th><th>Período</th><th>Tomou</th></tr></thead><tbody>
+    ${meds.map(m=>{ const a=adesao(m.id,dias);
+      return`<tr><td>${esc(m.nome)}${m.tipo==='suplemento'?' (suplemento)':''}${m.aut?' · AUT':''}</td><td>${esc(m.dose||'—')}</td><td>${esc((m.horarios||[]).join(', ')||'—')}</td>
+        <td>${m.inicio?brData(m.inicio):'—'} a ${m.fim?brData(m.fim):'contínuo'}</td><td>${a.resp?`${a.ok} de ${a.resp} dia(s) respondido(s)`:'não registrado'}</td></tr>`;}).join('')}</tbody></table>`:'<p>Nenhum registrado.</p>';
+  const linhas=reg.filter(r=>r.peso!=null||r.fc!=null||r.sono!=null||r.uDens!=null||r.uCor!=null||(r.gli||[]).length||r.pa);
+  const tMedicoes=linhas.length?`<table><thead><tr><th>Data</th><th>Peso</th><th>FC repouso</th><th>Sono</th><th>Urinálise</th><th>Glicemia</th></tr></thead><tbody>
+    ${linhas.map(r=>`<tr><td>${brData(r.data)}</td><td>${r.peso!=null?num(r.peso)+' kg':'—'}</td><td>${r.fc!=null?r.fc+' bpm':'—'}</td><td>${r.sono!=null?num(r.sono)+' h':'—'}</td>
+      <td>${r.uDens!=null?'dens. '+num(r.uDens):''}${r.uCor!=null?(r.uDens!=null?' · ':'')+'cor '+r.uCor+'/8':''}${r.uDens==null&&r.uCor==null?'—':''}</td>
+      <td>${(r.gli||[]).length?(r.gli||[]).map(x=>(x.h?x.h+' ':'')+num(x.v)).join('; ')+' mg/dL':'—'}</td></tr>`).join('')}</tbody></table>`:'<p>Nenhuma medição no período.</p>';
+  const ck=reg.filter(r=>r.dor!=null||r.energia!=null||r.sonoQ!=null);
+  const media=k=>{ const v=ck.map(r=>r[k]).filter(x=>x!=null); return v.length?(v.reduce((t,x)=>t+x,0)/v.length).toFixed(1).replace('.',','):'—'; };
+  const exs=(pro.exames||[]).filter(e=>e.data>=ini&&e.data<=fim).sort((a,b)=>a.data.localeCompare(b.data));
+  const tEx=exs.length?exs.map(e=>`<p><b>${brData(e.data)}</b> — ${Object.entries(e.vals||{}).map(([k,v])=>{ const m=MARC_LAB.find(x=>x[0]===k); return `${esc(m?m[1]:k)}: ${num(v)}${m&&m[2]?' '+m[2]:''}`; }).join(' · ')||'—'}${e.obs?` <i>(${esc(e.obs)})</i>`:''}</p>`).join(''):'<p>Nenhum exame no período.</p>';
+  const cons=consultasOrdenadas().filter(c=>c.data>=ini&&c.data<=maisDias(fim,90)&&c.sit!=='cancelada');
+  const corpo=`<div class="rel-comp"><h1>Relatório de saúde</h1>
+    <p class="sub">${esc((S.u&&S.u.nome)||'')} · ${brData(ini)} a ${brData(fim)}</p>
+    <h2>Medicamentos e suplementos</h2>${tMed}
+    <h2>Medições</h2>${tMedicoes}
+    <h2>Check-in diário</h2>${ck.length?`<p>${ck.length} dia(s) respondido(s). Média de 1 a 5 — energia ${media('energia')}, dor ${media('dor')}, qualidade do sono ${media('sonoQ')}.</p>`:'<p>Nenhum check-in no período.</p>'}
+    <h2>Exames</h2>${tEx}
+    ${cons.length?`<h2>Consultas</h2>${cons.map(c=>{const p=profPorId(c.profId); return`<p>${brData(c.data)}${c.hora?' às '+esc(c.hora):''}${p?' — '+esc(p.nome)+(p.esp?' ('+esc(p.esp)+')':''):''}${c.motivo?': '+esc(c.motivo):''}</p>`;}).join('')}`:''}
+    <p class="rodape">Registrado pelo próprio atleta no ${esc(APP_NOME)}. Valores como foram lançados, sem interpretação clínica. Gerado em ${brData(hoje())}.</p></div>`;
+  enviarParaImpressao(`<style>${CSS_REL_COMP}</style>${corpo}`,'Relatório de saúde');
+}
+
 function telaGarmin(){
   const g=[...(S.pro?.garmin||[])].sort((a,b)=>b.data.localeCompare(a.data));
   garantirVolDia();   /* a metragem do treino escrito precisa dos documentos */
@@ -17893,7 +18496,11 @@ function telaGarmin(){
       <textarea id="txGar" style="min-height:100px" onfocus="S.escrevendo=true" onblur="S.escrevendo=false"
         placeholder='[{"calendarDate":"2026-08-01","restingHeartRate":48}]'></textarea></div>
       <button class="full" onclick="importarGarmin(document.getElementById('txGar').value)">Importar texto colado</button>`:''}
-    <div class="sep"></div>
+`;
+  /* ⚠️ LANÇAR À MÃO É DE TODO ATLETA; IMPORTAR DO GARMIN É DO PRO. Os dois
+     moravam no mesmo bloco, e abrir a Saúde para todos levaria junto o
+     botão de enviar o export do relógio. */
+  const cManual=`
     <div class="eyebrow">lançar à mão</div>
     ${jaTem?`<div class="note ok" style="margin:8px 0 0"><div class="xs">
       <b>${brData(gDia)} já tem:</b> ${jaTem}.
@@ -17978,10 +18585,14 @@ function telaGarmin(){
     ${cardHistoricoBio(S.pro||{})}`;
   return`
   <div class="row" style="margin:16px 0 10px"><h2>Saúde</h2></div>
-  ${faixaGarminConectado()}
-  ${cardConectarRelogio()}
-  ${acc('sa_ck','Check-in diário',checkinSub(),cardCheckin())}
-  ${acc('sa_med','Medições do dia',medicoesSub(),cardMedicoes())}
+  ${temGarminApp()?faixaGarminConectado()+cardConectarRelogio():''}
+  ${(()=>{ const ac=consentiuCuidado()?medsAcabando():[]; return ac.length?`<div class="note warn" style="margin:0 0 10px">${ac.map(x=>`<b>${esc(x.m.nome)}</b>: ${textoEstoque(x.m)}.`).join('<br>')}</div>`:''; })()}
+  ${acc('sa_ck','Check-in diário',checkinSub(),cardCheckin()+blocoTomadasHoje())}
+  ${acc('sa_med',diaMed()===hoje()?'Medições do dia':'Medições de '+brCurta(diaMed()),medicoesSub(),cardMedicoes())}
+  ${acc('sa_cal','Calendário da saúde','consultas, medições e exames, dia a dia',cardCalendarioSaude())}
+  ${acc('sa_cons','Consultas',consultasSub(),comConsent(cardConsultas()))}
+  ${acc('sa_rem','Medicamentos e suplementos',medicamentosSub(),comConsent(cardMedicamentos()))}
+  ${acc('sa_prof','Profissionais',consentiuCuidado()?(((S.pro&&S.pro.profissionais)||[]).length+' cadastrado(s)'):'quem cuida de você',comConsent(cardProfissionais()))}
   ${/* ⚠️ O SUBTÍTULO É O QUE SE LÊ ANTES DE ABRIR. Dizia “sem dados ainda”
        com a tabela cheia de metragem de treino escrito — e quem leu isso não
        abre. Dado de saúde e metragem não se misturam na contagem: ou diz
@@ -17992,10 +18603,12 @@ function telaGarmin(){
     return`<div class="sep"></div><div class="row xs" style="align-items:center">
       <span class="grow">Referência de sono: <b>${r?r.h+'h':'6,5h provisória'}</b>${r?` <span class="muted">(${esc(r.fonte)})</span>`:''}</span>
       <button class="sm ghost" onclick="abrirRefSono()">Ajustar</button></div>`;})())}
-  ${acc('sa_imp','Importar / lançar à mão',(S.garminAuto&&S.garminAuto.n)?'só para corrigir ou completar o passado':('do '+marcaGarmin()+' ou manual'),cImportar)}
+  ${temGarminApp()
+    ?acc('sa_imp','Importar / lançar à mão',(S.garminAuto&&S.garminAuto.n)?'só para corrigir ou completar o passado':('do '+marcaGarmin()+' ou manual'),cImportar+'<div class="sep"></div>'+cManual)
+    :acc('sa_imp','Lançar à mão','sono, FC de repouso e o que mais você mediu',cManual)}
   ${acc('sa_ex','Exames laboratoriais',nEx?`${nEx} exame(s)`:'nenhum ainda',cExames)}
   ${acc('sa_bio','Bioimpedância',nBio?`${nBio} medição(ões)`:'nenhuma ainda',cBio)}
-  ${rodapeDesconectarRelogio()}
+  ${temGarminApp()?rodapeDesconectarRelogio():''}
   <div style="height:20px"></div>`;
 }
 /* ── “O SEU GARMIN ESTÁ CONECTADO” ─────────────────────────────
@@ -18694,7 +19307,7 @@ function abrirInfo(id){
     <button class="ghost full" style="margin-top:16px" onclick="fecharSheet()">Fechar</button>`);
 }
 function cardMedicoes(){
-  const d=hoje(), rec=(S.pro?.garmin||[]).find(x=>x.data===d)||{};
+  const d=diaMed(), rec=(S.pro?.garmin||[]).find(x=>x.data===d)||{};
   const lr=lactatoResumo(rec), gr=glicemiaResumo(rec);
   const pr=pesoResumo(S.pro?.garmin), dp=dorPersistente(S.pro?.garmin), pi=pioraIncomum(S.pro?.garmin);
   const HID=[250,500,750,1000];
@@ -18703,7 +19316,7 @@ function cardMedicoes(){
       <b class="grow">${x.v}${tipo==='lac'?' mmol/L':' mg/dL'}</b>
       <span class="muted" style="margin-right:8px">${esc(x.q||x.obs||'')}</span>
       <button class="sm ghost" onclick="apagarMedicao('${tipo}',${i})">✕</button></div>`;
-  return`
+  return`${cabecalhoDiaMedicoes()}
     <div class="eyebrow">hidratação ao acordar${info('Hidratação ao acordar','A urinálise é o marcador que o atleta de ponta usa — mais informativo que o volume bebido. Densidade até 1.020 é euidratação; acima de 1.025 as referências convergem para desidratação. A escala de cor entra ao lado, não fundida com a densidade.<br><br>Tudo em Medições entra no mesmo dia do check-in e do relógio. É registro e cálculo: <b>leitura clínica é do seu médico</b>.')}</div>
     ${leituraUrina(rec)}
     <div class="row" style="gap:8px;margin-top:6px">
@@ -18751,7 +19364,7 @@ function cardMedicoes(){
     ${cardHistoricoMedicoes(S.pro||{})}`;
 }
 function medicoesSub(){
-  const rec=(S.pro?.garmin||[]).find(x=>x.data===hoje())||{};
+  const rec=(S.pro?.garmin||[]).find(x=>x.data===diaMed())||{};
   const dp=dorPersistente(S.pro?.garmin);
   if(dp&&dp.dias>=3)return `⚠ dor há ${dp.dias} dias seguidos`;
   const p=[]; if(rec.peso!=null)p.push(`${rec.peso} kg`);
@@ -18803,7 +19416,7 @@ function leituraUrina(rec){
   return`<div class="note xs" style="margin:4px 0">${p.join('')}</div>`;
 }
 function abrirUrina(){
-  const rec=(S.pro?.garmin||[]).find(x=>x.data===hoje())||{};
+  const rec=(S.pro?.garmin||[]).find(x=>x.data===diaMed())||{};
   sheet(`<h2>Urinálise</h2>
     <p class="xs muted" style="margin:4px 0 10px">Preencha o que você mediu — um dos dois já serve. <b>Registro, não diagnóstico:</b> leitura clínica é do seu médico.</p>
     <div class="field"><label>Densidade <span class="xs muted">refratômetro · ex.: 1,018</span></label>
@@ -18816,7 +19429,7 @@ function abrirUrina(){
   S.urCor=rec.uCor||null;
 }
 async function salvarUrina(limpar){
-  const r=regDia(hoje());
+  const r=regDia(diaMed());
   if(limpar){ delete r.uDens; delete r.uCor; }
   else{
     const s=String(val('urD')||'').trim();
@@ -18832,7 +19445,7 @@ async function salvarUrina(limpar){
   fecharSheet(); render();
 }
 function abrirHidratacao(){
-  const rec=(S.pro?.garmin||[]).find(x=>x.data===hoje())||{};
+  const rec=(S.pro?.garmin||[]).find(x=>x.data===diaMed())||{};
   sheet(`<h2>Hidratação ao acordar</h2>
     <div class="field"><label>Quantidade <span class="xs muted">ml</span></label>
       <input id="hidMl" inputmode="numeric" value="${rec.hid!=null?rec.hid:''}" placeholder="ex.: 600"></div>
@@ -18840,7 +19453,7 @@ function abrirHidratacao(){
 }
 async function setHidratacao(ml){
   if(ml!=null&&(!isFinite(ml)||ml<0||ml>5000))return toast('Valor fora do razoável (0 a 5000 ml)');
-  const r=regDia(hoje());
+  const r=regDia(diaMed());
   if(ml==null)delete r.hid; else r.hid=Math.round(ml);
   if(await salvarSaude()===false)return;
   fecharSheet(); render();
@@ -18872,14 +19485,14 @@ async function salvarMedicao(tipo){
      glicemia fora de 20–600 não é medida, é erro de digitação */
   if(lac&&(v<=0||v>30))return toast('Lactato fora da faixa plausível (0 a 30 mmol/L)');
   if(!lac&&(v<20||v>600))return toast('Glicemia fora da faixa plausível (20 a 600 mg/dL)');
-  const r=regDia(hoje()), item={id:uid(),h:val('mdH')||new Date().toTimeString().slice(0,5),v:+v.toFixed(2)};
+  const r=regDia(diaMed()), item={id:uid(),h:val('mdH')||new Date().toTimeString().slice(0,5),v:+v.toFixed(2)};
   if(lac){ const o=val('mdO'); if(o)item.obs=o.slice(0,60); r.lac=[...(r.lac||[]),item]; }
   else { item.q=S.mdQ||'antes'; r.gli=[...(r.gli||[]),item]; }
   if(await salvarSaude()===false)return;
   fecharSheet(); toast(lac?'Lactato registrado':'Glicemia registrada'); render();
 }
 function abrirPeso(){
-  const rec=(S.pro?.garmin||[]).find(x=>x.data===hoje())||{};
+  const rec=(S.pro?.garmin||[]).find(x=>x.data===diaMed())||{};
   const pr=pesoResumo(S.pro?.garmin);
   sheet(`<h2>Peso de hoje</h2>
     <p class="xs muted" style="margin:4px 0 10px">É o peso do dia, para acompanhar a oscilação. Não substitui a bioimpedância, que mede composição.</p>
@@ -18890,7 +19503,7 @@ function abrirPeso(){
 }
 async function setPeso(txt){
   const s=String(txt||'').trim();
-  const r=regDia(hoje());
+  const r=regDia(diaMed());
   if(!s){ delete r.peso; }
   else{
     const v=parseFloat(s.replace(',','.'));
@@ -18929,7 +19542,7 @@ async function apagarSintoma(i){
   render();
 }
 async function apagarMedicao(tipo,i){
-  const r=(S.pro?.garmin||[]).find(x=>x.data===hoje()); if(!r)return;
+  const r=(S.pro?.garmin||[]).find(x=>x.data===diaMed()); if(!r)return;
   const campo=tipo==='lac'?'lac':'gli';
   r[campo]=(r[campo]||[]).filter((_,k)=>k!==i);
   if(!r[campo].length)delete r[campo];

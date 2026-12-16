@@ -4,7 +4,18 @@ Decisão de 15/12: a Saúde deixa de ser só do PRO e passa a ser de **todo
 atleta**. A ideia é o app virar o lugar onde o atleta organiza o próprio
 cuidado, do condicionamento físico ao alto rendimento.
 
-Este documento é proposta. Nada aqui foi construído ainda.
+**Situação (v2.25.0):** fases 1, 2 e 3 construídas — Saúde aberta a todo atleta, consentimento,
+profissionais, consultas (remarcar pelo WhatsApp, `.ics`, exames antes), medicamentos e
+suplementos (estoque, previsão de fim, aviso, "tomou hoje?" no check-in, adesão, AUT, `.ics` com
+repetição), calendário da saúde (medições em qualquer dia) e relatório para a consulta. A fase 4
+(notificação push) não foi feita, por decisão.
+
+⚠️ **Pendência que veio à tona:** a seção de exames, que já existia, mostra mensagens
+interpretativas para alguns marcadores ("possível anemia", "reserva de ferro baixa" — ver
+`MARC_LAB`). Isso contradiz o "registrar, não interpretar" da seção 3.3, e abrir a Saúde para
+todos aumenta o alcance. Não foi mexido: é decisão do Bruno se essas mensagens saem, ficam só no
+PRO, ou viram "converse com o seu médico sobre este valor". O relatório para a consulta não
+as inclui.
 
 ---
 
