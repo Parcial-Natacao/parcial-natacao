@@ -599,6 +599,10 @@ function atividade_(item, r) {
   /* Calorias: só entra se a regra `kcal` existir no mapa. O nome do campo do
      fabricante mora LÁ, na propriedade — aqui só há a nossa palavra. */
   if (r.kcal && item[r.kcal] != null) at.kcal = Math.round(Number(item[r.kcal]));
+  /* FC máxima e SWOLF médio: mesma regra — só entram se o mapa disser de
+     qual campo do fabricante vêm (fcMax, swolf em activities.atividade). */
+  if (r.fcMax && item[r.fcMax] != null && Number(item[r.fcMax]) > 0) at.fcMax = Math.round(Number(item[r.fcMax]));
+  if (r.swolf && item[r.swolf] != null && Number(item[r.swolf]) > 0) at.swolf = Math.round(Number(item[r.swolf]));
   return at;
 }
 
