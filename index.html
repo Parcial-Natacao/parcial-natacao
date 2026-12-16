@@ -2809,6 +2809,15 @@ function manterEmailDigitado(){
 function selSituacaoEquipe(v){
   guardarCadastro(); CAD.situacao=v; CAD.semEquipe=v==='sem'; if(CAD.semEquipe)CAD.equipe=''; render();
 }
+/* ⚠️ A AJUDA FALA COM QUEM ESTÁ SE CADASTRANDO. O texto único dizia “para
+   você receber treinos e tempos do seu técnico” — inclusive para o técnico,
+   que é quem manda. */
+function ajudaWhatsApp(p){
+  if(p==='tecnico')return `Para os seus atletas falarem com você, e para o app abrir o WhatsApp já endereçado quando você mandar treinos e tempos.`
+    +`<br><br>O número <b>não aparece publicamente</b> em lugar nenhum do app — só quem é da sua equipe enxerga.`;
+  return `Para o seu técnico mandar treinos e tempos direto no seu WhatsApp, se você treina com um.`
+    +`<br><br>O número <b>não aparece publicamente</b> em lugar nenhum do app — só o técnico da sua equipe enxerga.`;
+}
 function telaCadastro(){
   const p=S.perfilEscolhido;
   const atleta=p==='atleta'||p==='pro';
@@ -2866,9 +2875,7 @@ function telaCadastro(){
       <div class="field"><label for="cdNasc">Data de nascimento</label><input id="cdNasc" value="${esc(CAD.nascimento||'')}" type="date" max="${dataMaxNascimento()}">
         <div class="xs muted" style="margin-top:5px">O cadastro é para <b>maiores de ${IDADE_MINIMA} anos</b>. Menor de idade só com o responsável — fale com o administrador.</div></div>
       <div class="field"><label for="cdTel">WhatsApp</label><input id="cdTel" value="${esc(CAD.telefone||'')}" type="tel" inputmode="tel" autocomplete="tel" placeholder="(67) 99999-9999">
-        <div class="xs muted" style="margin-top:5px">Não exibimos seu número${info('Para que serve o WhatsApp',
-          `Para você receber treinos e tempos do seu técnico.`
-          +`<br><br>O número <b>não aparece publicamente</b> em lugar nenhum do app — só o técnico da sua equipe enxerga.`)}</div></div>
+        <div class="xs muted" style="margin-top:5px">Não exibimos seu número${info('Para que serve o WhatsApp',ajudaWhatsApp(p))}</div></div>
     </div>
     ${atleta?`<div class="field"><label for="cdCpf">CPF <span class="muted">(opcional)</span></label><input id="cdCpf" value="${esc(CAD.cpf||'')}" inputmode="numeric" placeholder="000.000.000-00"></div>`:''}
     ${p!=='tecnico'?`<div class="field"><label>Onde você compete</label><div class="opt"><button type="button" id="tpA" class="${TIPO==='piscina'?'on':''}" onclick="selTipo('piscina')">Piscina</button><button type="button" id="tpB" class="${TIPO==='aguas'?'on':''}" onclick="selTipo('aguas')">Águas abertas</button></div></div>`:''}`;
@@ -6815,6 +6822,11 @@ teste('cadastro','o aviso não atravessa a troca de tela, mas sobrevive ao próp
   limparToastAoNavegar();
   a.ok(!e.classList.contains('on'),'navegar depois apaga o aviso da tela anterior');
   a.ok(!/Digite o e-mail antes/.test(telaLogin()),'o login não abre com frase de erro');
+});
+teste('cadastro','a ajuda do WhatsApp fala com o perfil que está se cadastrando',a=>{
+  a.ok(/seus atletas/.test(ajudaWhatsApp('tecnico')),'técnico lê sobre os atletas dele');
+  a.ok(!/do seu técnico/.test(ajudaWhatsApp('tecnico')),'e não sobre “o seu técnico”');
+  a.ok(/seu técnico/.test(ajudaWhatsApp('atleta'))&&/seu técnico/.test(ajudaWhatsApp('pro')),'atleta e PRO leem sobre o técnico deles');
 });
 teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
   const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
