@@ -712,10 +712,6 @@ label.lbl-texto{font-family:var(--body);font-size:inherit;letter-spacing:normal;
 .rodape-publico a{color:var(--ink-2)}
 /* apresentação pública */
 .lp-hero{text-align:center;padding:22px 0 4px}
-.lp-hero h1{font-size:28px;line-height:1.15;margin:16px 0 8px}
-.lp-hero p{max-width:34em;margin:0 auto}
-.lp-perfil h3{margin:0 0 2px}
-.lp-perfil ul{margin:10px 0 12px;padding-left:18px;line-height:1.5}
 .compara{width:100%;border-collapse:collapse;font-size:14px}
 .compara th,.compara td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
 .compara .c{text-align:center;width:64px}
@@ -894,11 +890,11 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.0"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.0"></script>
+<script src="./persistencia-segura.js?v=v2.25.1"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.1"></script>
 <script>
 /* =====================================================================
-   Meros360 — prancheta digital  ·  iPhone-first
+   Meros360  ·  iPhone-first
    Perfis: atleta · atleta PRO · técnico
    ===================================================================== */
 /* ── O NOME DA VERSÃO ────────────────────────────────────────
@@ -916,7 +912,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.0';
+const VER='v2.25.1';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -2787,27 +2783,13 @@ async function guardarVersaoDoDia(){
 /* ⚠️ A APRESENTAÇÃO DESCREVE O QUE EXISTE, NÃO O QUE ESTÁ PLANEJADO. Cada
    linha abaixo corresponde a uma aba que o perfil abre hoje (ver o `mapa` de
    renderInterno). Desde a v2.25 a Saúde é de todo atleta; o Garmin continua
-   sendo do PRO. Preço não aparece: ainda não há
+   sendo do PRO. A apresentação é só a marca, as duas portas e esta tabela
+   (decisão de 15/12: slogan de natação e cards por perfil saíram — o app
+   vai atender outros esportes). Preço não aparece: ainda não há
    plano definido, e inventar valor seria pior que não ter a seção. */
-const LP_PERFIS=[
-  ['atleta','Atleta','Para quem nada por saúde ou lazer.',[
-    'Registrar os treinos de forma simples, no calendário',
-    'Ver as competições da equipe: programação, horário previsto e resultado',
-    'Receber os treinos do técnico, se você treina com um',
-    'Saúde: check-in do dia, medições, consultas e medicamentos']],
-  ['pro','Atleta PRO','Para quem compete.',[
-    'Tudo o que o atleta tem',
-    'Todos os tempos e as marcas pessoais, prova a prova',
-    'Garmin: VFC, sono e prontidão, com o check-in do dia',
-    'Relatório de análise da sua evolução']],
-  ['tecnico','Técnico','Para quem comanda uma equipe.',[
-    'Equipe com aprovação de cada atleta',
-    'Treinos por nível, enviados para cada grupo',
-    'Competição: balizamento, cronometragem, pontos da equipe e relatório']]];
 const LP_COMPARA=[
   ['Registro de treinos',1,1],['Competições da equipe',1,1],['Tempos e marcas pessoais',0,1],
   ['Garmin (VFC, sono, prontidão)',0,1],['Saúde: check-in, medições, consultas e medicamentos',1,1],['Relatório de análise',0,1]];
-function irCriarContaComo(k){ S.perfilEscolhido=k; S.pedePerfil=false; irCriarConta(); }
 /* ⚠️ OS LINKS LEGAIS APARECEM ANTES DE QUALQUER DADO SER PEDIDO. A
    Privacidade só surgia na etapa 3 do cadastro — depois de nascimento,
    WhatsApp e CPF já digitados. */
@@ -2826,21 +2808,11 @@ function telaApresentacao(){
   return`
   <div class="lp-hero">
     <div class="brand grande">${APP_MARCA}</div>
-    <div class="eyebrow" style="margin-top:4px">prancheta digital de natação</div>
-    <h1>Treino, prova e equipe no mesmo lugar.</h1>
-    <p class="muted">Para quem nada por saúde, para quem compete e para quem treina uma equipe. Você registra, acompanha a evolução e, se tiver técnico, recebe os treinos dele aqui.</p>
-    <div class="grid2" style="margin-top:16px">
+    <div class="grid2" style="margin-top:28px">
       <button class="primary" onclick="push();S.vista='entrada';render();window.scrollTo(0,0)">Criar conta</button>
       <button onclick="push();S.vista='login';render();window.scrollTo(0,0)">Já tenho conta</button>
     </div>
   </div>
-  <div class="eyebrow" style="margin:24px 0 8px">o que cada perfil faz</div>
-  ${LP_PERFIS.map(([k,t,d,itens])=>`<div class="card lp-perfil">
-    <h3>${t}</h3><div class="small muted">${d}</div>
-    <ul>${itens.map(i=>`<li>${i}</li>`).join('')}</ul>
-    <button class="ghost full" onclick="irCriarContaComo('${k}')">Criar conta ${k==='atleta'?'de atleta':(k==='pro'?'PRO':'de técnico')}</button>
-    ${k==='tecnico'?'<div class="xs muted" style="margin-top:6px">A conta de técnico passa pela aprovação do administrador.</div>':''}
-  </div>`).join('')}
   <div class="eyebrow" style="margin:24px 0 8px">atleta ou atleta PRO</div>
   <div class="card"><table class="compara">
     <thead><tr><th></th><th class="c">Atleta</th><th class="c">PRO</th></tr></thead>
@@ -2853,7 +2825,6 @@ function telaEntrada(){
   <div style="height:26px"></div>
   <div class="center">
     <div class="brand grande">${APP_MARCA}</div>
-    <div class="eyebrow" style="margin-top:4px">prancheta digital de natação</div>
   </div>
   <div class="card" style="margin-top:22px">
     <div class="eyebrow">quem é você</div>
@@ -7138,20 +7109,18 @@ teste('cadastro','as telas públicas não têm texto de exemplo sem acento',a=>{
     a.ok(/placeholder="seu@email\.com"/.test(h),'o e-mail de exemplo é seu@email.com');
   } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; }
 });
-teste('cadastro','a apresentação mostra os três perfis, compara atleta e PRO, e não inventa preço',a=>{
+teste('cadastro','a apresentação é a marca, as duas portas e a comparação, sem slogan nem preço',a=>{
   const h=telaApresentacao();
   a.ok(/Criar conta/.test(h)&&/Já tenho conta/.test(h),'as duas portas de entrada');
-  a.ok(/Atleta PRO/.test(h)&&/Técnico/.test(h),'os três perfis');
   a.ok(/class="compara"/.test(h),'a comparação atleta × PRO');
+  a.ok(!/<h1|lp-perfil|prancheta|natação/i.test(h),'sem frase de efeito, sem cards por perfil, nada preso à natação');
+  a.ok(!/prancheta|natação/i.test(telaEntrada()),'a escolha do perfil também não leva o slogan');
   a.ok(!/R\$|\/mês|grátis|gratuito/i.test(h),'nenhum preço nem promessa de gratuidade');
-  const bk=[S.vista,S.u,S.perfilEscolhido,CAD,CAD_PASSO];
+  const bk=[S.vista,S.u];
   try{
     S.u=null; S.vista='apresentacao'; render();
-    a.ok(/o que cada perfil faz/.test(document.getElementById('app').innerHTML),'é a tela que quem chega sem conta vê');
-    irCriarContaComo('pro');
-    a.eq(S.vista,'cadastro','o botão do card leva direto ao cadastro');
-    a.eq(S.perfilEscolhido,'pro','já com o perfil escolhido');
-  } finally { [S.vista,S.u,S.perfilEscolhido]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+    a.ok(/class="compara"/.test(document.getElementById('app').innerHTML),'é a tela que quem chega sem conta vê');
+  } finally { [S.vista,S.u]=bk; render(); }
 });
 teste('cadastro','toda tela pública mostra Privacidade e Termos, e cada dado sensível diz por quê',a=>{
   const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
