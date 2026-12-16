@@ -2800,6 +2800,12 @@ function irCriarContaComo(k){ S.perfilEscolhido=k; S.pedePerfil=false; irCriarCo
 /* ⚠️ OS LINKS LEGAIS APARECEM ANTES DE QUALQUER DADO SER PEDIDO. A
    Privacidade só surgia na etapa 3 do cadastro — depois de nascimento,
    WhatsApp e CPF já digitados. */
+/* ⚠️ ÍCONE DE INTERFACE SEGUE A COR DO TEXTO. O app desenha com símbolos
+   monocromáticos (≡ ▲ ★ ♡ ▤ ✓ ✕); os poucos emoji coloridos que sobravam em
+   botões (calendário, PDF, cadeado) mudavam de cor e de peso conforme o
+   celular e destoavam do tema escuro. Emoji que vem do TEXTO do técnico
+   (🔹Aquecimento) é conteúdo e continua. */
+const ICONE_CADEADO='<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-1px"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg>';
 function rodapePublico(){
   return `<footer class="rodape-publico">
     <a href="./privacidade.html" target="_blank" rel="noopener">Privacidade</a> ·
@@ -4514,7 +4520,7 @@ const cardTreinoAtleta=t=>(equipeTrancada()&&treinoDaEquipe(t))
   ? `<div class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0;opacity:.75">
       <div class="av">${brCurta(t.data).slice(0,2)}</div>
       <div class="grow"><b>Treino da equipe</b><div class="xs muted">${brData(t.data)} · aguardando liberação</div></div>
-      <span class="tag">🔒</span></div>`
+      <span class="tag" role="img" aria-label="trancado" title="aguardando liberação">${ICONE_CADEADO}</span></div>`
   : `<button class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0" onclick="abrirTreino('${t.id}')">
   <div class="av">${brCurta(t.data).slice(0,2)}</div>
   <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${(t.vol/1000).toFixed(1)}k</div></div>
@@ -4530,7 +4536,7 @@ function telaTreinosTec(){
     ${['todos',...NIVEIS].map(n=>`<button class="${S.filtroNivel===n?'on':''}" onclick="S.filtroNivel='${n}';render()">${n==='todos'?'Todos':n}</button>`).join('')}
   </div>
   <div class="row" style="gap:6px;margin-bottom:8px">
-    <button class="sm ${S.treinoView!=='lista'?'sel':'ghost'}" onclick="S.treinoView='cal';render()">📅 Calendário</button>
+    <button class="sm ${S.treinoView!=='lista'?'sel':'ghost'}" onclick="S.treinoView='cal';render()">▦ Calendário</button>
     <button class="sm ${S.treinoView==='lista'?'sel':'ghost'}" onclick="S.treinoView='lista';render()">☰ Lista</button>
   </div>
   ${lista.length?(S.treinoView==='lista'?grupoTreinos(lista,cardTreinoTec):calendarioTreinos(lista,cardTreinoTec,'novoTreinoDia')):`<div class="empty"><div class="big">Nenhum treino ainda</div>
@@ -4855,7 +4861,7 @@ function telaTreinoDetalhe(){
         :`A metragem está certa, mas o treino ficou num bloco só (${dv.secAntes} → ${dv.secDepois} seções) — isso atrapalha a parcial de 25 m e o relatório por seção.`}
       ${podeMexer?'Os tempos já lançados são preservados.<button class="sm primary full" style="margin-top:8px" onclick="recalcularMetragem()">Recalcular a metragem</button>'
                  :'Quem criou o treino pode recalcular.'}</div>`;})()}
-  ${(()=>{const u=urlSegura(t.pdf); return u?`<a class="btnlink" href="${u}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;margin:8px 0;padding:11px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink)">📄 Abrir treino em PDF</a>`
+  ${(()=>{const u=urlSegura(t.pdf); return u?`<a class="btnlink" href="${u}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;margin:8px 0;padding:11px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink)">Abrir treino em PDF ↗</a>`
     :(t.pdf?`<div class="note warn" style="margin:8px 0">Anexo ignorado: o formato do arquivo deste treino não é aceito (só PDF ou imagem).</div>`:'');})()}
   ${at?(function(){const fz=treinoFeito(t,at.id),s=sessaoDoTreino(t,at.id);return`<div class="card tight" style="margin-top:8px">
     <div class="row"><span class="grow"><b>${fz?'Treino feito':'Marcar como feito'}</b><div class="xs muted">${fz?'consolidado no relatório de performance':'marque quando terminar — só então entra no relatório'}</div></span>
@@ -5758,7 +5764,7 @@ function telaTreinosAtleta(){
        junto a única porta para ver o que o relógio mediu — e quem acabou de
        conectar o Garmin ainda não tem treino nenhum lançado. */''}
   ${(lista.length||(podeVerSaude()&&((S.pro&&S.pro.garmin)||[]).length))?`<div class="row" style="gap:6px;margin-bottom:8px">
-    <button class="sm ${S.treinoView!=='lista'?'sel':'ghost'}" onclick="S.treinoView='cal';render()">📅 Calendário</button>
+    <button class="sm ${S.treinoView!=='lista'?'sel':'ghost'}" onclick="S.treinoView='cal';render()">▦ Calendário</button>
     <button class="sm ${S.treinoView==='lista'?'sel':'ghost'}" onclick="S.treinoView='lista';render()">☰ Lista</button>
   </div>
   ${S.treinoView==='lista'?grupoTreinos(lista,cardFn):calendarioTreinos(lista,cardFn,'abrirTreinoExtra',podeVerSaude())}`:
@@ -7158,6 +7164,11 @@ teste('cadastro','cada tela pública tem endereço, e o endereço abre a tela',a
     a.ok(/^#convite=/.test(location.hash),'nem o de convite');
     a.ok(!vistaDaUrl(),'e nenhum dos dois é lido como rota');
   } finally { history.replaceState(history.state,'',bk[5]); [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
+teste('cadastro','a interface não usa emoji colorido como ícone',a=>{
+  const fonte=[...document.scripts].filter(x=>!x.src).map(x=>x.textContent).join('\n');
+  a.ok(!/\u{1F4C5}|\u{1F4C4}|\u{1F512}/u.test(fonte),'nada de calendário, PDF ou cadeado coloridos');
+  a.ok(/<svg[^>]*>.*currentColor/.test(ICONE_CADEADO),'o cadeado segue a cor do texto');
 });
 teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
   const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
