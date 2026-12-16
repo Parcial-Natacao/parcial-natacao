@@ -338,6 +338,8 @@ input[type=checkbox]:checked{
   background-color:var(--ink);border-color:var(--ink);
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 12.5l5 5L19.5 7'/%3E%3C/svg%3E");
   background-size:15px;background-position:center;background-repeat:no-repeat}
+:root[data-tema="escuro"] input[type=checkbox]:checked{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101418' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 12.5l5 5L19.5 7'/%3E%3C/svg%3E")}
 input[type=checkbox]:focus-visible{outline:2px solid var(--water);outline-offset:2px}
 input[type=checkbox]:disabled{opacity:.5;cursor:default}
 input[aria-invalid="true"],select[aria-invalid="true"]{border-color:var(--clock);background:var(--clock-bg)}
@@ -698,16 +700,6 @@ button.lnk{background:none;border:0;padding:0;margin:0;min-height:0;color:inheri
 /* rótulo que é TEXTO (consentimento, item de lista), não nome de campo:
    o label do app é caixa alta, ótimo para campo e ruim para frase */
 label.lbl-texto{font-family:var(--body);font-size:inherit;letter-spacing:normal;text-transform:none;color:var(--ink);margin:0}
-/* calendário da saúde: as cores são de DOMÍNIO (DESIGN.md) — relógio para a
-   consulta marcada, água para medição, corda para exame */
-.cal-sau{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
-.cal-sau .cab{font-size:11px;color:var(--ink-3);padding:2px 0}
-.cal-sau-d{min-height:42px;padding:4px 0 2px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px}
-.cal-sau-d.hoje{border-color:var(--ink-3)}
-.cal-sau-d.sel{outline:2px solid var(--acao);outline-offset:-1px;background:var(--card-2)}
-.cal-sau-d .pts{display:flex;gap:2px;min-height:6px}
-.cal-sau i,.ilg{display:inline-block;width:6px;height:6px;border-radius:50%}
-.pc{background:var(--clock)}.pm{background:var(--water)}.pe{background:var(--rope)}
 .rodape-publico{text-align:center;font-size:12px;color:var(--ink-3);margin:22px 0 calc(18px + var(--sab))}
 .rodape-publico a{color:var(--ink-2)}
 /* apresentação pública */
@@ -890,8 +882,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.1"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.1"></script>
+<script src="./persistencia-segura.js?v=v2.25.2"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.2"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -912,7 +904,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.1';
+const VER='v2.25.2';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -2472,7 +2464,7 @@ function abrirCaixaPreta(){
       ${S.caixaFalta.map(f=>`<div class="row" style="padding:7px 0;border-top:1px solid var(--line)"><span class="grow">${esc(f.campo)}</span><b>${f.n}</b></div>`).join('')}
     </div>
     ${g.length?`<div class="note" style="margin:10px 0"><div class="xs"><b>Série de Saúde:</b> ${g.length} dia(s)${datas.length?` (${datas[0]} a ${datas[datas.length-1]})`:''} · ${relogio} com dados do relógio · <b>${ck} com check-in respondido</b>.</div>
-      <div class="xs muted" style="margin-top:4px">O do relógio você reimporta do export do Garmin. O check-in só existe nesta cópia.</div></div>`:''}
+      <div class="xs muted" style="margin-top:4px">O do relógio você reimporta do export dele. O check-in só existe nesta cópia.</div></div>`:''}
     <button class="primary full" onclick="restaurarCaixaPreta()">Restaurar o que está vazio</button>
     <button class="ghost full" style="margin-top:8px" onclick="baixarCaixaPreta()">Só baixar como arquivo</button>
     <button class="ghost full" style="margin-top:8px" onclick="S.caixaFalta=null;fecharSheet();render()">Dispensar este aviso</button>`);
@@ -2789,7 +2781,7 @@ async function guardarVersaoDoDia(){
    plano definido, e inventar valor seria pior que não ter a seção. */
 const LP_COMPARA=[
   ['Registro de treinos',1,1],['Competições da equipe',1,1],['Tempos e marcas pessoais',0,1],
-  ['Garmin (VFC, sono, prontidão)',0,1],['Saúde: check-in, medições, consultas e medicamentos',1,1],['Relatório de análise',0,1]];
+  ['Smartwatch (VFC, sono, recuperação)',0,1],['Saúde: check-in, medições, consultas e medicamentos',1,1],['Relatório de análise',0,1]];
 /* ⚠️ OS LINKS LEGAIS APARECEM ANTES DE QUALQUER DADO SER PEDIDO. A
    Privacidade só surgia na etapa 3 do cadastro — depois de nascimento,
    WhatsApp e CPF já digitados. */
@@ -2830,7 +2822,7 @@ function telaEntrada(){
     <div class="eyebrow">quem é você</div>
     <div id="listaPerfis" class="perfis${S.pedePerfil?' pedindo':''}" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
       ${[['atleta','A','Atleta','Para quem nada por saúde ou lazer. Registre seus treinos de forma simples.'],
-         ['pro','P','Atleta PRO','Para quem compete: acompanhamento diário, todos os tempos, Garmin, histórico e relatório de análise.'],
+         ['pro','P','Atleta PRO','Para quem compete: acompanhamento diário, todos os tempos, smartwatch, histórico e relatório de análise.'],
          ['tecnico','T','Técnico','Comanda a equipe, monta os treinos por nível e cronometra as competições.']]
         .map(([k,i,t,d])=>`<button class="perfil ${S.perfilEscolhido===k?'on':''}" onclick="escolherPerfil('${k}')">
           <span class="ic">${i}</span><span><b>${t}</b><span class="small muted">${d}</span></span></button>`).join('')}
@@ -2998,7 +2990,7 @@ function telaCadastro(){
       <button type="button" class="${CAD.situacao==='com'?'on':''}" aria-pressed="${CAD.situacao==='com'}" onclick="selSituacaoEquipe('com')">Tenho uma equipe</button>
       <button type="button" class="${(CAD.situacao==='sem'||CAD.semEquipe)?'on':''}" aria-pressed="${!!(CAD.situacao==='sem'||CAD.semEquipe)}" onclick="selSituacaoEquipe('sem')">Ainda não tenho equipe</button>
     </div></div>`;
-  const equipe=`${p==='pro'?`<div class="note ok" style="margin:0 0 12px"><b>Perfil competitivo.</b> Você terá acompanhamento diário, registro completo dos tempos, Garmin, histórico e relatório de análise. Equipe e técnico continuam opcionais.</div>`:''}${escolhaEquipe}${CAD.semEquipe?`<div class="note ok"><b>Tudo bem.</b> Equipe e técnico são opcionais. Depois de confirmar o e-mail, você já poderá registrar seus próprios treinos e escolher qualquer um dos dois quando quiser.</div>`:`<div class="field"><label for="cdEquipe">${atleta?'Equipe ou clube <span class="muted">(opcional)</span>':'Equipe'}</label>${campoEquipe}</div>`}`;
+  const equipe=`${p==='pro'?`<div class="note ok" style="margin:0 0 12px"><b>Perfil competitivo.</b> Você terá acompanhamento diário, registro completo dos tempos, smartwatch, histórico e relatório de análise. Equipe e técnico continuam opcionais.</div>`:''}${escolhaEquipe}${CAD.semEquipe?`<div class="note ok"><b>Tudo bem.</b> Equipe e técnico são opcionais. Depois de confirmar o e-mail, você já poderá registrar seus próprios treinos e escolher qualquer um dos dois quando quiser.</div>`:`<div class="field"><label for="cdEquipe">${atleta?'Equipe ou clube <span class="muted">(opcional)</span>':'Equipe'}</label>${campoEquipe}</div>`}`;
   const pessoal=`<div class="field"><label for="cdNome">Nome completo</label><input id="cdNome" value="${esc(CAD.nome||'')}" autocapitalize="words" autocomplete="name" placeholder="Nome e sobrenome"></div>
     <div class="field"><label for="cdEmail">E-mail</label><input id="cdEmail" value="${esc(CAD.email||'')}" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="seu@email.com">
       ${CAD.sugEmail?`<div class="note" style="border-color:var(--clock);margin-top:8px">
@@ -3551,7 +3543,7 @@ function abrirConta(){
       ${n?`<button class="full" onclick="migrarAnexos()">Mover anexos para o armazenamento</button>
       <div id="migAnexoSt" class="xs muted" style="margin-top:6px">Requer o Storage ativo no Firebase (plano Blaze). Sem ele, os anexos continuam aqui e o app controla o tamanho.</div>`:''}`;})():''}
     ${u.perfil==='pro'?`<div class="sep"></div>
-      <div class="note"><b>Perfil competitivo.</b> Acompanhamento diário, todos os tempos, Garmin, histórico e relatório ficam no seu espaço privado. Equipe e técnico são opcionais.${S.tecnico?` Técnico vinculado: <b>${esc(S.tecnico.nome)}</b>.`:' Você pode escolher um técnico quando quiser.'}</div>`:''}
+      <div class="note"><b>Perfil competitivo.</b> Acompanhamento diário, todos os tempos, smartwatch, histórico e relatório ficam no seu espaço privado. Equipe e técnico são opcionais.${S.tecnico?` Técnico vinculado: <b>${esc(S.tecnico.nome)}</b>.`:' Você pode escolher um técnico quando quiser.'}</div>`:''}
     ${ehAdmin()?`<div class="sep"></div>
       <div class="row" style="align-items:center;gap:10px">
         <div class="grow"><b>Gestão da equipe</b>
@@ -4456,13 +4448,18 @@ function calendarioTreinos(lista,cardFn,criarFn,saude){
      “medido pelo relógio” num dia que tinha treino escrito. */
   if(saude)garantirVolDia();
   const porDia={}; for(const t of lista){const d=t.data||''; if(d)(porDia[d]=porDia[d]||[]).push(t);}
-  if(!S.calYM){S.calYM=(lista.length?[...lista].sort((a,b)=>(b.data||'').localeCompare(a.data||''))[0].data:hoje()).slice(0,7);}
+  if(!S.calYM){S.calYM=((!saude&&lista.length)?[...lista].sort((a,b)=>(b.data||'').localeCompare(a.data||''))[0].data:hoje()).slice(0,7);}
   const Y=+S.calYM.slice(0,4), M=+S.calYM.slice(5,7);
   const inicioSemana=new Date(Y,M-1,1).getDay(), diasNoMes=new Date(Y,M,0).getDate(), hj=hoje();
   const nav=dl=>{let y=Y,m=M+dl; if(m<1){m=12;y--} if(m>12){m=1;y++} return y+'-'+String(m).padStart(2,'0');};
   const comp=diasDeCompeticao();
   const atv=saude?diasComAtividade():{};
-  const cell=d=>{const ds=`${Y}-${String(M).padStart(2,'0')}-${String(d).padStart(2,'0')}`, arr=porDia[ds]||[], sel=S.calDia===ds, eHoje=ds===hj;
+  const sau=saude?diasDeSaude():{};
+  /* ⚠️ NA VISTA DO PRÓPRIO ATLETA O DIA DE HOJE JÁ VEM ABERTO: é nele que estão
+     o treino de hoje e os marcadores de hoje, e é o que ele abre o app para
+     ver. Não grava em S.calDia: trocar de mês continua limpando a seleção. */
+  const diaSel=S.calDia||(saude&&S.calYM===hj.slice(0,7)?hj:null);
+  const cell=d=>{const ds=`${Y}-${String(M).padStart(2,'0')}-${String(d).padStart(2,'0')}`, arr=porDia[ds]||[], sel=diaSel===ds, eHoje=ds===hj;
     const emComp=!!comp[ds];
     /* ⚠️ O DIA DE COMPETIÇÃO NÃO PRECISA GRITAR. Pintar a célula inteira de
        âmbar dominava o mês e competia com o dia de hoje e com o selecionado,
@@ -4479,9 +4476,10 @@ function calendarioTreinos(lista,cardFn,criarFn,saude){
         ${emComp?`<span style="font-size:8px;color:${sel?'var(--deck)':'var(--rope)'}">▲</span>`:''}
         ${arr.length?`<span style="font-size:8px;color:${sel?'var(--deck)':'var(--water)'}">●${arr.length>1?arr.length:''}</span>`
           :(atv[ds]?`<span style="font-size:9px;color:${sel?'var(--deck)':'var(--ink-3)'}">○</span>`:'')}
+        ${sau[ds]?`<span style="font-size:9px;color:${sel?'var(--deck)':'var(--clock)'}" aria-label="saúde">♡</span>`:''}
       </span></button>`;};
   let cells=''; for(let i=0;i<inicioSemana;i++)cells+='<div></div>'; for(let d=1;d<=diasNoMes;d++)cells+=cell(d);
-  const doDia=S.calDia?(porDia[S.calDia]||[]):null;
+  const doDia=diaSel?(porDia[diaSel]||[]):null;
   return`<div class="card">
     <div class="row" style="align-items:center;margin-bottom:10px">
       <button class="sm ghost" onclick="S.calYM='${nav(-1)}';S.calDia=null;render()">‹</button>
@@ -4493,14 +4491,15 @@ function calendarioTreinos(lista,cardFn,criarFn,saude){
       if(!noMes.length)return'';
       const nomes=[...new Set(noMes.map(d=>c[d]))];
       return`<div class="xs muted" style="margin-top:8px"><span style="color:var(--rope);margin-right:4px">▲</span>${noMes.length} dia(s) de competição: ${nomes.map(esc).join(' · ')}.</div>`;})()}
-    ${Object.keys(atv).some(d=>d.slice(0,7)===S.calYM)?`<div class="xs muted" style="margin-top:4px">○ dia com atividade do relógio, sem treino escrito.</div>`:''}</div>
+    ${Object.keys(atv).some(d=>d.slice(0,7)===S.calYM)?`<div class="xs muted" style="margin-top:4px">○ dia com atividade do relógio, sem treino escrito.</div>`:''}
+    ${Object.keys(sau).some(d=>d.slice(0,7)===S.calYM)?`<div class="xs muted" style="margin-top:4px"><span style="color:var(--clock)">♡</span> dia com consulta, marcador ou exame.</div>`:''}</div>
   ${/* O extrato mora AQUI, preso ao mes que o calendario esta mostrando: e
        esta a vista padrao, e e nela que o atleta navega mes a mes. Botei na
        lista primeiro e ele ficou invisivel para quem nunca troca de vista. */''}
   ${botaoExtrato(S.calYM)}
-  ${S.calDia?`<div class="blk" style="margin-top:12px"><h3 style="text-transform:capitalize">${brData(S.calDia)}</h3><div class="ln"></div></div>
-    ${doDia.length?doDia.map(cardFn).join(''):`<div class="small muted" style="margin:10px 0;text-align:center">${atv[S.calDia]?'Sem treino escrito — o que o relógio mediu está abaixo.':'Nenhum treino nesse dia.'}${criarFn?`<br><button class="sm ghost" style="margin-top:6px" onclick="${criarFn}('${S.calDia}')">+ Adicionar treino nesse dia</button>`:''}</div>`}
-    ${saude?detalhesDoDia(S.calDia,{soExtra:true}):''}`
+  ${diaSel?`<div class="blk" style="margin-top:12px"><h3 style="text-transform:capitalize">${brData(diaSel)}</h3><div class="ln"></div></div>
+    ${doDia.length?doDia.map(cardFn).join(''):`<div class="small muted" style="margin:10px 0;text-align:center">${atv[diaSel]?'Sem treino escrito — o que o relógio mediu está abaixo.':'Nenhum treino nesse dia.'}${criarFn?`<br><button class="sm ghost" style="margin-top:6px" onclick="${criarFn}('${diaSel}')">+ Adicionar treino nesse dia</button>`:''}</div>`}
+    ${saude?detalhesDoDia(diaSel,{soExtra:true})+blocoSaudeDoDia(diaSel):''}`
     :`<div class="small muted" style="margin-top:12px;text-align:center">Toque num dia para ver o treino e o que o relógio mediu.</div>`}`;
 }
 function novoTreinoDia(ds){ push(); S.sub='novo'; S.editando=false; S.treino=null; S.selMulti=[]; TREINOPDF=null;
@@ -5734,7 +5733,7 @@ function telaTreinosAtleta(){
       relógio. Lembrar na tela de início, que é onde ele entra todo dia, e sumir
       sozinho assim que responder: aviso que fica depois de resolvido vira
       ruído e ensina a ignorar. */
-    if(!temPro())return'';
+    if(!podeVerSaude())return'';
     const hj=(S.pro&&S.pro.garmin||[]).find(x=>x.data===hoje());
     if(checkinScore(hj)!=null)return'';
     const h=new Date().getHours();
@@ -5759,7 +5758,7 @@ function telaTreinosAtleta(){
        abre aqui dentro, esconder a grade por falta de treino ESCRITO esconde
        junto a única porta para ver o que o relógio mediu — e quem acabou de
        conectar o Garmin ainda não tem treino nenhum lançado. */''}
-  ${(lista.length||(podeVerSaude()&&((S.pro&&S.pro.garmin)||[]).length))?`<div class="row" style="gap:6px;margin-bottom:8px">
+  ${(lista.length||podeVerSaude())?`<div class="row" style="gap:6px;margin-bottom:8px">
     <button class="sm ${S.treinoView!=='lista'?'sel':'ghost'}" onclick="S.treinoView='cal';render()">▦ Calendário</button>
     <button class="sm ${S.treinoView==='lista'?'sel':'ghost'}" onclick="S.treinoView='lista';render()">☰ Lista</button>
   </div>
@@ -7164,7 +7163,7 @@ teste('cadastro','a interface não usa emoji colorido como ícone',a=>{
   a.ok(!/\u{1F4C5}|\u{1F4C4}|\u{1F512}/u.test(fonte),'nada de calendário, PDF ou cadeado coloridos');
   a.ok(/<svg[^>]*>.*currentColor/.test(ICONE_CADEADO),'o cadeado segue a cor do texto');
 });
-teste('saúde','é de todo atleta; o Garmin continua do PRO',a=>{
+teste('saúde','é de todo atleta; o relógio continua do PRO',a=>{
   const bk=[S.u,S.pro,S.aba,S.acc];
   try{
     S.acc={sa_imp:true};
@@ -7174,7 +7173,13 @@ teste('saúde','é de todo atleta; o Garmin continua do PRO',a=>{
     let h=telaGarmin();
     a.ok(/Lançar à mão/.test(h),'lança à mão');
     a.ok(!/Enviar o ZIP do export/.test(h),'sem o envio do export do relógio');
-    a.ok(/Consultas/.test(h)&&/Medicamentos e suplementos/.test(h)&&/Calendário da saúde/.test(h),'com as seções novas');
+    const ordem=['Check-in diário','Marcadores fisiológicos','Índice de recuperação','Medicamentos e suplementos',
+      'Equipe multidisciplinar','Exames laboratoriais','Bioimpedância','Lançar à mão'];
+    const pos=ordem.map(t=>h.indexOf('<span class="tit">'+t+'</span>'));
+    a.ok(pos.every(p=>p>=0),'todas as seções: '+ordem.filter((t,i)=>pos[i]<0).join(', '));
+    a.ok(pos.every((p,i)=>!i||p>pos[i-1]),'na ordem combinada');
+    a.ok(!/Calendário da saúde/.test(h),'sem um segundo calendário');
+    a.ok(!/class="acc-h"[^>]*>\s*<span class="grow"><span class="tit">[^<]*<\/span><span class="xs muted"/.test(h),'só o nome em cada seção, sem subtítulo');
     S.u={id:'UP',nome:'Atleta Pro',email:'p@x.com',perfil:'pro',aprovado:true};
     a.ok(temGarminApp(),'o PRO tem o Garmin');
     h=telaGarmin();
@@ -7200,16 +7205,18 @@ teste('saúde','consentimento antes de registrar o cuidado',async a=>{
   try{
     S.pro=proVazio('U1'); window.salvarSaude=async()=>true;
     a.ok(!consentiuCuidado(),'começa sem consentimento');
-    a.ok(/Concordo em guardar/.test(comConsent('CONTEUDO')),'e a seção mostra o pedido, não o conteúdo');
-    document.body.insertAdjacentHTML('beforeend','<input type="checkbox" id="ckCuidado">');
+    const pedido=comConsent('CONTEUDO');
+    a.ok(/Ao tocar em <b>Concordo<\/b>/.test(pedido)&&!/CONTEUDO/.test(pedido),'a seção mostra o pedido, não o conteúdo');
+    a.ok(!/type="checkbox"/.test(pedido),'sem caixa de marcar: o aceite é o botão');
+    /* o defeito de 15/12: duas seções abertas com o pedido, e o botão lia a caixa da outra */
+    document.body.insertAdjacentHTML('beforeend','<div id="_dupla">'+pedido+pedido+'</div>');
     await consentirCuidado();
-    a.ok(!consentiuCuidado(),'sem marcar a caixa, não vale');
-    document.getElementById('ckCuidado').checked=true;
+    a.ok(consentiuCuidado(),'tocar em Concordo vale, com o pedido repetido na tela');
     await consentirCuidado();
-    a.ok(consentiuCuidado(),'marcada, vale');
+    a.eq(S.pro.consentimentos.length,1,'tocar de novo não duplica o registro');
     a.eq(S.pro.consentimentos[0].versao,VERSAO_CONSENT_CUIDADO,'com a versão do texto');
     a.eq(comConsent('CONTEUDO'),'CONTEUDO','e a seção abre');
-  } finally { const x=document.getElementById('ckCuidado'); if(x)x.remove(); [S.pro,window.salvarSaude]=bk; }
+  } finally { const x=document.getElementById('_dupla'); if(x)x.remove(); [S.pro,window.salvarSaude]=bk; }
 });
 teste('saúde','estoque: previsão de fim pelo consumo e aviso de acabando',a=>{
   const bk=S.pro;
@@ -7246,7 +7253,8 @@ teste('saúde','adesão: “tomou hoje?” conta dias respondidos',async a=>{
     a.eq(adesao('m',30).ok,1,'responder de novo no mesmo dia troca a resposta, não duplica');
     a.eq(blocoTomadasHoje(),'','sem consentimento, o check-in não pergunta');
     S.pro.consentimentos=[{id:'k',tipo:'cuidado',versao:VERSAO_CONSENT_CUIDADO}];
-    a.ok(/tomou hoje\?/.test(blocoTomadasHoje()),'com consentimento, pergunta');
+    a.ok(/Tomou seus medicamentos hoje\?/.test(blocoTomadasHoje()),'com consentimento, pergunta');
+    a.ok(/Tomou seus medicamentos hoje\?/.test(cardCheckin()),'e a pergunta é parte do check-in, não um bloco à parte');
   } finally { [S.pro,window.salvarSaude]=bk; }
 });
 teste('saúde','o arquivo de calendário do celular sai no formato certo',a=>{
@@ -7290,10 +7298,40 @@ teste('saúde','medições lançadas no dia escolhido no calendário, não só h
     a.ok(!(S.pro.garmin||[]).some(x=>x.data===hoje()&&x.hid!=null),'e não para hoje');
     S.pro.consultas=[{id:'c1',data:d,sit:'agendada'}];
     S.pro.consentimentos=[{id:'k',tipo:'cuidado',versao:VERSAO_CONSENT_CUIDADO}];
-    S.calSaude=d.slice(0,7);
-    a.ok(/class="pc"/.test(cardCalendarioSaude()),'o calendário marca o dia da consulta');
-    a.ok(/class="pm"/.test(cardCalendarioSaude()),'e o da medição');
-  } finally { [S.pro,S.diaSaude,window.salvarSaude]=bk; S.calSaude=null; }
+    a.ok(diasDeSaude()[d],'o dia entra nas marcações de saúde');
+  } finally { [S.pro,S.diaSaude,window.salvarSaude]=bk; }
+});
+teste('saúde','tudo que tem data aparece no calendário dos Treinos, já no dia de hoje',a=>{
+  const bk=[S.u,S.pro,S.calYM,S.calDia,S.laudoAtleta];
+  try{
+    const h=hoje(), amanha=maisDias(h,1);
+    S.u={id:'UA',nome:'Atleta Comum',email:'a@x.com',perfil:'atleta',aprovado:true}; S.laudoAtleta=null;
+    S.pro=Object.assign(proVazio('UA'),{garmin:[{data:h,peso:70.5,hid:500}],
+      consultas:[{id:'c1',data:amanha,hora:'09:00',sit:'agendada',motivo:'Retorno'}],
+      consentimentos:[{id:'k',tipo:'cuidado',versao:VERSAO_CONSENT_CUIDADO}]});
+    S.calYM=null; S.calDia=null;
+    let c=calendarioTreinos([],t=>'',null,true);
+    a.ok(/<h3>Saúde<\/h3>/.test(c),'sem tocar em nada, o dia de hoje já mostra a saúde');
+    a.ok(/peso 70,5 kg/.test(c),'com os marcadores de hoje');
+    a.ok(/♡/.test(c),'e o calendário marca os dias com saúde');
+    S.calDia=amanha;
+    c=calendarioTreinos([],t=>'',null,true);
+    a.ok(/Retorno/.test(c),'a consulta aparece no dia dela');
+    a.ok(!/Registrar marcadores/.test(c),'dia que não chegou não pede marcador');
+    S.calDia=null;
+    c=calendarioTreinos([],t=>'',null,false);
+    a.ok(!/<h3>Saúde<\/h3>/.test(c)&&!/♡/.test(c),'na vista do técnico, nada de saúde');
+  } finally { [S.u,S.pro,S.calYM,S.calDia,S.laudoAtleta]=bk; }
+});
+teste('saúde','texto de tela não vende marca de relógio',a=>{
+  a.ok(!/Garmin/.test(LP_COMPARA.map(x=>x[0]).join()),'a comparação fala em smartwatch');
+  a.ok(!/Garmin/.test(telaEntrada()),'a escolha do perfil também');
+  const bk=[S.u,S.pro,S.acc];
+  try{
+    S.u={id:'UA',nome:'Atleta Comum',email:'a@x.com',perfil:'atleta',aprovado:true}; S.pro=proVazio('UA');
+    S.acc={sa_ck:true,sa_med:true,sa_pr:true,sa_rem:true,sa_prof:true,sa_ex:true,sa_bio:true,sa_imp:true};
+    a.ok(!/Garmin/.test(telaGarmin()),'a Saúde de quem não tem relógio conectado não cita marca');
+  } finally { [S.u,S.pro,S.acc]=bk; }
 });
 teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
   const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
@@ -16946,7 +16984,7 @@ function abrirLimparMarcas(){
     ${blocos||'<div class="small muted">Nenhum resultado no histórico.</div>'}
     <div class="sep"></div>
     <div class="xs muted">Melhores tempos (PBs) guardados: <b>${nP}</b>.</div>
-    <div class="note warn" style="margin:10px 0"><b>Zerar apaga os PBs e todo o histórico de competições.</b> Os dados de Saúde (check-in, Garmin, exames, bioimpedância) e os treinos não são tocados. Depois de zerar, importe o seu currículo da ABMN de novo: ele reconstrói os dois.</div>
+    <div class="note warn" style="margin:10px 0"><b>Zerar apaga os PBs e todo o histórico de competições.</b> Os dados de Saúde (check-in, relógio, exames, bioimpedância) e os treinos não são tocados. Depois de zerar, importe o seu currículo da ABMN de novo: ele reconstrói os dois.</div>
     <button class="ghost full" onclick="zerarMarcas()">Zerar marcas (PBs e histórico)</button>
     <button class="primary full" style="margin-top:8px" onclick="fecharSheet()">Fechar</button>`);
 }
@@ -18005,13 +18043,16 @@ function cardConsentCuidado(){
       <li>O app registra e mostra. Não interpreta, não sugere dose, não diagnostica.</li>
       <li>Você apaga quando quiser, e excluir a conta apaga junto.</li>
     </ul>
-    <label class="row lbl-texto" style="gap:8px;align-items:flex-start"><input type="checkbox" id="ckCuidado" style="width:auto;margin-top:3px">
-      <span class="small">Concordo em guardar esses dados no Meros360 para essa finalidade. <a href="./privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></span></label>
-    <button class="primary full" style="margin-top:10px" onclick="consentirCuidado()">Continuar</button></div>`;
+    <div class="small">Ao tocar em <b>Concordo</b>, você autoriza guardar esses dados no Meros360 para essa finalidade. <a href="./privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></div>
+    <button class="primary full" style="margin-top:10px" onclick="consentirCuidado()">Concordo</button></div>`;
 }
+/* ⚠️ O ACEITE É O PRÓPRIO BOTÃO. Havia uma caixa de marcar + "Continuar", e
+   o mesmo pedido aparecia em mais de uma seção aberta, cada uma com a sua
+   caixa de mesmo id: o app lia a caixa da OUTRA seção, desmarcada, e o botão
+   não andava. Tocar em "Concordo" com o texto na frente é ato afirmativo e
+   específico, que é o que a LGPD pede para dado sensível. */
 async function consentirCuidado(){
-  const el=document.getElementById('ckCuidado');
-  if(!el||!el.checked)return toast('Marque a concordância para continuar.');
+  if(consentiuCuidado())return render();
   S.pro=S.pro||proVazio();
   S.pro.consentimentos=S.pro.consentimentos||[];
   S.pro.consentimentos.push({id:uid(),tipo:'cuidado',versao:VERSAO_CONSENT_CUIDADO,em:Date.now()});
@@ -18064,12 +18105,6 @@ async function removerProfissional(id){
 const SIT_CONSULTA={agendada:'agendada',remarcar:'a remarcar',feita:'feita',cancelada:'cancelada'};
 function consultasOrdenadas(){ return [...((S.pro&&S.pro.consultas)||[])].sort((a,b)=>((a.data||'')+(a.hora||'')).localeCompare((b.data||'')+(b.hora||''))); }
 function proximaConsulta(){ const h=hoje(); return consultasOrdenadas().find(c=>c.data>=h&&c.sit!=='cancelada'&&c.sit!=='feita')||null; }
-function consultasSub(){
-  if(!consentiuCuidado())return 'agenda, exames antes e remarcar pelo WhatsApp';
-  const p=proximaConsulta(); if(!p)return 'nenhuma agendada';
-  const pend=(p.exames||[]).filter(e=>!e.ok).length;
-  return `próxima: ${brData(p.data)}${p.hora?' às '+p.hora:''}${pend?` · ${pend} exame(s) a fazer antes`:''}`;
-}
 function linhaConsulta(c){
   const p=profPorId(c.profId), pend=(c.exames||[]).filter(e=>!e.ok);
   return`<div class="lst" style="align-items:flex-start"><span class="grow"><b>${brData(c.data)}${c.hora?' · '+esc(c.hora):''}</b>
@@ -18077,11 +18112,17 @@ function linhaConsulta(c){
       ${pend.length?`<span class="xs" style="display:block;margin-top:4px">${pend.map(e=>`<label class="row lbl-texto" style="gap:6px;margin-top:3px"><input type="checkbox" style="width:auto" onchange="toggleExameConsulta('${c.id}','${e.id}')"> ${esc(e.txt)}${e.prazo?` <span class="muted">até ${brCurta(e.prazo)}</span>`:''}</label>`).join('')}</span>`:''}</span>
     <button class="sm ghost" onclick="abrirConsulta('${c.id}')">abrir</button></div>`;
 }
+/* ⚠️ CONSULTA E PROFISSIONAL MORAM JUNTOS. Eram duas seções, e a consulta
+   se liga ao profissional: cadastrar um para marcar a outra exigia ir e
+   voltar entre elas. */
+function cardEquipeSaude(){
+  return`${cardConsultas()}<div class="sep"></div><div class="eyebrow">profissionais</div>${cardProfissionais()}`;
+}
 function cardConsultas(){
   const h=hoje(), l=consultasOrdenadas();
   const prox=l.filter(c=>c.data>=h&&c.sit!=='cancelada'&&c.sit!=='feita');
   const ant=l.filter(c=>!prox.includes(c)).reverse().slice(0,5);
-  return`${prox.length?`<div class="eyebrow">próximas</div>${prox.map(linhaConsulta).join('')}`:'<div class="small muted">Nenhuma consulta agendada.</div>'}
+  return`<div class="eyebrow">consultas</div>${prox.length?prox.map(linhaConsulta).join(''):'<div class="small muted">Nenhuma consulta agendada.</div>'}
     ${ant.length?`<div class="eyebrow" style="margin-top:12px">anteriores</div>${ant.map(linhaConsulta).join('')}`:''}
     <button class="primary full" style="margin-top:10px" onclick="abrirConsulta()">+ Consulta</button>
     <button class="ghost full" style="margin-top:8px" onclick="abrirRelatorioConsulta()">Relatório para levar à consulta</button>`;
@@ -18218,12 +18259,6 @@ function adesao(medId,dias){
   const ok=t.filter(x=>x.ok).length;
   return {resp:t.length,ok,pct:t.length?Math.round(ok/t.length*100):null};
 }
-function medicamentosSub(){
-  if(!consentiuCuidado())return 'estoque, aviso de fim e “tomou hoje?” no check-in';
-  const a=medsAtivos(), ac=medsAcabando();
-  if(!a.length)return 'nenhum em uso';
-  return `${a.length} em uso${ac.length?` · <b style="color:var(--clock)">${ac.length} acabando</b>`:''}`;
-}
 function cardMedicamentos(){
   const todos=[...((S.pro&&S.pro.medicamentos)||[])], at=medsAtivos(), ac=medsAcabando();
   const fora=todos.filter(m=>!at.includes(m));
@@ -18238,7 +18273,7 @@ function cardMedicamentos(){
     ${fora.length?`<details style="margin-top:10px"><summary class="small muted">Encerrados e suspensos (${fora.length})</summary>${fora.map(linha).join('')}</details>`:''}
     <button class="primary full" style="margin-top:10px" onclick="abrirMedicamento()">+ Medicamento ou suplemento</button>
     ${at.some(m=>(m.horarios||[]).length)?`<button class="full" style="margin-top:8px" onclick="baixarIcsMedicamentos()">Lembretes no calendário do celular</button>`:''}
-    <div class="xs muted" style="margin-top:8px">O “tomou hoje?” aparece no check-in diário.</div>`;
+    <div class="xs muted" style="margin-top:8px">A pergunta “tomou seus medicamentos hoje?” fica no check-in diário.</div>`;
 }
 function abrirMedicamento(id){
   const m=(id&&((S.pro.medicamentos||[]).find(x=>x.id===id)))||{tipo:'medicamento',horarios:['08:00'],porDose:1,inicio:hoje()};
@@ -18328,46 +18363,42 @@ function blocoTomadasHoje(){
   if(!consentiuCuidado())return '';
   const a=medsAtivos().filter(m=>(m.horarios||[]).length); if(!a.length)return '';
   const d=hoje();
-  return`<div class="sep"></div><div class="eyebrow">tomou hoje?</div>
+  return`<div class="field"><label>Tomou seus medicamentos hoje?</label>
     ${a.map(m=>{ const t=((S.pro.tomadas)||[]).find(x=>x.id===m.id+'|'+d);
       return`<div class="row" style="gap:8px;align-items:center;margin-top:8px"><span class="grow small"><b>${esc(m.nome)}</b> <span class="muted">${(m.horarios||[]).join(', ')}</span></span>
-        <div class="opt" style="margin:0"><button type="button" class="${t&&t.ok?'on':''}" onclick="setTomada('${m.id}',true)">Sim</button><button type="button" class="${t&&!t.ok?'on':''}" onclick="setTomada('${m.id}',false)">Não</button></div></div>`;}).join('')}`;
+        <div class="opt" style="margin:0"><button type="button" class="${t&&t.ok?'on':''}" onclick="setTomada('${m.id}',true)">Sim</button><button type="button" class="${t&&!t.ok?'on':''}" onclick="setTomada('${m.id}',false)">Não</button></div></div>`;}).join('')}</div>`;
 }
 
-/* ── calendário da saúde ─────────────────────────────────────────────────── */
-function temMedicaoNoDia(r){ return !!(r&&(r.peso!=null||r.uDens!=null||r.uCor!=null||(r.gli||[]).length||(r.lac||[]).length||r.hid!=null||r.pa)); }
-function cardCalendarioSaude(){
-  const ym=S.calSaude||hoje().slice(0,7), [Y,M]=ym.split('-').map(Number);
-  const dow=new Date(Date.UTC(Y,M-1,1)).getUTCDay(), nd=new Date(Date.UTC(Y,M,0)).getUTCDate();
-  const cons=new Set(((S.pro&&S.pro.consultas)||[]).filter(c=>c.sit!=='cancelada').map(c=>c.data));
-  const med=new Set(((S.pro&&S.pro.garmin)||[]).filter(temMedicaoNoDia).map(r=>r.data));
-  const ex=new Set(((S.pro&&S.pro.exames)||[]).map(e=>e.data));
-  const sel=S.diaSaude||hoje(), h=hoje();
-  const mes=new Date(Date.UTC(Y,M-1,15)).toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'});
-  const ant=M===1?`${Y-1}-12`:`${Y}-${String(M-1).padStart(2,'0')}`, prox=M===12?`${Y+1}-01`:`${Y}-${String(M+1).padStart(2,'0')}`;
-  let cel=''; for(let i=0;i<dow;i++)cel+='<span></span>';
-  for(let dd=1;dd<=nd;dd++){
-    const d=`${ym}-${String(dd).padStart(2,'0')}`;
-    cel+=`<button type="button" class="cal-sau-d${d===sel?' sel':''}${d===h?' hoje':''}" onclick="escolherDiaSaude('${d}')" aria-label="${brData(d)}">${dd}
-      <span class="pts">${cons.has(d)?'<i class="pc"></i>':''}${med.has(d)?'<i class="pm"></i>':''}${ex.has(d)?'<i class="pe"></i>':''}</span></button>`;
-  }
-  const doDia=consultasOrdenadas().filter(c=>c.data===sel);
-  return`<div class="row" style="align-items:center;margin-bottom:8px">
-      <button class="sm ghost" onclick="S.calSaude='${ant}';render()" aria-label="mês anterior">‹</button>
-      <b class="grow" style="text-align:center;text-transform:capitalize">${mes}</b>
-      <button class="sm ghost" onclick="S.calSaude='${prox}';render()" aria-label="próximo mês">›</button></div>
-    <div class="cal-sau">${['D','S','T','Q','Q','S','S'].map(x=>`<span class="cab">${x}</span>`).join('')}${cel}</div>
-    <div class="xs muted" style="margin-top:8px"><i class="pc ilg"></i> consulta · <i class="pm ilg"></i> medição · <i class="pe ilg"></i> exame</div>
-    <div class="sep"></div>
-    <div class="eyebrow">${sel===h?'hoje':brData(sel)}</div>
-    ${doDia.map(linhaConsulta).join('')}
-    <div class="row" style="gap:8px;margin-top:8px">
-      ${sel<=h?`<button class="sm grow" onclick="abrirMedicoesDoDia('${sel}')">Medições deste dia</button>`:''}
-      <button class="sm grow" onclick="abrirConsulta(null,'${sel}')">+ Consulta neste dia</button></div>`;
+/* ── a saúde dentro do calendário dos Treinos ─────────────────────────────── */
+function temMedicaoNoDia(r){ return !!(r&&(r.peso!=null||r.uDens!=null||r.uCor!=null||(r.gli||[]).length||(r.lac||[]).length||r.hid!=null||r.pa||(r.sint||[]).length)); }
+/* dias do mês com algo de saúde: consulta, medição ou exame */
+function diasDeSaude(){
+  const p=S.pro||{}, o={};
+  if(consentiuCuidado())for(const c of (p.consultas||[]))if(c&&c.data&&c.sit!=='cancelada')o[c.data]=1;
+  for(const r of (p.garmin||[]))if(r&&r.data&&temMedicaoNoDia(r))o[r.data]=1;
+  for(const e of (p.exames||[]))if(e&&e.data)o[e.data]=1;
+  return o;
 }
-function escolherDiaSaude(d){ S.diaSaude=d; render(); }
+/* ⚠️ A SAÚDE DO DIA APARECE NO DIA, NÃO NUMA ABA À PARTE. Era um segundo
+   calendário dentro da Saúde, e quem abre o app vê primeiro o dos Treinos:
+   a consulta de amanhã e o peso de hoje ficavam numa tela que ninguém abre
+   para olhar o dia. Aqui o dia mostra tudo; registrar continua na Saúde. */
+function blocoSaudeDoDia(ds){
+  const h=hoje(), p=S.pro||{};
+  const cons=consentiuCuidado()?consultasOrdenadas().filter(c=>c.data===ds&&c.sit!=='cancelada'):[];
+  const res=medicoesResumo(ds), nEx=(p.exames||[]).filter(e=>e&&e.data===ds).length;
+  return`<div class="blk" style="margin-top:12px"><h3>Saúde</h3><div class="ln"></div></div>
+    ${cons.map(linhaConsulta).join('')}
+    <div class="small" style="margin:8px 0">${res?`<b>Marcadores:</b> ${res}`:`<span class="muted">${ds>h?'Dia ainda por vir.':'Nenhum marcador registrado neste dia.'}</span>`}</div>
+    ${nEx?`<div class="small" style="margin:0 0 8px"><b>${nEx} exame(s) laboratorial(is)</b> com esta data.</div>`:''}
+    <div class="row" style="gap:8px">
+      ${ds<=h?`<button class="sm grow" onclick="abrirMedicoesDoDia('${ds}')">${res?'Ver marcadores':'Registrar marcadores'}</button>`:''}
+      ${consentiuCuidado()?`<button class="sm grow" onclick="abrirConsulta(null,'${ds}')">+ Consulta</button>`:''}</div>`;
+}
 function abrirMedicoesDoDia(d){
-  S.diaSaude=d; S.acc=S.acc||{}; S.acc.sa_med=true; render();
+  S.diaSaude=(d&&d!==hoje())?d:null; S.acc=S.acc||{}; S.acc.sa_med=true;
+  if(S.aba!=='garmin'){ irPara('garmin'); S.diaSaude=(d&&d!==hoje())?d:null; S.acc.sa_med=true; }
+  render();
   const el=document.getElementById('acc-sa_med'); if(el)try{ el.scrollIntoView({block:'start',behavior:'smooth'}); }catch(_){}
 }
 function cabecalhoDiaMedicoes(){
@@ -18425,7 +18456,7 @@ function telaGarmin(){
       <div class="xs" style="margin-top:3px">Lançados antes de o app perguntar de onde vinha o número.</div></span>
       <button class="sm" onclick="conferirProcedenciaVfc()">Resolver</button></div></div>`:''})()}
     ${(()=>{const dias=diasDaProntidao(g);
-      if(!dias.length)return '<p class="small muted" style="margin-top:8px">Importe o Garmin, lance à mão ou marque um treino como feito para ver a prontidão.</p>';
+      if(!dias.length)return '<p class="small muted" style="margin-top:8px">Importe o relógio, lance à mão ou marque um treino como feito para ver o índice de recuperação.</p>';
       return `<table style="margin-top:10px"><thead><tr><th>Data</th>${/* o cabeçalho de coluna numérica também leva `n`: `td.n` alinha à direita e o `th` sem a classe ficava à esquerda, com o rótulo fora de prumo com os números */''}<th class="n">FC rep</th><th class="n">VFC</th><th class="n">Sono</th><th class="n">Nado${info('De onde vem a metragem',
         `O número é de <b>uma</b> fonte, nunca a soma de duas — 4.000 escritos e 3.200 medidos no mesmo dia são a mesma natação contada duas vezes.`
         +`<br><br>A ordem é esta:`
@@ -18449,8 +18480,8 @@ function telaGarmin(){
   const reloDia=g.find(x=>x&&x.data===gDia)||{};
   const jaTem=resumoDiaRelogio(reloDia);
   const cImportar=`
-    <p class="small muted" style="margin-top:2px">Entregue o <b>export do Garmin Connect inteiro</b>${info('Importar do Garmin',
-      `O app procura sozinho os arquivos que interessam — VFC, FC de repouso, sono e nados — e ignora o resto. Não é preciso separar nada antes.`
+    <p class="small muted" style="margin-top:2px">Entregue o <b>export completo do relógio</b>${info('Importar arquivo do relógio',
+      `Hoje o app lê o export completo do Garmin Connect; outros fabricantes entram conforme forem integrados.<br><br>O app procura sozinho os arquivos que interessam — VFC, FC de repouso, sono e nados — e ignora o resto. Não é preciso separar nada antes.`
       +`<br><br>O <b>ZIP</b> é o caminho de um toque. Se ele for muito grande e o navegador travar, descompacte no computador e use a <b>pasta</b> — ela não carrega tudo na memória. No celular, prefira o ZIP.`)}</p>
     <input type="file" id="fGarZip" accept=".zip,application/zip" style="display:none" onchange="zipGarmin(this)">
     <input type="file" id="fGarDir" webkitdirectory directory style="display:none" onchange="arquivoGarmin(this)">
@@ -18556,27 +18587,27 @@ function telaGarmin(){
   <div class="row" style="margin:16px 0 10px"><h2>Saúde</h2></div>
   ${temGarminApp()?faixaGarminConectado()+cardConectarRelogio():''}
   ${(()=>{ const ac=consentiuCuidado()?medsAcabando():[]; return ac.length?`<div class="note warn" style="margin:0 0 10px">${ac.map(x=>`<b>${esc(x.m.nome)}</b>: ${textoEstoque(x.m)}.`).join('<br>')}</div>`:''; })()}
-  ${acc('sa_ck','Check-in diário',checkinSub(),cardCheckin()+blocoTomadasHoje())}
-  ${acc('sa_med',diaMed()===hoje()?'Medições do dia':'Medições de '+brCurta(diaMed()),medicoesSub(),cardMedicoes())}
-  ${acc('sa_cal','Calendário da saúde','consultas, medições e exames, dia a dia',cardCalendarioSaude())}
-  ${acc('sa_cons','Consultas',consultasSub(),comConsent(cardConsultas()))}
-  ${acc('sa_rem','Medicamentos e suplementos',medicamentosSub(),comConsent(cardMedicamentos()))}
-  ${acc('sa_prof','Profissionais',consentiuCuidado()?(((S.pro&&S.pro.profissionais)||[]).length+' cadastrado(s)'):'quem cuida de você',comConsent(cardProfissionais()))}
+  ${/* ⚠️ SÓ O NOME DA SEÇÃO. O subtítulo embaixo de cada uma repetia o que o
+       nome já diz e enchia a tela (decisão do Bruno, 15/12). A ordem também
+       é dele: o que se faz todo dia em cima, o cadastro e o histórico embaixo.
+       O calendário NÃO mora aqui: tudo que tem data aparece no calendário dos
+       Treinos, que é a primeira tela do app. */''}
+  ${acc('sa_ck','Check-in diário','',cardCheckin())}
+  ${acc('sa_med','Marcadores fisiológicos','',cardMedicoes())}
   ${/* ⚠️ O SUBTÍTULO É O QUE SE LÊ ANTES DE ABRIR. Dizia “sem dados ainda”
        com a tabela cheia de metragem de treino escrito — e quem leu isso não
        abre. Dado de saúde e metragem não se misturam na contagem: ou diz
        quantos dias têm VFC/FC/sono, ou diz que o que há ali é metragem. */''}
-  ${acc('sa_pr','Prontidão',g.length?`${g.length} dia(s) de VFC/FC/sono`
-    :(diasDaProntidao(g).length?'metragem dos treinos · sem VFC/FC/sono ainda':'sem dados ainda'),cProntidao+cardConcordancia(S.pro)+(()=>{
+  ${acc('sa_pr','Índice de recuperação','',cProntidao+cardConcordancia(S.pro)+(()=>{
     const r=refSono(S.pro);
     return`<div class="sep"></div><div class="row xs" style="align-items:center">
       <span class="grow">Referência de sono: <b>${r?r.h+'h':'6,5h provisória'}</b>${r?` <span class="muted">(${esc(r.fonte)})</span>`:''}</span>
       <button class="sm ghost" onclick="abrirRefSono()">Ajustar</button></div>`;})())}
-  ${temGarminApp()
-    ?acc('sa_imp','Importar / lançar à mão',(S.garminAuto&&S.garminAuto.n)?'só para corrigir ou completar o passado':('do '+marcaGarmin()+' ou manual'),cImportar+'<div class="sep"></div>'+cManual)
-    :acc('sa_imp','Lançar à mão','sono, FC de repouso e o que mais você mediu',cManual)}
-  ${acc('sa_ex','Exames laboratoriais',nEx?`${nEx} exame(s)`:'nenhum ainda',cExames)}
-  ${acc('sa_bio','Bioimpedância',nBio?`${nBio} medição(ões)`:'nenhuma ainda',cBio)}
+  ${acc('sa_rem','Medicamentos e suplementos','',comConsent(cardMedicamentos()))}
+  ${acc('sa_prof','Equipe multidisciplinar','',comConsent(cardEquipeSaude()))}
+  ${acc('sa_ex','Exames laboratoriais','',cExames)}
+  ${acc('sa_bio','Bioimpedância','',cBio)}
+  ${acc('sa_imp','Lançar à mão','',temGarminApp()?cManual+'<div class="sep"></div><div class="eyebrow">importar arquivo do relógio</div>'+cImportar:cManual)}
   ${temGarminApp()?rodapeDesconectarRelogio():''}
   <div style="height:20px"></div>`;
 }
@@ -19151,14 +19182,10 @@ function cardCheckin(){
         :'Sem relógio: ao acordar, ainda deitado, conte as batidas do pulso por 30 s e dobre.'}</div></div>`
       :`<button class="sm ghost full" onclick="S.mostrarFC=true;render()">Informar FC de repouso</button>
       <div class="xs muted" style="margin:4px 0 10px">Opcional — sem ela a prontidão sai das cinco notas e do sono. Sem relógio dá para medir: ao acordar, ainda deitado, conte as batidas do pulso por 30 s e dobre.</div>`}
+    ${blocoTomadasHoje()}
     <button class="primary full" onclick="salvarCheckin()">${feito?'Atualizar check-in':'Salvar check-in'}</button>`;
 }
 /* resumo p/ o subtítulo do acordeão de check-in */
-function checkinSub(){
-  const rec=(S.pro?.garmin||[]).find(x=>x.data===hoje());
-  const sc=checkinScore(rec);
-  return sc!=null?`✓ feito hoje · prontidão ${sc}`:'responda 5 perguntas rápidas';
-}
 function setCheckin(k,v,re){ S.checkinDraft=S.checkinDraft||{}; S.checkinDraft[k]=v; if(re)render(); }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -19332,17 +19359,16 @@ function cardMedicoes(){
     ${cardContexto()}
     ${cardHistoricoMedicoes(S.pro||{})}`;
 }
-function medicoesSub(){
-  const rec=(S.pro?.garmin||[]).find(x=>x.data===diaMed())||{};
-  const dp=dorPersistente(S.pro?.garmin);
-  if(dp&&dp.dias>=3)return `⚠ dor há ${dp.dias} dias seguidos`;
-  const p=[]; if(rec.peso!=null)p.push(`${rec.peso} kg`);
+function medicoesResumo(ds){
+  const rec=(S.pro?.garmin||[]).find(x=>x.data===ds)||{};
+  const p=[]; if(rec.peso!=null)p.push(`peso ${String(rec.peso).replace('.',',')} kg`);
   if(rec.uDens!=null)p.push(`urina ${rec.uDens.toFixed(3)}`);
   else if(rec.uCor!=null)p.push(`urina ${rec.uCor}/8`);
   if(rec.hid!=null)p.push('hidratação');
   if((rec.gli||[]).length)p.push(`${rec.gli.length} glicemia`);
   const lr=lactatoResumo(rec); if(lr)p.push(`lactato pico ${lr.pico}`);
-  return p.length?p.join(' · '):'peso, hidratação, glicemia, lactato e sintomas';
+  if((rec.sint||[]).length)p.push(`${rec.sint.length} sintoma(s)`);
+  return p.join(' · ');
 }
 function mediaHidratacao(){
   const g=(S.pro?.garmin||[]).filter(x=>x.hid!=null).sort((a,b)=>b.data.localeCompare(a.data)).slice(0,7);
@@ -19708,10 +19734,10 @@ function cardConferirGarmin(){
       '<b>'+(m.nado?(m.nado/10).toFixed(1)+' km':'—')+'</b></div>').join('');
   return '<div class="note warn xs" style="margin-top:10px">'+
     '<b>'+c.legado+' dia(s) ainda no modelo antigo de volume.</b> '+
-    'Eles guardam só o total somado, sem a lista de atividades — se você reimportou o export do Garmin mais de uma vez antes da v167, o volume e a duração desses dias podem estar contados em dobro.'+
+    'Eles guardam só o total somado, sem a lista de atividades — se você reimportou o export do relógio mais de uma vez antes da v167, o volume e a duração desses dias podem estar contados em dobro.'+
     (c.suspeitos.length?'<div style="margin-top:6px"><b>'+c.suspeitos.length+' dia(s) com valor improvável</b> (mais de 5h de atividade ou 15 km): '+
       c.suspeitos.slice(0,5).map(x=>brCurta(x.data)+(x.ativDur?' · '+x.ativDur+'min':'')+(x.nado?' · '+(x.nado/10).toFixed(1)+'km':'')).join(' | ')+'.</div>':'')+
-    '<div style="margin-top:6px">Para corrigir: <b>reimporte o export do Garmin inteiro</b> (o botão acima). Cada dia que receber atividade tem os totais recalculados do zero.</div>'+
+    '<div style="margin-top:6px">Para corrigir: <b>reimporte o export do relógio inteiro</b> (o botão acima). Cada dia que receber atividade tem os totais recalculados do zero.</div>'+
     (meses?'<div class="sep" style="margin:8px 0 4px"></div><div class="eyebrow">volume por mês nos dias ainda não conferidos</div>'+meses:'')+
     '</div>';
 }
