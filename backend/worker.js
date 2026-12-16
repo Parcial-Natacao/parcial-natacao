@@ -228,7 +228,7 @@ Comente os melhores tempos e a evolução em competições. Para metas em piscin
 ## Diagnóstico do limitador
 Se houver parciais (1º/2º 25) ou "custo do 2º 25", analise pacing vs manutenção de velocidade. Se o 2º 25 fica quase fixo enquanto o 1º varia, o limitador é fôlego/velocidade-resistência, não largada.
 
-## Prontidão
+## Recuperação
 Se houver VFC/FC de repouso vs linha de base, classifique {pronto, atenção, fadiga}.
 
 ## Saúde e composição
