@@ -172,8 +172,16 @@ Resumo diário e atividade não têm a mesma natureza, e a regra reflete isso.
               "atividade": { "chave": "<campo>", "tipo": "<campo>",
                              "dist": "<campo>",
                              "min": { "de": "<campo>", "dividirPor": 60, "casas": 1 },
-                             "fc": "<campo>" } } }
+                             "fc": "<campo>",
+                             "kcal": "<campo>", "fcMax": "<campo>", "swolf": "<campo>" } } }
 ```
+
+`kcal`, `fcMax` e `swolf` são opcionais: o campo só entra se a regra existir.
+Eles aparecem, somente leitura, no formulário do treino de piscina (FC média,
+FC máxima, calorias, SWOLF médio). O nome de cada campo é o que o resumo de
+atividade do fabricante usa; confira no próprio push antes de pôr no mapa —
+um nome errado não dá erro, só deixa o campo vazio. ⚠️ Depois de mudar o
+`conexoes.gs`, cole a versão nova no editor do Apps Script e publique de novo.
 
 Três cuidados, cada um por um motivo concreto:
 

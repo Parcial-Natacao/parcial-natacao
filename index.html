@@ -242,7 +242,7 @@ h3{font-size:var(--t-h3);text-transform:uppercase;letter-spacing:.02em}
      `vertical-align:middle` centra a bolinha na ALTURA-X (altura do "x"), mas
      o olho alinha pelo centro do bloco de glifos que está ali. Em texto com
      maiúsculas esse bloco vai até a altura-de-caixa-alta, bem mais alto — e a
-     bolinha parece afundada. Foi o que apareceu em "PRONTIDÃO COMPETITIVA".
+     bolinha parece afundada. Foi o que apareceu em "PREPARAÇÃO COMPETITIVA".
      Os valores abaixo saíram de medição: baseline real do texto (via strut de
      altura zero) contra `actualBoundingBoxAscent` do canvas, em cada contexto
      do app. O desvio era de +0,14 em no texto normal e +0,28 em no cabeçalho.
@@ -697,6 +697,14 @@ button.lnk{background:none;border:0;padding:0;margin:0;min-height:0;color:inheri
 .btnlink.out{background:var(--card);color:var(--ink)}
 .destin{display:flex;align-items:center;gap:11px;padding:11px 2px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink)}
 .hide{display:none!important}
+/* número medido pelo relógio: mesmo desenho do campo, sem convite a digitar */
+input.campo-relogio{background:var(--card-2);color:var(--ink);border-style:dashed;cursor:default;font-weight:700}
+input.campo-relogio:focus{box-shadow:none;border-color:var(--line-forte)}
+/* <a> que age como botão (WhatsApp, ligar, site): link de verdade, para o
+   celular abrir o app certo, com a aparência dos botões pequenos */
+a.btn-link{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:6px 12px;border-radius:var(--r-sm);
+  border:1px solid var(--line-forte);background:var(--card-2);color:var(--ink);font-weight:700;font-size:13px;text-decoration:none;white-space:nowrap}
+a.btn-link.ghost{background:transparent}
 /* rótulo que é TEXTO (consentimento, item de lista), não nome de campo:
    o label do app é caixa alta, ótimo para campo e ruim para frase */
 label.lbl-texto{font-family:var(--body);font-size:inherit;letter-spacing:normal;text-transform:none;color:var(--ink);margin:0}
@@ -882,8 +890,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.4"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.4"></script>
+<script src="./persistencia-segura.js?v=v2.25.6"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.6"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -904,7 +912,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.4';
+const VER='v2.25.6';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -1997,6 +2005,12 @@ function hmsParaMin(txt){
   if(!p.length)return null;
   let seg = p.length===1?p[0]*60 : p.length===2?p[0]*60+p[1] : p[0]*3600+p[1]*60+p[2];
   return +(seg/60).toFixed(2);
+}
+/* duração de treino sempre com hora: 0:52:10, 1:03:25 */
+function duracaoHMS(min){
+  if(min==null||isNaN(min))return '';
+  let s=Math.round(min*60); const h=Math.floor(s/3600); s-=h*3600;
+  return h+':'+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 }
 function minParaHMS(min){
   if(min==null||isNaN(min))return '';
@@ -3114,7 +3128,7 @@ function mesclarPacotesGarmin(serie,pacotes){
 /* ⚠️ `nado` NÃO GUARDA METROS, GUARDA CENTENAS DE METROS. `derivarTotaisDoDia`
    grava `Math.round(metros/100)`, então 4500 m vira 45. Isso ficou escrito em
    um lugar e esquecido em outro: o Diagnóstico dividia por 10 e acertava, a
-   tabela da Prontidão dividia por 1000 e mostrava "0.0k" num dia de 4,5 km.
+   tabela da Recuperação dividia por 1000 e mostrava "0.0k" num dia de 4,5 km.
    Quem olhava a tabela concluía, com razão, que a coluna nunca se enchia.
 
    Agora a conversão tem UM lugar. Quem for mostrar metragem chama isto. */
@@ -3176,7 +3190,7 @@ function metragemDoDia(data,rec){
   }
   return null;
 }
-/* ⚠️ A TABELA DA PRONTIDÃO NÃO É MAIS “OS DIAS DO RELÓGIO”. Um dia com treino
+/* ⚠️ A TABELA DA RECUPERAÇÃO NÃO É MAIS “OS DIAS DO RELÓGIO”. Um dia com treino
    feito e sem check-in não tinha linha nenhuma — então a metragem que o app
    já sabia não tinha onde aparecer. O conjunto é a UNIÃO: dia com medida do
    relógio OU dia com treino feito. Função pura, para o teste alcançar sem
@@ -3224,7 +3238,7 @@ function resumoDiaRelogio(rec){
    sobrescreve campo a campo, e a digitação só escreve por cima. Nada apagava.
    O caso que cobrou isto foi um pacote de TESTE com VFC de 73 ms: o app
    absorveu o número, o pacote foi apagado do banco depois — e o 73 ficou na
-   série, encostado na linha de base de 28 dias que decide a prontidão do dia.
+   série, encostado na linha de base de 28 dias que decide a recuperação do dia.
 
    ⚠️ REMOVE SÓ O QUE O RELÓGIO MEDE. No mesmo registro diário moram o
    check-in, a dor, os sintomas, o peso, o lactato — que a PESSOA digitou.
@@ -3299,7 +3313,7 @@ async function removerDiaRelogio(data){
    desenvolvedores da Garmin exige creditar a Garmin onde o dado do aparelho
    é exibido — e exige a nota de marca. A faixa de conexão e o cartão de
    importação nomeavam a Garmin por acaso, porque falam dela; a TABELA de
-   VFC/FC/sono e o MEDIDOR de prontidão, que são o dado do aparelho virado
+   VFC/FC/sono e o MEDIDOR de recuperação, que são o dado do aparelho virado
    número, não traziam crédito nenhum. Quem apaga este crédito põe a conexão
    em risco, não o visual.
 
@@ -3400,7 +3414,7 @@ async function incorporarPacotesGarmin(){
    período tem meses de número sem procedência — e, no caso que descobriu o
    problema, eram médias SEMANAIS tratadas como se fossem noites. Isso desloca
    a linha de base de 28 dias para cima e achata a variação, que é justamente
-   o sinal: a prontidão do dia passa a quase nunca acusar queda.
+   o sinal: a recuperação do dia passa a quase nunca acusar queda.
 
    ⚠️ O APP NÃO ADIVINHA QUAL ERA. Não há nada no número que diga se veio da
    noite ou da semana — 40 ms é plausível para os dois. Então a migração
@@ -4022,7 +4036,7 @@ function temPro(u){ u=u||S.u;
    sem equipe e sem técnico. As abas avançadas continuam seguindo as permissões
    de `temPro`; aqui decidimos apenas se o pro_<uid> existe e pode ser salvo. */
 /* ⚠️ O QUE O TÉCNICO VÊ É MONTADO CAMPO A CAMPO, NUNCA POR CÓPIA. Desempenho,
-   carga, composição e o PLACAR de prontidão — VFC, sono, exames, medicamentos,
+   carga, composição e o PLACAR de recuperação — VFC, sono, exames, medicamentos,
    consultas e profissionais ficam no documento privado. Copiar S.pro e tirar
    o que não pode levaria junto todo campo novo que alguém criasse depois. */
 function montarSnapshotTecnico(){
@@ -4500,14 +4514,14 @@ function calendarioTreinos(lista,cardFn,criarFn,saude){
       const nomes=[...new Set(noMes.map(d=>c[d]))];
       return`<div class="xs muted" style="margin-top:8px"><span style="color:var(--rope);margin-right:4px">▲</span>${noMes.length} dia(s) de competição: ${nomes.map(esc).join(' · ')}.</div>`;})()}
     ${Object.keys(atv).some(d=>d.slice(0,7)===S.calYM)?`<div class="xs muted" style="margin-top:4px">○ dia com atividade do relógio, sem treino escrito.</div>`:''}
-    ${Object.keys(sau).some(d=>d.slice(0,7)===S.calYM)?`<div class="xs muted" style="margin-top:4px"><span style="color:var(--clock)">♡</span> dia com consulta, marcador ou exame.</div>`:''}</div>
+    ${Object.keys(sau).some(d=>d.slice(0,7)===S.calYM)?`<div class="xs muted" style="margin-top:4px"><span style="color:var(--clock)">♡</span> consulta ou prazo de exame a fazer.</div>`:''}</div>
   ${/* O extrato mora AQUI, preso ao mes que o calendario esta mostrando: e
        esta a vista padrao, e e nela que o atleta navega mes a mes. Botei na
        lista primeiro e ele ficou invisivel para quem nunca troca de vista. */''}
   ${botaoExtrato(S.calYM)}
   ${diaSel?`<div class="blk" style="margin-top:12px"><h3 style="text-transform:capitalize">${brData(diaSel)}</h3><div class="ln"></div></div>
     ${doDia.length?doDia.map(cardFn).join(''):`<div class="small muted" style="margin:10px 0;text-align:center">${atv[diaSel]?'Sem treino escrito — o que o relógio mediu está abaixo.':'Nenhum treino nesse dia.'}${criarFn?`<br><button class="sm ghost" style="margin-top:6px" onclick="${criarFn}('${diaSel}')">+ Adicionar treino nesse dia</button>`:''}</div>`}
-    ${saude?detalhesDoDia(diaSel,{soExtra:true})+blocoSaudeDoDia(diaSel):''}`
+    ${saude?detalhesDoDia(diaSel,{soExtra:true}):''}`
     :`<div class="small muted" style="margin-top:12px;text-align:center">Toque num dia para ver o treino e o que o relógio mediu.</div>`}`;
 }
 function novoTreinoDia(ds){ push(); S.sub='novo'; S.editando=false; S.treino=null; S.selMulti=[]; TREINOPDF=null;
@@ -4872,19 +4886,24 @@ function telaTreinoDetalhe(){
     <div class="grid2" style="margin-top:8px">
       <div class="field"><label>RPE <span class="xs muted">(0 fácil–10 máx)</span></label>
         <select onchange="setSessao('${t.id}','${at.id}','rpe',this.value===''?null:+this.value)"><option value="">—</option>${Array.from({length:11},(_,i)=>`<option ${s.rpe===i?'selected':''}>${i}</option>`).join('')}</select></div>
-      <div class="field"><label>Duração <span class="xs muted">mm:ss ou hh:mm:ss</span></label>
-        <input inputmode="text" value="${s.dur!=null?s.dur:''}" onchange="setSessao('${t.id}','${at.id}','dur',durMin(this.value))"></div>
+      <div class="field"><label>Duração <span class="xs muted">h:mm:ss</span></label>
+        <input inputmode="text" value="${s.dur!=null?duracaoHMS(s.dur):''}" placeholder="0:00:00" onchange="setSessao('${t.id}','${at.id}','dur',durMin(this.value))"></div>
+    </div>
+    ${/* ⚠️ O QUE O RELÓGIO MEDE TEM CARA DE CAMPO, MAS NÃO SE EDITA. A pessoa
+         pediu os números no mesmo formato dos editáveis, lado a lado — e eles
+         são somente leitura porque não há o que digitar: ou o relógio mediu,
+         ou fica o traço. */''}
+    <div class="grid2">
+      ${[['FC média',s.fc,'bpm'],['FC máxima',s.fcMax,'bpm'],['Calorias',s.kcal,'kcal'],['SWOLF médio',s.swolf,'']].map(([r,v,u])=>
+        `<div class="field"><label>${r}${u?` <span class="xs muted">${u}</span>`:''}</label>
+          <input class="campo-relogio" value="${v!=null?v:''}" placeholder="—" readonly tabindex="-1" aria-readonly="true" title="medido pelo relógio"></div>`).join('')}
     </div>
     ${/* ⚠️ O RELÓGIO PREENCHE O QUE FICOU EM BRANCO, E DIZ QUE FOI ELE. O que o
          atleta digitou nunca é sobrescrito: `sessaoDoTreino` só entra onde não
          há número. E a FC média aparece como leitura, sem campo, porque não há
          o que digitar ali — ou o relógio mediu, ou não existe. */''}
-    ${(s.durDoRelogio||s.fcDoRelogio||s.kcalDoRelogio)?`<div class="note" style="margin-top:8px;padding:8px 10px"><div class="xs">
-      <b>Do relógio neste dia:</b>
-      ${[s.durDoRelogio?`duração <b>${fmtDur(s.dur)}</b>`:'',
-         s.fcDoRelogio?`FC média <b>${s.fc} bpm</b>`:'',
-         s.kcalDoRelogio?`<b>${s.kcal} kcal</b>`:''].filter(Boolean).join(' · ')}.
-      ${s.durDoRelogio?'':'<span class="muted">A duração acima é a que você digitou — o relógio não a substitui.</span>'}</div></div>`:''}
+    ${(s.durDoRelogio||s.fcDoRelogio||s.kcalDoRelogio)?`<div class="xs muted" style="margin:-4px 0 8px">
+      ${s.durDoRelogio?'Duração, FC e calorias medidas pelo relógio neste dia.':'A duração é a que você digitou — o relógio não a substitui. FC e calorias são do relógio.'}</div>`:''}
     <div class="xs muted">carga da sessão${info('RPE × duração',
       `RPE × duração vira a <b>carga da sessão</b>, em UA. É o que põe natação e musculação na mesma escala no relatório.`)}</div>
   </div>`})():''}
@@ -4966,6 +4985,7 @@ function linhaSerie(t,i,at,blocoSolto,tituloBloco){
   return`<div class="item ${logged?'sel':''}">
     <div class="row" style="align-items:baseline;flex-wrap:wrap;gap:6px">
       <span class="grow" style="min-width:58%"><b>${esc(i.texto||((i.rodadas>1?i.rodadas+'x ':'')+(i.reps>1?i.reps+'×':'')+i.dist+' '+i.estilo))}</b></span>
+      ${(!aa&&ts.length>1)?`<span class="xs" title="média aritmética dos ${ts.length} tempos da série">média <b>${fmt(med,true)}</b></span>`:''}
       ${z?`<span class="z ${z.c}" title="${pct.toFixed(0)}% do PB de ${bkSerie?bkSerie.dist:i.dist}m — média ${bkSerie?`dos ${ts.length} broken(s)`:`dos ${ts.length} tiro(s) da série`}${pctMel?` · melhor ${pctMel.toFixed(0)}%`:''}">${pct.toFixed(0)}%</span>`:''}
       ${botao}
     </div>
@@ -5324,6 +5344,10 @@ async function apagarRodada(itemId,atletaId,idx){
 }
 /* alteração atômica de um registro, reaproveitando a transação dos tempos */
 async function mutarRegistro(itemId,atletaId,fn){
+  /* ⚠️ TEMPO NOVO TEM DE CHEGAR À PROJEÇÃO. O relatório consolida os tiros uma
+     vez (ESF) e guardava o resultado até o app ser reaberto: quem lançava o
+     4x50 de hoje depois de ter aberto o relatório não o via contar. */
+  ESF=null;
   const trId=S.treino.id;
   /* Cópia do estado ANTES da alteração otimista. Sem isso, quando a transação
      cai no caminho de contingência (offline) o `muta` recebe null e partia do
@@ -5561,6 +5585,7 @@ function lerCamposLancamento(reps,temParcial,dist){
    gravação SUBSTITUI o objeto da rodada: sem isso o total voltava a nulo
    sozinho na próxima vez que qualquer tempo daquela rodada fosse salvo. */
 async function gravarReg(itemId,atletaId,rd,tempos,parciais,extra){
+  ESF=null;                                  /* ver mutarRegistro */
   const trId=S.treino.id, nome=S.u.nome;
   const item=(S.treino.blocos.flatMap(b=>b.itens)).find(x=>x.id===itemId);
   /* aplica SEMPRE sobre a versão que vier (a do servidor, dentro da
@@ -5737,7 +5762,7 @@ function telaTreinosAtleta(){
   ${faixaSemana()}
   ${futuros?`<div class="xs muted" style="margin:2px 0 8px">${futuros===1?'Há 1 treino programado':'Há '+futuros+' treinos programados'} para os próximos dias — cada um aparece aqui no seu dia.</div>`:''}
   ${(()=>{/* O check-in de hoje é o único dado que SÓ existe se o atleta parar e
-      responder — e ele é a base da prontidão subjetiva e da concordância com o
+      responder — e ele é a base da recuperação subjetiva e da concordância com o
       relógio. Lembrar na tela de início, que é onde ele entra todo dia, e sumir
       sozinho assim que responder: aviso que fica depois de resolvido vira
       ruído e ensina a ignorar. */
@@ -6585,6 +6610,37 @@ function graficoSemanas(x){
     '<div class="xs muted">'+pts.map(p=>p.rot+': <b>'+p.v+'%</b>').join(' · ')+
     ' — %PB do tiro: <b>maior é melhor</b>.</div>';
 }
+/* ⚠️ O PESO É DA SAÚDE: SÓ NA TELA DO PRÓPRIO ATLETA, E FORA DO PDF. O extrato
+   circula entre atleta e técnico em PDF, e o peso do dia mora no documento
+   privado — o técnico não o vê no app e não deve recebê-lo por tabela. Por
+   isso o bloco é `noprint` e só existe quando podeVerSaude(). */
+function graficoPesoMes(ym){
+  if(!podeVerSaude())return '';
+  const pts=((S.pro&&S.pro.garmin)||[]).filter(r=>r&&r.peso!=null&&String(r.data||'').slice(0,7)===ym)
+    .sort((a,b)=>a.data.localeCompare(b.data)).map(r=>({d:+r.data.slice(8,10),data:r.data,v:+r.peso}));
+  const num=v=>String(Math.round(v*10)/10).replace('.',',');
+  const cab='<div class="sep"></div><div class="eyebrow">peso aferido no mês</div>';
+  if(!pts.length)return '<div class="noprint">'+cab+'<div class="xs muted">Nenhum peso lançado neste mês.</div></div>';
+  if(pts.length===1)return '<div class="noprint">'+cab+'<div class="small">'+brCurta(pts[0].data)+': <b>'+num(pts[0].v)+' kg</b> · uma medição só, sem linha para traçar.</div></div>';
+  const nd=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();
+  const vs=pts.map(p=>p.v), mn=Math.min.apply(null,vs), mx=Math.max.apply(null,vs);
+  const pad=Math.max(.3,(mx-mn)*.15), lo=mn-pad, hi=mx+pad;
+  const W=300,H=110,L=30,R=12,T=12,B=20;
+  const px=d=>L+(d-1)*(W-L-R)/Math.max(1,nd-1), py=v=>T+(hi-v)*(H-T-B)/(hi-lo);
+  const caminho=pts.map((p,i)=>(i?'L':'M')+px(p.d).toFixed(1)+' '+py(p.v).toFixed(1)).join(' ');
+  const ult=pts[pts.length-1], pri=pts[0], dif=Math.round((ult.v-pri.v)*10)/10;
+  const eixoY=[mn,mx].map(v=>'<text x="'+(L-5)+'" y="'+(py(v)+3).toFixed(1)+'" font-size="9" text-anchor="end" fill="currentColor" opacity=".6">'+num(v)+'</text>'
+    +'<line x1="'+L+'" x2="'+(W-R)+'" y1="'+py(v).toFixed(1)+'" y2="'+py(v).toFixed(1)+'" stroke="var(--line)" stroke-width="1"/>').join('');
+  const eixoX=[1,Math.ceil(nd/2),nd].map(d=>'<text x="'+px(d).toFixed(1)+'" y="'+(H-5)+'" font-size="9" text-anchor="middle" fill="currentColor" opacity=".6">'+d+'</text>').join('');
+  const marcas=pts.map(p=>'<g><title>'+brCurta(p.data)+': '+num(p.v)+' kg</title>'
+    +'<circle cx="'+px(p.d).toFixed(1)+'" cy="'+py(p.v).toFixed(1)+'" r="10" fill="transparent"/>'
+    +'<circle cx="'+px(p.d).toFixed(1)+'" cy="'+py(p.v).toFixed(1)+'" r="4" fill="var(--water)" stroke="var(--card)" stroke-width="2"/></g>').join('');
+  return '<div class="noprint">'+cab
+    +'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;margin-top:6px;color:var(--ink-2)" role="img" aria-label="Peso no mês: de '+num(pri.v)+' a '+num(ult.v)+' quilos em '+pts.length+' medições">'
+    +eixoY+eixoX+'<path d="'+caminho+'" fill="none" stroke="var(--water)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+marcas+'</svg>'
+    +'<div class="xs muted">'+pts.length+' medições · faixa <b>'+num(mn)+'–'+num(mx)+' kg</b> · de '+num(pri.v)+' kg ('+brCurta(pri.data)+') a <b>'+num(ult.v)+' kg</b> ('+brCurta(ult.data)+')'
+    +(dif?', '+(dif>0?'+':'')+num(dif)+' kg':', sem variação')+'. Toque num ponto para ver o dia.</div></div>';
+}
 function cardExtrato(ym){
   const x=(S.extratoCalc||{})[ym];
   if(!x)return '<div class="card"><div class="small muted">Fechando o mês…</div></div>';
@@ -6613,6 +6669,7 @@ function cardExtrato(ym){
     (x.cobertura!=null?'<div class="xs muted" style="margin-top:2px">Cobertura de esforço registrado: <b>'+Math.round(x.cobertura*100)+'%</b>'+(x.nSeco?' · '+x.nSeco+' sessão(ões) fora d\'água':'')+'.</div>':'')+
     faixaDiasMes(ym,x.diasMes,x.tiros)+
     graficoSemanas(x)+
+    graficoPesoMes(ym)+
     (x.faixa?'<div class="xs muted" style="margin-top:6px">Faixa habitual de VFC: <b>'+x.faixa.de+' a '+x.faixa.ate+' ms</b> (média '+x.faixa.media+', '+x.faixa.n+' dias).</div>':'')+
     (x.ctx&&x.ctx.lista.length?'<div class="xs muted" style="margin-top:2px">Marcado no mês: '+
       x.ctx.lista.map(c=>c.rot+' ('+c.n+')').join(' · ')+'.</div>':'')+
@@ -7309,27 +7366,107 @@ teste('saúde','medições lançadas no dia escolhido no calendário, não só h
     a.ok(diasDeSaude()[d],'o dia entra nas marcações de saúde');
   } finally { [S.pro,S.diaSaude,window.salvarSaude]=bk; }
 });
-teste('saúde','tudo que tem data aparece no calendário dos Treinos, já no dia de hoje',a=>{
-  const bk=[S.u,S.pro,S.calYM,S.calDia,S.laudoAtleta];
+teste('saúde','o dia de hoje abre com os marcadores na tabela do dia, sem botões',a=>{
+  const bk=[S.u,S.pro,S.calYM,S.calDia,S.laudoAtleta,S.tridx];
   try{
-    const h=hoje(), amanha=maisDias(h,1);
-    S.u={id:'UA',nome:'Atleta Comum',email:'a@x.com',perfil:'atleta',aprovado:true}; S.laudoAtleta=null;
-    S.pro=Object.assign(proVazio('UA'),{garmin:[{data:h,peso:70.5,hid:500}],
-      consultas:[{id:'c1',data:amanha,hora:'09:00',sit:'agendada',motivo:'Retorno'}],
+    const h=hoje(), amanha=maisDias(h,1), depois=maisDias(h,2);
+    S.u={id:'UA',nome:'Atleta Comum',email:'a@x.com',perfil:'atleta',aprovado:true}; S.laudoAtleta=null; S.tridx=[];
+    S.pro=Object.assign(proVazio('UA'),{garmin:[{data:h,peso:70.5,hid:500,sono:7.5}],
+      consultas:[{id:'c1',data:depois,hora:'09:00',sit:'agendada',motivo:'Retorno',
+        exames:[{id:'e1',txt:'Hemograma',prazo:amanha,ok:false}]}],
       consentimentos:[{id:'k',tipo:'cuidado',versao:VERSAO_CONSENT_CUIDADO}]});
     S.calYM=null; S.calDia=null;
     let c=calendarioTreinos([],t=>'',null,true);
-    a.ok(/<h3>Saúde<\/h3>/.test(c),'sem tocar em nada, o dia de hoje já mostra a saúde');
-    a.ok(/peso 70,5 kg/.test(c),'com os marcadores de hoje');
-    a.ok(/♡/.test(c),'e o calendário marca os dias com saúde');
-    S.calDia=amanha;
-    c=calendarioTreinos([],t=>'',null,true);
-    a.ok(/Retorno/.test(c),'a consulta aparece no dia dela');
-    a.ok(!/Registrar marcadores/.test(c),'dia que não chegou não pede marcador');
-    S.calDia=null;
-    c=calendarioTreinos([],t=>'',null,false);
-    a.ok(!/<h3>Saúde<\/h3>/.test(c)&&!/♡/.test(c),'na vista do técnico, nada de saúde');
-  } finally { [S.u,S.pro,S.calYM,S.calDia,S.laudoAtleta]=bk; }
+    a.ok(/detalhes diários/.test(c),'sem tocar em nada, o dia de hoje já abre');
+    a.ok(/>Peso<\/td>/.test(c)&&/70,5 kg/.test(c)&&/>Hidratação<\/td>/.test(c),'peso e hidratação na tabela do dia');
+    a.ok(c.indexOf('>Sono<')<c.indexOf('>Peso<'),'depois do sono');
+    a.ok(!/Registrar marcadores|Ver marcadores|\+ Consulta|<h3>Saúde<\/h3>/.test(c),'sem o bloco à parte e sem botões');
+    a.ok(diasDeSaude()[depois],'♡ no dia da consulta');
+    a.ok(diasDeSaude()[amanha],'♡ no prazo do exame a fazer');
+    a.ok(!diasDeSaude()[h],'mas não no dia em que só há peso e hidratação');
+    S.calDia=amanha; c=calendarioTreinos([],t=>'',null,true);
+    a.ok(/Exames até hoje/.test(c)&&/Hemograma/.test(c),'o prazo do exame aparece no dia dele');
+    S.calDia=depois; c=calendarioTreinos([],t=>'',null,true);
+    a.ok(/>Consulta<\/td>/.test(c)&&/Retorno/.test(c),'a consulta aparece no dia dela');
+    S.pro.consultas[0].exames[0].ok=true;
+    a.ok(!diasDeSaude()[amanha],'exame feito: o ♡ do prazo some');
+    a.ok(diasDeSaude()[depois],'e o da consulta fica');
+    S.calDia=null; c=calendarioTreinos([],t=>'',null,false);
+    a.ok(!/♡/.test(c)&&!/>Peso<\/td>/.test(c),'na vista do técnico, nada de saúde');
+  } finally { [S.u,S.pro,S.calYM,S.calDia,S.laudoAtleta,S.tridx]=bk; }
+});
+teste('saúde','com treino lançado, o nado não se repete nos detalhes do dia',a=>{
+  const bk=[S.u,S.pro,S.tridx];
+  try{
+    const h=hoje();
+    S.u={id:'UA',nome:'Atleta',email:'a@x.com',perfil:'atleta',aprovado:true};
+    S.pro=Object.assign(proVazio('UA'),{garmin:[{data:h,sono:7}]});
+    S.tridx=[{id:'t1',data:h,para:['UA'],vol:3000}];
+    a.ok(!/>Nado</.test(detalhesDoDia(h,{soExtra:true})),'o nado está no cartão do treino, não aqui');
+  } finally { [S.u,S.pro,S.tridx]=bk; }
+});
+teste('saúde','peso do mês no extrato: só para o próprio atleta, e fora do PDF',a=>{
+  const bk=[S.u,S.pro,S.laudoAtleta];
+  try{
+    const ym=hoje().slice(0,7);
+    S.u={id:'UA',nome:'Atleta',email:'a@x.com',perfil:'atleta',aprovado:true}; S.laudoAtleta=null;
+    S.pro=Object.assign(proVazio('UA'),{garmin:[{data:ym+'-02',peso:71.2},{data:ym+'-09',peso:70.4},{data:ym+'-01',peso:71.0}]});
+    const g=graficoPesoMes(ym);
+    a.ok(/<svg/.test(g)&&/<path d="M/.test(g),'uma linha com os pontos do mês');
+    a.eq((g.match(/<title>/g)||[]).length,3,'um ponto por medição, cada um com o seu dia');
+    a.ok(/^<div class="noprint">/.test(g),'o bloco não vai para o PDF do extrato');
+    a.ok(/de 71 kg \(01\/12\)|de 71 kg/.test(g)&&/70,4 kg/.test(g),'texto com o primeiro e o último valor');
+    S.laudoAtleta={id:'X'};
+    a.eq(graficoPesoMes(ym),'','olhando o laudo de outro atleta, não aparece');
+  } finally { [S.u,S.pro,S.laudoAtleta]=bk; }
+});
+teste('saúde','onde comprar: WhatsApp, ligar e site seguro',a=>{
+  const m={nome:'Vitamina D',dose:'2.000 UI',lojaTel:'67999990000',lojaUrl:'https://loja.exemplo.com.br/vitd'};
+  const b=botoesCompraMed(m);
+  a.ok(/https:\/\/wa\.me\/5567999990000\?text=/.test(b)&&/Vitamina%20D/.test(b),'pedido pelo WhatsApp da loja, com o item');
+  a.ok(/href="tel:67999990000"/.test(b),'botão de ligar');
+  a.ok(/href="https:\/\/loja\.exemplo\.com\.br\/vitd"/.test(b),'e o site');
+  a.eq(urlSegura('www.loja.com.br/x'),'https://www.loja.com.br/x','sem https, o app completa');
+  a.eq(urlSegura('javascript:alert(1)'),null,'javascript: nunca vira link');
+  a.eq(urlSegura('data:text/html,oi'),null,'nem data:');
+  a.eq(urlSegura('farmacia'),null,'texto sem domínio não é site');
+  a.eq(botoesCompraMed({nome:'X'}),'','sem loja cadastrada, sem botões');
+});
+teste('saúde','compartilhar o contato de um profissional pelo WhatsApp',a=>{
+  const l=linkCompartilharProf({nome:'Dra. Ana Exemplo',esp:'Nutricionista',tel:'67999990000',end:'Rua A, 10'});
+  a.ok(/^https:\/\/wa\.me\/\?text=/.test(l),'abre o WhatsApp para o atleta escolher a conversa');
+  const t=decodeURIComponent(l.split('text=')[1]);
+  a.ok(/Dra\. Ana Exemplo/.test(t)&&/Nutricionista/.test(t)&&/\(67\) 99999-0000/.test(t)&&/Rua A, 10/.test(t),'com nome, especialidade, telefone e endereço');
+});
+teste('treino','duração do relógio em h:mm:ss; FC máxima e SWOLF entram na sessão',a=>{
+  a.eq(duracaoHMS(63+25/60),'1:03:25','uma hora, três minutos e 25 segundos');
+  a.eq(duracaoHMS(52+10/60),'0:52:10','abaixo de uma hora continua com a hora');
+  a.quase(durMin('1:03:25'),63+25/60,0.01,'e o que se digita volta para minutos');
+  const bk=[S.u,S.pro];
+  try{
+    const h=hoje();
+    S.u={id:'UA',nome:'Atleta',email:'a@x.com',perfil:'pro',aprovado:true};
+    S.pro=Object.assign(proVazio('UA'),{garmin:[{data:h,ativs:[
+      {k:'n1',tipo:'lap_swimming',min:40.5,fc:132,fcMax:161,kcal:420,swolf:38,origem:'garmin'},
+      {k:'n2',tipo:'lap_swimming',min:20,fc:120,fcMax:150,kcal:180,swolf:44,origem:'garmin'}]}]});
+    const s=sessaoDoTreino({id:'t',data:h,sessao:{}},'UA');
+    a.quase(s.dur,60.5,0.01,'a duração guarda os segundos');
+    a.eq(s.fcMax,161,'FC máxima é a maior das atividades');
+    a.eq(s.swolf,Math.round((38*40.5+44*20)/60.5),'SWOLF médio ponderado pela duração');
+    a.eq(s.kcal,600,'calorias somam');
+  } finally { [S.u,S.pro]=bk; }
+});
+teste('saúde','relatório para consulta traz o histórico de exames e bioimpedância com gráfico',a=>{
+  const exs=[{data:'2026-06-01',ferritina:22},{data:'2026-09-01',ferritina:35},{data:'2026-12-01',ferritina:48}];
+  const h=historicoMarcadores(exs,MARC_LAB.map(m=>[m[0],m[1],m[2]]));
+  a.ok(/Ferritina/.test(h)&&/<svg/.test(h),'um bloco por marcador, com gráfico');
+  a.eq((h.match(/<circle/g)||[]).length,3,'um ponto por exame');
+  a.ok(/01\/12\/2026: <b>48<\/b>/.test(h),'e os valores escritos');
+  a.ok(!/anemia|baixa|baixo|normal/i.test(h),'sem interpretação');
+  const um=historicoMarcadores([{data:'2026-12-01',ferritina:48}],MARC_LAB.map(m=>[m[0],m[1],m[2]]));
+  a.ok(!/<svg/.test(um)&&/48/.test(um),'com um valor só, sem linha');
+  const bio=historicoMarcadores([{data:'2026-10-01',gordura:18},{data:'2026-12-01',gordura:60}],BIO_M,b=>b.gordura>50);
+  a.ok(/a verificar/.test(bio)&&/fill="#fff"/.test(bio),'valor suspeito aparece vazado e marcado');
 });
 teste('saúde','texto de tela não vende marca de relógio',a=>{
   a.ok(!/Garmin/.test(LP_COMPARA.map(x=>x[0]).join()),'a comparação fala em smartwatch');
@@ -8206,15 +8343,42 @@ teste('projeção','foco vence qualidade de dado',a=>{
   a.ok(m.predicaoFoco,'tem predicaoFoco');
   a.eq(m.predicaoFoco&&m.predicaoFoco.prova,'50 peito SC25','foco');
   a.eq(m.predicoes[0].prova,'50 peito SC25','primeira da lista');});
-teste('projeção','sem dado da prova em foco devolve null, não a de outra',a=>{
+teste('projeção','sem tiro da prova em foco, projeta a PRÓPRIA prova com evidência indireta, nunca mostra outra',a=>{
   const pro=_atleta({pbs:{'100 peito SC25':parseTempo('1:07.28'),'50 peito LC50':parseTempo('32.80')},
     alvos:['100 peito','50 peito']});
   const ex=[]; for(let k=0;k<20;k++)ex.push(_tiro(k*3,100,'1:14.0'));
-  const m=motorPerformance(pro,_comPct(pro,ex),[],[]);
   S.provaPC='50|peito|LC50';
   const m2=motorPerformance(pro,_comPct(pro,ex),[],[]);
-  a.eq(m2.predicaoFoco,null,'sem projeção da prova em foco');
-  a.ok(m2.predicoes.length>0,'mas há outras projeções');});
+  a.ok(m2.predicaoFoco,'há projeção para a prova em foco');
+  a.eq(m2.predicaoFoco&&m2.predicaoFoco.prova,'50 peito LC50','e é dela, não do 100');
+  a.eq(m2.predicaoFoco&&m2.predicaoFoco.evidencia,'estilo','vinda dos tiros de peito em outra distância');
+  a.ok(m2.predicaoFoco&&m2.predicaoFoco.low>=m2.predicaoFoco.pb,'sem tiro da prova, a faixa não promete PB');});
+teste('projeção','treinando sem tiro cronometrado ainda projeta; parado há muito, não',a=>{
+  const bk=[S.u,S.tridx];
+  try{
+    const pro=_atleta({pbs:{'100 peito SC25':parseTempo('1:07.28')},alvos:['100 peito']});
+    S.provaPC='100|peito|SC25';
+    S.tridx=[{id:'t1',data:maisDias(hoje(),-3),para:[S.u&&S.u.id]}];
+    const m=motorPerformance(pro,[],[],[]);
+    const p=m.predicaoFoco;
+    a.ok(p,'nadou há 3 dias sem cronometrar: projeta');
+    a.eq(p&&p.evidencia,'treino','a partir do PB');
+    a.ok(p&&p.central>p.pb,'mais lento que o PB');
+    a.ok(p&&p.fatores.some(f=>/nadou há 3 dias/.test(f)),'e diz de onde veio');
+    S.tridx=[{id:'t1',data:maisDias(hoje(),-90),para:[S.u&&S.u.id]}];
+    const m2=motorPerformance(pro,[],[],[]);
+    a.eq(m2.predicaoFoco,null,'90 dias sem nadar: não projeta');
+    a.ok(/60 dias/.test(motivoSemProjecao(pro,{d:100,e:'peito',pis:'SC25'})),'e diz por quê');
+  } finally { [S.u,S.tridx]=bk; }
+});
+teste('projeção','a escada é monotônica: evidência mais fraca nunca projeta mais rápido',a=>{
+  const pro=_atleta({pbs:{'100 peito SC25':parseTempo('1:07.28'),'50 peito SC25':parseTempo('31.35'),'50 livre SC25':parseTempo('26.00')},alvos:['100 peito']});
+  S.provaPC='100|peito|SC25';
+  const so50=[]; for(let k=0;k<8;k++)so50.push(_tiro(k*3,50,'33.0'));
+  const pEstilo=motorPerformance(pro,_comPct(pro,so50),[],[]).predicaoFoco;
+  a.ok(pEstilo&&pEstilo.evidencia==='prova','50 peito ainda conta como a metade da prova (regra antiga)');
+  a.ok(pEstilo&&pEstilo.central>=pro.pbs['100 peito SC25']*0.975,'dentro da trava de sempre');
+});
 teste('projeção','percentuais batem com os limites exibidos',a=>{
   const pro=_atleta({pbs:{'50 peito SC25':parseTempo('31.35')},alvos:['50 peito']});
   const ex=[]; for(let k=0;k<10;k++)ex.push(_tiro(k*4,50,'33.4'));
@@ -8424,13 +8588,13 @@ teste('previsão','previsão sem resultado não vira erro',a=>{
   fecharPrevisoes(pro,[]);
   a.eq((pro.calibLog||[]).length,0,'sem resultado real não há erro para medir');
   a.eq(precisaoModelo(pro,50,'peito','SC25'),null,'e não há métrica');});
-teste('prontidão','componente ausente redistribui peso e a conta fecha',a=>{
+teste('recuperação','componente ausente redistribui peso e a conta fecha',a=>{
   const pesoOk=30+20+20+15;                       /* transferência ausente */
   const soma=100*30+98*20+64*20+65*15;
   a.eq(Math.round(soma/pesoOk),85,'85 é 7215÷85, não média simples');
   a.eq(Math.round(soma/100),72,'se contasse como zero daria 72 — por isso não conta');
   a.eq(+(30/pesoOk*100).toFixed(1),35.3,'a forma vale 35,3% efetivos, não 30%');});
-teste('prontidão','sem forma específica não há score',a=>{
+teste('recuperação','sem forma específica não há score',a=>{
   const pro=_atleta({pbs:{'50 peito SC25':parseTempo('30.00')},alvos:['50 peito']});
   const r=prontidaoCompetitiva(pro,[],null,50,'peito','SC25');
   a.eq(r.score,null,'sem componentes não publica número');
@@ -8464,7 +8628,7 @@ teste('carga','sem razão o app não fala de carga',a=>{
   a.ok(!/sustentável|reduzir|redução|progressão/i.test(r.txt),'nada de veredicto sobre carga');
   a.ok(/semanas suficientes/.test(r.txt),'e diz o que falta');
   const r2=recomendaIntensidade({fadiga:{acwr:null,monotonia:null},estado:{pr:{score:30}}});
-  a.eq(r2.t,'warn','prontidão baixa continua avisando');
+  a.eq(r2.t,'warn','recuperação baixa continua avisando');
   a.ok(!/carga dos últimos 7 dias/.test(r2.txt),'mas sem inventar razão de carga');});
 
 /* ── SEMANA DO ATLETA SEM EQUIPE (v177) ──────────────────────────
@@ -8502,7 +8666,7 @@ teste('marca','nenhuma tela escreve a marca antiga à mão',a=>{
   a.ok(t.indexOf(APP_MARCA)>=0,'e a tela usa APP_MARCA');
   a.eq(APP_NOME,'Meros360','o nome mora num lugar só');});
 
-/* ── MEDIDOR DE PRONTIDÃO (v175) ───────────────────────────────────────────
+/* ── MEDIDOR DE RECUPERAÇÃO (v175) ───────────────────────────────────────────
    O que estes casos protegem: o ponteiro só existe quando há base, o número
    diz de onde veio, e relógio parado não fala do hoje. */
 /* dias de relógio recentes o bastante para prontidaoGarmin (4+ com VFC e FC) */
@@ -8511,7 +8675,7 @@ function _relogio(hrv,fc,ini){const o=[];for(let i=(ini||0);i<(ini||0)+20;i++)
   return o;}
 function _checkin(d,v){return{data:d,sonoQ:v,energia:v,humor:v,dor:6-v,estresse:6-v};}
 
-teste('prontidão','sem relógio e sem check-in não há ponteiro',a=>{
+teste('recuperação','sem relógio e sem check-in não há ponteiro',a=>{
   _atleta(); S.pro.garmin=[];
   const p=prontidaoAgora(S.pro);
   a.eq(p.score,null,'nada a apontar');
@@ -8519,14 +8683,14 @@ teste('prontidão','sem relógio e sem check-in não há ponteiro',a=>{
   a.ok(/check-in de hoje/.test(p.falta.join(' ')),'o check-in está entre o que falta');
   a.ok(!/mp-marca/.test(svgMedidorProntidao(null)),'o desenho sai sem a marca que aponta o ponto');});
 
-teste('prontidão','relógio parado há mais de 3 dias não fala do hoje',a=>{
+teste('recuperação','relógio parado há mais de 3 dias não fala do hoje',a=>{
   _atleta(); S.pro.garmin=_relogio(50,50,8);   /* começa 8 dias atrás */
   a.ok(prontidaoGarmin(S.pro,null)!=null,'a conta antiga ainda sai');
   const p=prontidaoAgora(S.pro);
   a.eq(p.score,null,'mas o medidor não aponta');
   a.ok(p.velho&&p.velho.atraso>=8,'e guarda o placar velho com a idade dele');});
 
-teste('prontidão','com relógio recente o ponteiro vem do relógio',a=>{
+teste('recuperação','com relógio recente o ponteiro vem do relógio',a=>{
   _atleta(); S.pro.garmin=_relogio(50,50,0);
   const p=prontidaoAgora(S.pro);
   a.eq(p.fonte,'relogio','a fonte é o relógio');
@@ -8534,14 +8698,14 @@ teste('prontidão','com relógio recente o ponteiro vem do relógio',a=>{
   a.ok(p.score>0,'e há número');
   a.ok(p.dias>=4,'com os dias de base junto');});
 
-teste('prontidão','só check-in: o ponteiro é do check-in e diz isso',a=>{
+teste('recuperação','só check-in: o ponteiro é do check-in e diz isso',a=>{
   _atleta(); S.pro.garmin=[_checkin(hoje(),5)];
   const p=prontidaoAgora(S.pro);
   a.eq(p.fonte,'checkin','veio do check-in');
   a.eq(p.score,100,'5 em tudo é 100');
   a.eq(p.obj,null,'e o relógio não entra');});
 
-teste('prontidão','os dois juntos: mostra o relógio e não tira média',a=>{
+teste('recuperação','os dois juntos: mostra o relógio e não tira média',a=>{
   _atleta(); S.pro.garmin=_relogio(50,50,0);
   Object.assign(S.pro.garmin[0],_checkin(hoje(),1));   /* percebida 0 */
   const p=prontidaoAgora(S.pro);
@@ -8551,7 +8715,7 @@ teste('prontidão','os dois juntos: mostra o relógio e não tira média',a=>{
   a.ok(p.score!==Math.round((p.obj+p.per)/2),'média dos dois seria outro número');
   a.ok(Math.abs(p.delta)>20,'a discordância vira aviso');});
 
-teste('prontidão','as quatro faixas ocupam o mesmo pedaço do arco',a=>{
+teste('recuperação','as quatro faixas ocupam o mesmo pedaço do arco',a=>{
   /* em pontos elas são desiguais (muito baixa tem 40, baixa tem 15); no
      desenho têm de ser iguais, senão a faixa estreita — onde 41 e 54 são
      coisas bem diferentes — é a que fica com menos espaço */
@@ -8561,7 +8725,7 @@ teste('prontidão','as quatro faixas ocupam o mesmo pedaço do arco',a=>{
   }
   a.eq(angFaixa(0)[0],180,'o arco começa na esquerda');
   a.eq(angFaixa(3)[1],360,'e termina na direita');});
-teste('prontidão','o placar se posiciona dentro da sua própria faixa',a=>{
+teste('recuperação','o placar se posiciona dentro da sua própria faixa',a=>{
   a.quase(angProntidao(0),180,0.001,'0 no início');
   a.quase(angProntidao(20),202.5,0.001,'20 é metade de muito baixa');
   a.quase(angProntidao(40),225,0.001,'40 abre a faixa baixa');
@@ -8574,7 +8738,7 @@ teste('prontidão','o placar se posiciona dentro da sua própria faixa',a=>{
   let ant=-1,cresce=true;
   for(let v=0;v<=100;v+=0.5){const x=angProntidao(v); if(x<ant)cresce=false; ant=x;}
   a.ok(cresce,'e nunca anda para trás');});
-teste('prontidão','o nome de cada faixa vai escrito na própria faixa',a=>{
+teste('recuperação','o nome de cada faixa vai escrito na própria faixa',a=>{
   /* é o que dispensa legenda e decorar cor: PRONT_FAIXAS é a única fonte dos
      quatro nomes, e os quatro têm de aparecer no desenho */
   const svg=svgMedidorProntidao(72);
@@ -8582,12 +8746,12 @@ teste('prontidão','o nome de cada faixa vai escrito na própria faixa',a=>{
   a.ok(/textPath/.test(svg),'escritos ao longo do arco, não soltos');
   a.ok(/>HOJE</.test(svg),'e HOJE fica acima do número');
   a.ok(/mp-marca/.test(svg),'com a marca no ponto exato');});
-teste('prontidão','dois medidores na mesma tela não trocam de rótulo',a=>{
+teste('recuperação','dois medidores na mesma tela não trocam de rótulo',a=>{
   /* os textPath apontam por id: sem id próprio o segundo medidor puxaria os
      caminhos do primeiro e os nomes sairiam no lugar errado */
   const id=t=>(t.match(/id="(mp\d+)-0"/)||[])[1];
   a.ok(id(svgMedidorProntidao(30))!==id(svgMedidorProntidao(80)),'ids diferentes a cada desenho');});
-teste('prontidão','as quatro faixas cobrem 0 a 100 sem buraco',a=>{
+teste('recuperação','as quatro faixas cobrem 0 a 100 sem buraco',a=>{
   a.eq(faixaProntidao(0).nome,'muito baixa','0');
   a.eq(faixaProntidao(39).nome,'muito baixa','39');
   a.eq(faixaProntidao(40).nome,'baixa','40 já é baixa');
@@ -8597,7 +8761,7 @@ teste('prontidão','as quatro faixas cobrem 0 a 100 sem buraco',a=>{
   a.eq(faixaProntidao(75).nome,'alto','75');
   a.eq(faixaProntidao(100).nome,'alto','100 não cai fora');});
 
-teste('prontidão','o marcador de contexto do dia viaja junto',a=>{
+teste('recuperação','o marcador de contexto do dia viaja junto',a=>{
   _atleta(); S.pro.garmin=_relogio(50,50,0);
   S.pro.garmin[0].ctx=['viagem'];
   const p=prontidaoAgora(S.pro);
@@ -8605,7 +8769,7 @@ teste('prontidão','o marcador de contexto do dia viaja junto',a=>{
   a.ok(/viagem/.test(linhasProcedenciaProntidao(p).join(' ')),'e aparece na procedência');
   a.ok(!/viagem/.test(cardMedidorProntidao()),'mas não polui o cartão');});
 
-teste('prontidão','o cartão não aponta quando não há base',a=>{
+teste('recuperação','o cartão não aponta quando não há base',a=>{
   _atleta(); S.pro.garmin=[];
   const h=cardMedidorProntidao();
   a.ok(/sem base/.test(h),'diz sem base');
@@ -9053,7 +9217,7 @@ teste('conexão','quem já conectou não vê o convite de conectar',a=>{
   S.vinculos=antes;
 });
 teste('saúde','metragem: a série guarda centenas de metros',a=>{
-  /* a tabela da Prontidão dividia por 1000 e mostrava 0.0k num dia de
+  /* a tabela da Recuperação dividia por 1000 e mostrava 0.0k num dia de
      4,5 km — o Diagnóstico dividia por 10 e acertava. Agora há um lugar só. */
   a.eq(nadoKm(45),'4.5','45 centenas são 4,5 km');
   a.eq(nadoKm(10),'1.0','10 centenas são 1 km');
@@ -9108,7 +9272,7 @@ teste('saúde','metragem do dia: uma fonte, nunca a soma de duas',a=>{
     a.eq(metragemDoDia('2026-11-16',null),null,'dia sem fonte nenhuma não inventa zero');
   } finally { VOLDIA=bkV; S.pro=bkP; }
 });
-teste('saúde','a prontidão passa a ter linha em dia de treino sem check-in',a=>{
+teste('saúde','a recuperação passa a ter linha em dia de treino sem check-in',a=>{
   const bkV=VOLDIA;
   try{
     VOLDIA={'2026-11-17':4000};
@@ -10432,7 +10596,7 @@ teste('relatório','glossário da assinatura vai para o “i”; a procedência 
   const m={fingerprint:[
     {eixo:'Velocidade',score:91,txt:'91% do PB (melhores 20% das provas-alvo)'},
     {eixo:'Manutenção',score:79,txt:'variação 1.7% (ótima)'},
-    {eixo:'Recuperação',score:53,txt:'prontidão 53'},
+    {eixo:'Recuperação',score:53,txt:'recuperação 53'},
     {eixo:'Especificidade',score:92,txt:'3 tiro(s) de 50m + 4 de distância vizinha'},
     {eixo:'Tendência',score:90,txt:'capacidade ↑ (+2.0% em prova)'}]};
   const h=cardFingerprint(m);
@@ -10537,34 +10701,34 @@ teste('conexão','a lista de provedores tem o Garmin pronto e o Polar em espera'
   a.ok(!/nad/i.test(g.nota),'a nota não promete nado');
   a.eq((PROVEDORES_RELOGIO.find(p=>p.id==='polar')||{}).nota,'em breve','Polar ainda espera');
 });
-teste('prontidão','a frase separa o que a prontidão pediu do que sobrou',a=>{
-  /* o caso que originou isto: prontidão ruim, projeção imóvel */
+teste('recuperação','a frase separa o que a recuperação pediu do que sobrou',a=>{
+  /* o caso que originou isto: recuperação ruim, projeção imóvel */
   const t=textoProntidao(41,1.5,0,false);
   a.ok(t.indexOf('pediu +1,5%')>=0,'diz o quanto pediu, com vírgula');
   a.ok(/no teto/.test(t),'avisa que saturou');
   a.ok(/absorveu/.test(t),'explica que a âncora engoliu');
   a.ok(/não mudou/.test(t),'responde “por que não mudou?”');
 });
-teste('prontidão','quando o ajuste passa inteiro, a frase é direta',a=>{
+teste('recuperação','quando o ajuste passa inteiro, a frase é direta',a=>{
   const t=textoProntidao(60,0.7,0.7,false);
   a.ok(/\+0[.,]7%/.test(t),'mostra o efeito');
   a.ok(!/absorveu/.test(t),'sem conversa de âncora');
   a.ok(!/teto/.test(t),'0,7% não é teto');
 });
-teste('prontidão','passagem parcial é dita como parcial',a=>{
+teste('recuperação','passagem parcial é dita como parcial',a=>{
   const t=textoProntidao(50,1.5,0.4,false);
   a.ok(/deixou passar/.test(t),'diz que passou só parte');
 });
-teste('prontidão','72 é o ponto de equilíbrio',a=>{
+teste('recuperação','72 é o ponto de equilíbrio',a=>{
   const t=textoProntidao(72,0,0,false);
   a.ok(/neutra/.test(t),'nem penaliza nem premia');
   a.ok(!/absorveu/.test(t),'não fala de âncora à toa');
 });
-teste('prontidão','destreino é avisado à parte',a=>{
+teste('recuperação','destreino é avisado à parte',a=>{
   a.ok(/destreino/.test(textoProntidao(40,1.5,0,true)),'aparece quando há');
   a.ok(!/destreino/.test(textoProntidao(40,1.5,0,false)),'e não quando não há');
 });
-teste('prontidão','sem prontidão, sem frase',a=>{
+teste('recuperação','sem recuperação, sem frase',a=>{
   a.eq(textoProntidao(null,0,0,false),null,'nada a dizer');
 });
 teste('versão','as tags <script> pedem a versão que o app diz ser',a=>{
@@ -10584,7 +10748,7 @@ teste('versão','o formato é MAIOR.MENOR.CORREÇÃO',a=>{
 teste('saúde','remover as medidas do dia não leva o que a pessoa digitou',a=>{
   /* o caso real: um pacote de TESTE com VFC de 73 ms foi absorvido pela série
      e o pacote apagado do banco depois. O 73 ficou, encostado na linha de base
-     de 28 dias que decide a prontidão do dia, e não havia saída no app. */
+     de 28 dias que decide a recuperação do dia, e não havia saída no app. */
   const serie=[
     {data:'2026-01-10',hrv:73,hrvF:'noite',fc:52,sono:7.2,nado:45,
      ativs:[{k:'x',tipo:'lap_swimming',min:60,origem:'garmin'}],
@@ -11538,15 +11702,15 @@ teste('foco','sem competição marcada, manda a prova-alvo',a=>{
   S.cidx=[]; _compFut={}; S.provaPC=null;
   const f=provaEmFoco(pro);
   a.ok(f&&f.alvo,'o foco é uma prova-alvo');});
-teste('relatório','abre com síntese e prontidão, antes do quadro de indicadores',a=>{
+teste('relatório','abre com síntese e recuperação, antes do quadro de indicadores',a=>{
   const{pro,cp,motor}=_cenarioRel();
   ESF=cp.map(e=>({...e,tags:[]})); ESF_ERRO=null; S.pro=pro; S.acc={};
   const d=document.createElement('div'); d.innerHTML=telaRelatorio();
   const t=d.innerText;
-  const iS=t.indexOf('Síntese e prioridade'), iP=t.indexOf('Prontidão competitiva'), iR=t.indexOf('Quadro de indicadores');
+  const iS=t.indexOf('Síntese e prioridade'), iP=t.indexOf('Preparação competitiva'), iR=t.indexOf('Quadro de indicadores');
   a.ok(iS>=0&&iP>=0&&iR>=0,'as três partes existem');
   a.ok(iS<iR,'síntese antes do quadro de indicadores');
-  a.ok(iP<iR,'prontidão competitiva antes do quadro');
+  a.ok(iP<iR,'preparação competitiva antes do quadro');
   const sec=[...d.querySelectorAll('.doc-h')].map(h=>h.innerText.trim());
   a.eq(sec[0].indexOf('1'),0,'a primeira seção é a 1');
   a.ok(/Síntese/.test(sec[0]),'e é a síntese');});
@@ -11675,18 +11839,23 @@ teste('relatório','a projeção em destaque é sempre a da prova em foco',a=>{
     if(m.predicaoFoco)a.eq(m.predicaoFoco.prova,`${d} ${e} ${pis}`,'a projeção é da mesma prova ('+k+')');
     a.eq(conferirCoerencia(pro,m),[],'sem inconsistência em '+k);
   }});
-teste('relatório','prova sem base diz indisponível e não substitui',a=>{
+teste('relatório','prova sem tiro próprio: projeta ELA, diz de onde veio, e só some sem natação',a=>{
   const pro=_atleta({pbs:{'100 peito SC25':parseTempo('1:07.28'),'50 peito LC50':parseTempo('32.80')},
     alvos:['100 peito','50 peito']});
   const ex=[]; for(let k=0;k<20;k++)ex.push(_tiro(k*3,100,'1:14.0'));
   const cp=_comPct(pro,ex);
   SESSOES=[]; S.provaPC='50|peito|LC50';
   const m=motorPerformance(pro,cp,[],[]);
-  a.eq(m.predicaoFoco,null,'sem projeção da prova em foco');
-  a.ok(m.predicoes.length>0,'mas existem outras projeções');
+  a.eq(m.predicaoFoco&&m.predicaoFoco.prova,'50 peito LC50','a projeção é da prova em foco');
   const h=paginaResumo(pro,m,cp);
-  a.ok(h.indexOf('Indisponível para')>=0,'a folha 1 diz indisponível');
-  a.ok(h.indexOf('não mostra a projeção de outra prova')>=0,'e diz que não substitui');});
+  a.ok(h.indexOf('sem tiros recentes desta prova')>=0,'a folha 1 avisa que a evidência é indireta');
+  /* sem nenhum sinal de natação há mais de 60 dias, aí sim indisponível */
+  const velhos=[]; for(let k=0;k<5;k++)velhos.push(_tiro(150+k,100,'1:14.0'));
+  const m2=motorPerformance(pro,_comPct(pro,velhos),[],[]);
+  a.eq(m2.predicaoFoco,null,'parado há 150 dias: sem projeção');
+  const h2=paginaResumo(pro,m2,_comPct(pro,velhos));
+  a.ok(h2.indexOf('Indisponível para')>=0&&h2.indexOf('60 dias')>=0,'e a folha diz o motivo real');
+  a.ok(h2.indexOf('não mostra a projeção de outra prova')>=0,'sem pôr outra prova no lugar');});
 teste('relatório','a autoverificação pega projeção de prova trocada',a=>{
   const{pro,motor}=_cenarioRel();
   a.eq(conferirCoerencia(pro,motor),[],'cenário íntegro não acusa nada');
@@ -11708,7 +11877,7 @@ teste('relatório','resumo e completo mostram os MESMOS números',a=>{
   /* o que a folha 1 afirma tem de ser o que o motor calcula — sem recálculo próprio */
   a.ok(folha.indexOf(fmt(p.low,true))>=0,'a faixa da folha 1 é a do motor');
   a.ok(folha.indexOf(fmt(p.pb,true))>=0,'o PB é o mesmo');
-  if(pc&&pc.score!=null)a.ok(num(folha).indexOf(String(pc.score))>=0,'a prontidão competitiva é a mesma');
+  if(pc&&pc.score!=null)a.ok(num(folha).indexOf(String(pc.score))>=0,'a preparação competitiva é a mesma');
   a.ok(folha.indexOf(String(motor.fadiga.acwr.toFixed(2)))>=0,'a razão de carga é a mesma');});
 
 /* ── P2 — ESTRATIFICAÇÃO POR PROVA (v132) ────────────────────────────────── */
@@ -12504,7 +12673,7 @@ function telaAtletaDetalhe(){
   <button class="full" style="margin:0 0 4px" onclick="abrirMarcasAtleta('${a.id}')">Ver as marcas como o atleta vê</button>
   <div class="xs muted" style="margin-bottom:6px">Desempenho, projeções e carga${info('O que você enxerga do atleta',
     `Desempenho, projeções e carga de treino.`
-    +`<br><br>A aba <b>Saúde</b> — VFC, sono, exames, bioimpedância — é privada do atleta e <b>não aparece aqui</b>. O que chega até você é o score de prontidão, nunca o dado bruto.`)}</div>
+    +`<br><br>A aba <b>Saúde</b> — VFC, sono, exames, bioimpedância — é privada do atleta e <b>não aparece aqui</b>. O que chega até você é o índice de recuperação, nunca o dado bruto.`)}</div>
   ${a.telefone?`<a class="btnlink zap" href="https://wa.me/${telWa(a.telefone)}" target="_blank" rel="noopener">Conversar no WhatsApp</a>`:''}
   <div class="card">
     <div class="eyebrow">nível</div>
@@ -12588,7 +12757,7 @@ async function abrirLaudoAtleta(id){
   const snap=privado||await DB.get(kPerf(S.u.equipe,id));
   S.laudoAtleta=id; S.laudoNome=a?a.nome:((snap&&snap.nome)||'Atleta'); S.laudoVista='relatorio';
   S._proBak=S.pro;
-  /* _pront: só o PLACAR de prontidão do atleta. Os dados de Saúde (VFC, sono,
+  /* _pront: só o PLACAR de recuperação do atleta. Os dados de Saúde (VFC, sono,
      exames) continuam fora daqui — mas sem o placar a "Recuperação" da
      assinatura de sprint ficava vazia para o técnico. */
   const _p=(snap&&snap.prontidao&&snap.prontidao.media!=null)
@@ -16759,7 +16928,7 @@ async function gravarResultadoPro(ix){
 function msHMSC(h,m,s,cc){ h=+h||0;m=+m||0;s=+s||0;cc=+cc||0; return ((h*3600+m*60+s)*1000)+cc*10; }
 /* tabela de melhores tempos de uma piscina (SC25 curta / LC50 longa) */
 /* ── DOIS MELHORES TEMPOS, E ELES NÃO SÃO A MESMA COISA (v188) ──────────────
-   O da FAIXA DE HOJE é o que alimenta projeção, %PB e prontidão: é contra
+   O da FAIXA DE HOJE é o que alimenta projeção, %PB e recuperação: é contra
    quem se compete agora. O da VIDA INTEIRA pode ser de vinte anos atrás e não
    entra em conta nenhuma — mas é o que o atleta quer ver quando a pergunta é
    "qual foi o meu melhor tempo". Os dois apareciam na mesma linha, um com
@@ -16797,7 +16966,7 @@ function switchPbVida(pro){
         background:var(--deck);transition:left .15s"></span></button>
     <span class="xs" style="font-weight:${vida?800:400};opacity:${vida?1:.55}">PB</span>
     ${info('Categoria × PB',
-      `<b>${rotCat}</b> mostra o melhor tempo da faixa etária em que você compete hoje. É esse que alimenta <b>projeção, %PB e prontidão</b>, porque é contra essa faixa que você nada.`
+      `<b>${rotCat}</b> mostra o melhor tempo da faixa etária em que você compete hoje. É esse que alimenta <b>projeção, %PB e recuperação</b>, porque é contra essa faixa que você nada.`
       +`<br><br><b>PB</b> mostra o melhor de todos os tempos, em qualquer idade, com a faixa e a data em que foi feito. Ele não entra em conta nenhuma — é histórico.`
       +`<br><br><b>Ao mudar de categoria</b>, por exemplo do 40+ para o 45+, o tempo da categoria continua sendo o do 40+ até você competir na nova. O app usa a maior faixa que <b>tem resultado</b>, em vez de te deixar sem referência no dia do aniversário.`
       +(temAT?'':`<br><br>Hoje não há marca de faixa anterior registrada, então as duas posições mostram os mesmos tempos. O histórico por faixa vem do <b>currículo da ABMN</b>, que se importa nesta mesma tela.`))}
@@ -16823,14 +16992,14 @@ function pbsTabela(pbs,pis){
       <td style="width:34px;text-align:right"><button class="sm ghost" onclick="apagarPB('${k}')">✕</button></td></tr>`}).join('')}</tbody></table>
     <div class="xs muted" style="margin-top:7px">${vida
       ? (temAT
-        ? 'Mostrando o melhor tempo da <b>vida inteira</b>, com a faixa etária e a data em que foi feito. Ele <b>não entra</b> em projeção, %PB nem prontidão — quem alimenta essas contas é o da faixa de hoje, com <b>*</b> ao lado.'
+        ? 'Mostrando o melhor tempo da <b>vida inteira</b>, com a faixa etária e a data em que foi feito. Ele <b>não entra</b> em projeção, %PB nem recuperação — quem alimenta essas contas é o da faixa de hoje, com <b>*</b> ao lado.'
         /* ⚠️ NÃO PROMETER O QUE NÃO ESTÁ NA TELA. Sem nada no `pbAllTime`, esta
            aba mostrava exatamente os mesmos tempos da outra e dizia por baixo
            “com a faixa etária e a data em que foi feito” — que não aparecem em
            lugar nenhum. O botão fica (a funcionalidade existe e tem de ser
            descobrível); o que muda é o app admitir que não tem o dado. */
         : 'Nenhuma marca de faixa anterior está registrada, então estes são os mesmos tempos da faixa de hoje. O histórico de vida inteira vem do seu <b>currículo da ABMN</b> — o botão de importar está no fim desta tela.')
-      : 'Mostrando o melhor da sua <b>faixa de hoje</b>'+(S.pro&&S.pro.faixa?' ('+S.pro.faixa+'+)':'')+', que é contra quem você compete e o que alimenta projeção, %PB e prontidão.'
+      : 'Mostrando o melhor da sua <b>faixa de hoje</b>'+(S.pro&&S.pro.faixa?' ('+S.pro.faixa+'+)':'')+', que é contra quem você compete e o que alimenta projeção, %PB e recuperação.'
         +(temAT?' Com <b>*</b>, o melhor da vida inteira, feito em outra faixa.':'')}</div>`;
 }
 /* provas principais do atleta — foco da projeção e da assinatura de sprint */
@@ -17876,15 +18045,20 @@ function tipoSecoDoRelogio(t){
    técnico alimentaria a sessão do atleta. */
 function sessaoDoTreino(t,atId){
   const s=(t&&t.sessao&&t.sessao[atId])||{};
-  const out={rpe:s.rpe!=null?s.rpe:null,dur:s.dur!=null?s.dur:null,fc:null,kcal:null,
+  const out={rpe:s.rpe!=null?s.rpe:null,dur:s.dur!=null?s.dur:null,fc:null,kcal:null,fcMax:null,swolf:null,
     durDoRelogio:false,fcDoRelogio:false,kcalDoRelogio:false};
   if(!S.u||atId!==S.u.id||!t||!t.data)return out;
   const rec=((S.pro&&S.pro.garmin)||[]).find(x=>x&&x.data===t.data);
   const nados=(((rec&&rec.ativs)||[]).map(atividadeEfetiva)
     .filter(x=>x&&!x.fora&&!ativAdotada(x.k)&&ehNado(x.tipo)&&x.min));
   if(!nados.length)return out;
+  /* a duração do relógio guarda os segundos: é mostrada em h:mm:ss */
   if(out.dur==null){ const m=nados.reduce((a,x)=>a+x.min,0);
-    if(m>0){ out.dur=Math.round(m); out.durDoRelogio=true; } }
+    if(m>0){ out.dur=+m.toFixed(2); out.durDoRelogio=true; } }
+  const mx=nados.filter(x=>x.fcMax!=null);
+  if(mx.length)out.fcMax=Math.max(...mx.map(x=>x.fcMax));
+  const sw=nados.filter(x=>x.swolf!=null);
+  if(sw.length){ const tot=sw.reduce((a,x)=>a+x.min,0); out.swolf=Math.round(sw.reduce((a,x)=>a+x.swolf*x.min,0)/tot); }
   const cf=nados.filter(x=>x.fc!=null);
   if(cf.length){ const tot=cf.reduce((a,x)=>a+x.min,0);
     out.fc=Math.round(cf.reduce((a,x)=>a+x.fc*x.min,0)/tot); out.fcDoRelogio=true; }
@@ -17906,9 +18080,12 @@ function detalhesDoDia(ds,opt){
   const m=metragemDoDia(ds,rec);
   /* vírgula, como o sono logo acima: “7,8 h” e “0.4 km” na mesma tabela é um
      descuido que o olho pega. `nadoKm` continua com ponto porque é a escala
-     que a tabela da Prontidão já usa e que os testes fixam. */
-  if(m&&m.cent)lin.push(['Nado',String(nadoKm(m.cent)).replace('.',',')+' km',
-    m.fonte==='treino'?'do treino escrito':(m.fonte==='mao'?'informado por você':(m.fonte==='relogio'?'medido pelo relógio':''))]);
+     que a tabela da Recuperação já usa e que os testes fixam. */
+  /* ⚠️ COM TREINO LANÇADO, O NADO JÁ ESTÁ NO CARTÃO DO TREINO, logo acima.
+     Repetir a metragem aqui era a mesma informação duas vezes na mesma tela. */
+  if(m&&m.cent&&m.fonte!=='treino')lin.push(['Nado',String(nadoKm(m.cent)).replace('.',',')+' km',
+    m.fonte==='mao'?'informado por você':(m.fonte==='relogio'?'medido pelo relógio':'')]);
+  lin.push(...linhasSaudeDoDia(ds,rec));
   /* ⚠️ SÓ APARECE SOLTA A ATIVIDADE QUE NÃO TEM ONDE MORAR. A adotada virou
      cartão de treino fora d'água, logo acima; a de nado de um dia com treino
      escrito entra na sessão daquele treino. Repetir aqui seria mostrar a mesma
@@ -18116,10 +18293,18 @@ const comConsent=html=>consentiuCuidado()?html:cardConsentCuidado();
 /* ── profissionais ───────────────────────────────────────────────────────── */
 const ESPECIALIDADES=['Médico(a)','Cardiologista','Endocrinologista','Ortopedista','Médico(a) do esporte','Nutricionista','Fisioterapeuta','Psicólogo(a)','Educador(a) físico(a)','Dentista','Outro'];
 function profPorId(id){ return ((S.pro&&S.pro.profissionais)||[]).find(p=>p&&p.id===id)||null; }
+/* compartilhar com um colega: o WhatsApp abre a lista de conversas e quem
+   escolhe para quem vai é o atleta. Só vai o que ele mesmo cadastrou. */
+function linkCompartilharProf(p){
+  if(!p)return '';
+  const t=[`*${p.nome}*${p.esp?' · '+p.esp:''}`, p.tel?'WhatsApp: '+telBr(p.tel):'', p.end?'Endereço: '+p.end:''].filter(Boolean).join('\n');
+  return 'https://wa.me/?text='+encodeURIComponent(t+'\n\n(contato enviado pelo Meros360)');
+}
 function cardProfissionais(){
   const l=[...((S.pro&&S.pro.profissionais)||[])].sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt-BR'));
   return`${l.length?l.map(p=>`<div class="lst"><span class="grow"><b>${esc(p.nome)}</b>
       <span class="xs muted" style="display:block">${esc(p.esp||'')}${p.tel?' · '+esc(telBr(p.tel)):''}</span></span>
+      <a class="sm ghost btn-link" href="${esc(linkCompartilharProf(p))}" target="_blank" rel="noopener" aria-label="compartilhar o contato de ${esc(p.nome)} pelo WhatsApp">compartilhar</a>
       <button class="sm ghost" onclick="abrirProfissional('${p.id}')">editar</button></div>`).join('')
     :'<div class="small muted">Nenhum ainda. Cadastre quem cuida de você para ligar as consultas a ele.</div>'}
     <button class="primary full" style="margin-top:10px" onclick="abrirProfissional()">+ Profissional</button>`;
@@ -18177,7 +18362,7 @@ function cardConsultas(){
   return`<div class="eyebrow">consultas</div>${prox.length?prox.map(linhaConsulta).join(''):'<div class="small muted">Nenhuma consulta agendada.</div>'}
     ${ant.length?`<div class="eyebrow" style="margin-top:12px">anteriores</div>${ant.map(linhaConsulta).join('')}`:''}
     <button class="primary full" style="margin-top:10px" onclick="abrirConsulta()">+ Consulta</button>
-    <button class="ghost full" style="margin-top:8px" onclick="abrirRelatorioConsulta()">Relatório para levar à consulta</button>`;
+    <button class="ghost full" style="margin-top:8px" onclick="abrirRelatorioConsulta()">Relatório para consulta</button>`;
 }
 function abrirConsulta(id,dataPadrao){
   const c=(id&&((S.pro.consultas||[]).find(x=>x.id===id)))||{data:dataPadrao||hoje(),sit:'agendada',exames:[]};
@@ -18318,7 +18503,9 @@ function cardMedicamentos(){
     return`<div class="lst" style="align-items:flex-start"><span class="grow"><b>${esc(m.nome)}</b>${m.dose?` <span class="muted">${esc(m.dose)}</span>`:''}${m.aut?' <span class="tag">AUT</span>':''}
       <span class="xs muted" style="display:block">${m.tipo==='suplemento'?'suplemento · ':''}${(m.horarios||[]).join(', ')||'sem horário'}${m.fim?' · até '+brCurta(m.fim):' · uso contínuo'}</span>
       ${textoEstoque(m)?`<span class="xs" style="display:block;${(diasParaAcabar(m)??99)<=AVISO_ESTOQUE_DIAS?'color:var(--clock)':''}">${textoEstoque(m)}</span>`:''}
-      ${a.resp?`<span class="xs muted" style="display:block">tomou em ${a.ok} de ${a.resp} dia(s) respondido(s) nos últimos 30</span>`:''}</span>
+      ${a.resp?`<span class="xs muted" style="display:block">tomou em ${a.ok} de ${a.resp} dia(s) respondido(s) nos últimos 30</span>`:''}
+      ${m.loja?`<span class="xs muted" style="display:block">compra: ${esc(m.loja)}</span>`:''}
+      ${botoesCompraMed(m)}</span>
       <button class="sm ghost" onclick="abrirMedicamento('${m.id}')">editar</button></div>`; };
   return`${ac.length?`<div class="note warn" style="margin:0 0 10px">${ac.map(x=>`<b>${esc(x.m.nome)}</b>: ${textoEstoque(x.m)}.`).join('<br>')}</div>`:''}
     ${at.length?at.map(linha).join(''):'<div class="small muted">Nenhum em uso.</div>'}
@@ -18326,6 +18513,27 @@ function cardMedicamentos(){
     <button class="primary full" style="margin-top:10px" onclick="abrirMedicamento()">+ Medicamento ou suplemento</button>
     ${at.some(m=>(m.horarios||[]).length)?`<button class="full" style="margin-top:8px" onclick="baixarIcsMedicamentos()">Lembretes no calendário do celular</button>`:''}
     <div class="xs muted" style="margin-top:8px">A pergunta “tomou seus medicamentos hoje?” fica no check-in diário.</div>`;
+}
+/* ⚠️ LINK DIGITADO PELO ATLETA VIRA href: só http(s), nunca javascript: ou
+   data:. Sem esquema, assume https. */
+function urlSegura(u){
+  u=String(u||'').trim(); if(!u)return null;
+  if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;
+  try{ const x=new URL(u); if(!/^https?:$/.test(x.protocol)||!/\./.test(x.hostname))return null; return x.href; }catch(_){ return null; }
+}
+function linkPedidoMed(m){
+  if(!m||!m.lojaTel)return null;
+  const msg=`Olá! Gostaria de fazer um pedido: ${m.nome}${m.dose?' ('+m.dose+')':''}. Vocês têm disponível?`;
+  return `https://wa.me/${telWa(m.lojaTel)}?text=${encodeURIComponent(msg)}`;
+}
+/* os botões de compra: no cartão do item e no aviso de estoque acabando */
+function botoesCompraMed(m){
+  const wa=linkPedidoMed(m), site=urlSegura(m&&m.lojaUrl);
+  if(!wa&&!site)return '';
+  return`<div class="row wrap" style="gap:6px;margin-top:6px">
+    ${wa?`<a class="sm btn-link" href="${esc(wa)}" target="_blank" rel="noopener">Pedir pelo WhatsApp</a>
+      <a class="sm ghost btn-link" href="tel:${esc(soDig(m.lojaTel))}">Ligar</a>`:''}
+    ${site?`<a class="sm ghost btn-link" href="${esc(site)}" target="_blank" rel="noopener">Comprar no site ↗</a>`:''}</div>`;
 }
 function abrirMedicamento(id){
   const m=(id&&((S.pro.medicamentos||[]).find(x=>x.id===id)))||{tipo:'medicamento',horarios:['08:00'],porDose:1,inicio:hoje()};
@@ -18348,6 +18556,10 @@ function abrirMedicamento(id){
       `Autorização de uso terapêutico — para atleta federado que precisa usar uma substância da lista de proibidas.`
       +`<br><br>Aqui é só um registro seu. O app não consulta a lista antidoping nem diz se algo é proibido: confirme com o seu médico e com a federação.`)}</label>
     <div class="field"><label for="mdObs">Observações <span class="muted">(opcional)</span></label><input id="mdObs" value="${esc(m.obs||'')}" placeholder="ex.: tomar após o almoço"></div>
+    <div class="sep"></div><div class="eyebrow">onde comprar <span class="muted">(opcional)</span></div>
+    <div class="field"><label for="mdLoja">Farmácia ou loja</label><input id="mdLoja" value="${esc(m.loja||'')}" placeholder="ex.: Farmácia do bairro"></div>
+    <div class="field"><label for="mdLojaTel">Telefone ou WhatsApp</label><input id="mdLojaTel" type="tel" inputmode="tel" value="${esc(m.lojaTel?telBr(m.lojaTel):'')}" placeholder="(67) 99999-9999"></div>
+    <div class="field"><label for="mdLojaUrl">Site para comprar</label><input id="mdLojaUrl" type="url" inputmode="url" autocapitalize="off" value="${esc(m.lojaUrl||'')}" placeholder="ex.: www.loja.com.br/produto"></div>
     <button class="primary full" onclick="salvarMedicamento('${esc(id||'')}')">Salvar</button>
     ${id?`<button class="full" style="margin-top:8px" onclick="suspenderMedicamento('${esc(id)}')">${m.suspenso?'Voltar a usar':'Suspender'}</button>
       <button class="ghost full" style="margin-top:8px;color:var(--clock)" onclick="removerMedicamento('${esc(id)}')">Remover</button>`:''}`);
@@ -18367,11 +18579,15 @@ async function salvarMedicamento(id){
   if(!isFinite(por)||por<=0||por>100)return toast('Unidades por dose inválidas.');
   const ini=val('mdIni')||hoje(), fim=val('mdFim')||null;
   if(fim&&fim<ini)return toast('O fim é anterior ao começo.');
+  const lojaTel=val('mdLojaTel'), lojaUrlTxt=val('mdLojaUrl'), lojaUrl=lojaUrlTxt?urlSegura(lojaUrlTxt):'';
+  if(lojaTel&&!telValido(lojaTel))return toast('Confira o telefone da loja (DDD + número) ou deixe em branco.');
+  if(lojaUrlTxt&&!lojaUrl)return toast('Confira o endereço do site, ex.: www.loja.com.br');
   const tipo=(document.getElementById('mdTipoSup')||{}).classList&&document.getElementById('mdTipoSup').classList.contains('on')?'suplemento':'medicamento';
   S.pro.medicamentos=S.pro.medicamentos||[];
   const m=id?S.pro.medicamentos.find(x=>x.id===id):null;
   const dados={nome,tipo,dose:val('mdDose'),horarios:horarios.map(h=>h.padStart(5,'0')),inicio:ini,fim,
     porDose:por,aut:!!(document.getElementById('mdAut')||{}).checked,obs:val('mdObs'),
+    loja:val('mdLoja'),lojaTel:lojaTel?soDig(lojaTel):'',lojaUrl:lojaUrl||'',
     /* reescrever o estoque recomeça a conta a partir de hoje */
     estoque:est,estoqueEm:est==null?null:hoje()};
   if(m)Object.assign(m,dados); else S.pro.medicamentos.push(Object.assign({id:uid()},dados));
@@ -18422,36 +18638,50 @@ function blocoTomadasHoje(){
 }
 
 /* ── a saúde dentro do calendário dos Treinos ─────────────────────────────── */
-function temMedicaoNoDia(r){ return !!(r&&(r.peso!=null||r.uDens!=null||r.uCor!=null||(r.gli||[]).length||(r.lac||[]).length||r.hid!=null||r.pa||(r.sint||[]).length)); }
-/* dias do mês com algo de saúde: consulta, medição ou exame */
-function diasDeSaude(){
-  const p=S.pro||{}, o={};
-  if(consentiuCuidado())for(const c of (p.consultas||[]))if(c&&c.data&&c.sit!=='cancelada')o[c.data]=1;
-  for(const r of (p.garmin||[]))if(r&&r.data&&temMedicaoNoDia(r))o[r.data]=1;
-  for(const e of (p.exames||[]))if(e&&e.data)o[e.data]=1;
+/* ⚠️ OS MARCADORES ENTRAM NA MESMA TABELA DO DIA, depois do sono e do nado.
+   Eram um bloco "Saúde" à parte, com botões de registrar e de marcar consulta
+   — a tela inicial é para VER o dia; registrar é na aba Saúde. Só a vista do
+   próprio atleta chama isto (detalhesDoDia só roda com `saude`). */
+function linhasSaudeDoDia(ds,rec){
+  const L=[], num=v=>String(v).replace('.',',');
+  if(rec){
+    if(rec.peso!=null)L.push(['Peso',num(rec.peso)+' kg','']);
+    if(rec.uDens!=null||rec.uCor!=null)L.push(['Urinálise',[rec.uDens!=null?'dens. '+Number(rec.uDens).toFixed(3):'',rec.uCor!=null?'cor '+rec.uCor+'/8':''].filter(Boolean).join(' · '),'']);
+    if(rec.hid!=null)L.push(['Hidratação',rec.hid+' ml','']);
+    const gli=rec.gli||[]; if(gli.length)L.push(['Glicemia',gli.map(x=>num(x.v)).join(' · ')+' mg/dL',gli.length>1?gli.length+' coletas':(gli[0].h||'')]);
+    const lr=lactatoResumo(rec); if(lr)L.push(['Lactato','pico '+num(lr.pico)+' mmol/L',lr.n>1?lr.n+' coletas':'']);
+    const si=rec.sint||[]; if(si.length)L.push(['Sintomas',String(si.length),si.map(x=>x.txt||x.o).filter(Boolean).map(esc).join(', ').slice(0,80)]);
+  }
+  if(consentiuCuidado()){
+    for(const c of consultasOrdenadas().filter(c=>c.data===ds&&c.sit!=='cancelada')){
+      const p=profPorId(c.profId);
+      L.push(['Consulta',c.hora?esc(c.hora):'—',[p?esc(p.nome):'',esc(c.motivo||'')].filter(Boolean).join(' · ')]);
+    }
+    const ex=examesPendentes().filter(e=>e.prazo===ds);
+    if(ex.length)L.push(['Exames até hoje',String(ex.length),ex.map(e=>esc(e.txt)).join(', ').slice(0,80)]);
+  }
+  return L;
+}
+/* exames a fazer antes de consultas ainda por vir, que não foram marcados como feitos */
+function examesPendentes(){
+  const o=[];
+  for(const c of ((S.pro&&S.pro.consultas)||[])){
+    if(!c||c.sit==='cancelada'||c.sit==='feita')continue;
+    for(const e of (c.exames||[]))if(e&&!e.ok)o.push({txt:e.txt,prazo:e.prazo||null,consulta:c.id});
+  }
   return o;
 }
-/* ⚠️ A SAÚDE DO DIA APARECE NO DIA, NÃO NUMA ABA À PARTE. Era um segundo
-   calendário dentro da Saúde, e quem abre o app vê primeiro o dos Treinos:
-   a consulta de amanhã e o peso de hoje ficavam numa tela que ninguém abre
-   para olhar o dia. Aqui o dia mostra tudo; registrar continua na Saúde. */
-function blocoSaudeDoDia(ds){
-  const h=hoje(), p=S.pro||{};
-  const cons=consentiuCuidado()?consultasOrdenadas().filter(c=>c.data===ds&&c.sit!=='cancelada'):[];
-  const res=medicoesResumo(ds), nEx=(p.exames||[]).filter(e=>e&&e.data===ds).length;
-  return`<div class="blk" style="margin-top:12px"><h3>Saúde</h3><div class="ln"></div></div>
-    ${cons.map(linhaConsulta).join('')}
-    <div class="small" style="margin:8px 0">${res?`<b>Marcadores:</b> ${res}`:`<span class="muted">${ds>h?'Dia ainda por vir.':'Nenhum marcador registrado neste dia.'}</span>`}</div>
-    ${nEx?`<div class="small" style="margin:0 0 8px"><b>${nEx} exame(s) laboratorial(is)</b> com esta data.</div>`:''}
-    <div class="row" style="gap:8px">
-      ${ds<=h?`<button class="sm grow" onclick="abrirMedicoesDoDia('${ds}')">${res?'Ver marcadores':'Registrar marcadores'}</button>`:''}
-      ${consentiuCuidado()?`<button class="sm grow" onclick="abrirConsulta(null,'${ds}')">+ Consulta</button>`:''}</div>`;
-}
-function abrirMedicoesDoDia(d){
-  S.diaSaude=(d&&d!==hoje())?d:null; S.acc=S.acc||{}; S.acc.sa_med=true;
-  if(S.aba!=='garmin'){ irPara('garmin'); S.diaSaude=(d&&d!==hoje())?d:null; S.acc.sa_med=true; }
-  render();
-  const el=document.getElementById('acc-sa_med'); if(el)try{ el.scrollIntoView({block:'start',behavior:'smooth'}); }catch(_){}
+function temMedicaoNoDia(r){ return !!(r&&(r.peso!=null||r.uDens!=null||r.uCor!=null||(r.gli||[]).length||(r.lac||[]).length||r.hid!=null||r.pa||(r.sint||[]).length)); }
+/* ⚠️ O ♡ É COMPROMISSO, NÃO REGISTRO. Marcar todo dia com peso ou urinálise
+   enchia o mês de corações e apagava o que importa: o dia da consulta e o
+   prazo do exame que ainda falta fazer. Exame marcado como feito sai do
+   calendário; o resto do dia continua visível ao abri-lo. */
+function diasDeSaude(){
+  const o={};
+  if(!consentiuCuidado())return o;
+  for(const c of ((S.pro&&S.pro.consultas)||[]))if(c&&c.data&&c.sit!=='cancelada')o[c.data]=1;
+  for(const e of examesPendentes())if(e.prazo)o[e.prazo]=1;
+  return o;
 }
 function cabecalhoDiaMedicoes(){
   const d=diaMed(), h=hoje();
@@ -18463,9 +18693,41 @@ function cabecalhoDiaMedicoes(){
 
 /* ── relatório para levar à consulta ─────────────────────────────────────── */
 function abrirRelatorioConsulta(){
-  sheet(`<h2>Relatório para a consulta</h2>
+  sheet(`<h2>Relatório para consulta</h2>
     <p class="small muted">Um resumo do período para mostrar ao profissional: medicamentos e adesão, medições, check-in e exames. Só os valores — sem interpretação.</p>
     ${[30,90,180].map(n=>`<button class="full" style="margin-top:8px" onclick="fecharSheet();gerarRelatorioConsulta(${n})">Últimos ${n} dias</button>`).join('')}`);
+}
+/* ── HISTÓRICO COM GRÁFICO, MARCADOR A MARCADOR ───────────────────────────
+   Vai para o papel: as cores são fixas (as variáveis do app não existem na
+   janela de impressão) e cada gráfico é pequeno, com os valores escritos ao
+   lado — no papel não há dica ao passar o dedo. Ponto vazado = valor que o
+   app marcou como suspeito na bioimpedância. */
+function graficoMarcadorImpressao(pts){
+  const vs=pts.map(p=>p.v), mn=Math.min(...vs), mx=Math.max(...vs), W=250, H=74, L=6, R=6, T=10, B=14;
+  const t0=new Date(pts[0].data+'T00:00:00').getTime(), t1=new Date(pts[pts.length-1].data+'T00:00:00').getTime();
+  const px=d=>L+(t1===t0?0.5:(new Date(d+'T00:00:00').getTime()-t0)/(t1-t0))*(W-L-R);
+  const pad=(mx-mn)*0.15||Math.abs(mx)*0.02||1, lo=mn-pad, hi=mx+pad;
+  const py=v=>T+(hi-v)*(H-T-B)/(hi-lo);
+  const caminho=pts.map((p,i)=>(i?'L':'M')+px(p.data).toFixed(1)+' '+py(p.v).toFixed(1)).join(' ');
+  return`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;max-width:100%">
+    <line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="#ccc" stroke-width="1"/>
+    <path d="${caminho}" fill="none" stroke="#0B5A73" stroke-width="2" stroke-linejoin="round"/>
+    ${pts.map(p=>`<circle cx="${px(p.data).toFixed(1)}" cy="${py(p.v).toFixed(1)}" r="3.5" fill="${p.susp?'#fff':'#0B5A73'}" stroke="#0B5A73" stroke-width="1.5"/>`).join('')}
+    <text x="${L}" y="${H-2}" font-size="8" fill="#666">${brCurta(pts[0].data)}</text>
+    <text x="${W-R}" y="${H-2}" font-size="8" fill="#666" text-anchor="end">${brCurta(pts[pts.length-1].data)}</text></svg>`;
+}
+function historicoMarcadores(lista,defs,suspeito){
+  const num=v=>String(v).replace('.',',');
+  const blocos=[];
+  for(const [k,rot,uni] of defs){
+    const pts=lista.filter(x=>x&&x.data&&x[k]!=null&&isFinite(+x[k])).map(x=>({data:x.data,v:+x[k],susp:!!(suspeito&&suspeito(x))}))
+      .sort((a,b)=>a.data.localeCompare(b.data));
+    if(!pts.length)continue;
+    blocos.push(`<div class="mk"><b>${esc(rot)}</b>${uni?` <span class="mk-u">${esc(uni)}</span>`:''}
+      ${pts.length>1?graficoMarcadorImpressao(pts):''}
+      <div class="mk-v">${pts.map(p=>`${brData(p.data)}: <b>${num(p.v)}</b>${p.susp?' (a verificar)':''}`).join(' · ')}</div></div>`);
+  }
+  return blocos.join('');
 }
 function gerarRelatorioConsulta(dias){
   const fim=hoje(), ini=maisDias(fim,-(dias-1)), pro=S.pro||{};
@@ -18486,15 +18748,26 @@ function gerarRelatorioConsulta(dias){
   const exs=(pro.exames||[]).filter(e=>e.data>=ini&&e.data<=fim).sort((a,b)=>a.data.localeCompare(b.data));
   const tEx=exs.length?exs.map(e=>`<p><b>${brData(e.data)}</b> — ${Object.entries(e.vals||{}).map(([k,v])=>{ const m=MARC_LAB.find(x=>x[0]===k); return `${esc(m?m[1]:k)}: ${num(v)}${m&&m[2]?' '+m[2]:''}`; }).join(' · ')||'—'}${e.obs?` <i>(${esc(e.obs)})</i>`:''}</p>`).join(''):'<p>Nenhum exame no período.</p>';
   const cons=consultasOrdenadas().filter(c=>c.data>=ini&&c.data<=maisDias(fim,90)&&c.sit!=='cancelada');
-  const corpo=`<div class="rel-comp"><h1>Relatório de saúde</h1>
+  const corpo=`<div class="rel-comp"><h1>Relatório para consulta</h1>
     <p class="sub">${esc((S.u&&S.u.nome)||'')} · ${brData(ini)} a ${brData(fim)}</p>
     <h2>Medicamentos e suplementos</h2>${tMed}
     <h2>Medições</h2>${tMedicoes}
     <h2>Check-in diário</h2>${ck.length?`<p>${ck.length} dia(s) respondido(s). Média de 1 a 5 — energia ${media('energia')}, dor ${media('dor')}, qualidade do sono ${media('sonoQ')}.</p>`:'<p>Nenhum check-in no período.</p>'}
-    <h2>Exames</h2>${tEx}
+    <h2>Exames do período</h2>${tEx}
+     ${(()=>{ /* o histórico INTEIRO, não só o período: o profissional quer ver a evolução */
+       const exs=(pro.exames||[]).map(e=>Object.assign({data:e.data},e.vals||{}));
+       const h=historicoMarcadores(exs,MARC_LAB.map(m=>[m[0],m[1],m[2]]));
+       return h?`<h2>Histórico de exames laboratoriais</h2><div class="mks">${h}</div>`:''; })()}
+     ${(()=>{
+       const h=historicoMarcadores(pro.bioimp||[],BIO_M,b=>bioSuspeita(b));
+       return h?`<h2>Histórico de bioimpedância</h2><div class="mks">${h}</div>`:''; })()}
     ${cons.length?`<h2>Consultas</h2>${cons.map(c=>{const p=profPorId(c.profId); return`<p>${brData(c.data)}${c.hora?' às '+esc(c.hora):''}${p?' — '+esc(p.nome)+(p.esp?' ('+esc(p.esp)+')':''):''}${c.motivo?': '+esc(c.motivo):''}</p>`;}).join('')}`:''}
     <p class="rodape">Registrado pelo próprio atleta no ${esc(APP_NOME)}. Valores como foram lançados, sem interpretação clínica. Gerado em ${brData(hoje())}.</p></div>`;
-  enviarParaImpressao(`<style>${CSS_REL_COMP}</style>${corpo}`,'Relatório de saúde');
+  enviarParaImpressao(`<style>${CSS_REL_COMP}
+    .mks{display:flex;flex-wrap:wrap;gap:10px 16px}
+    .mk{width:calc(50% - 8px);break-inside:avoid;page-break-inside:avoid;font-size:12px}
+    .mk-u{color:#666;font-size:11px}.mk-v{color:#333;font-size:10.5px;line-height:1.4;margin-top:2px}
+    @media (max-width:520px){.mk{width:100%}}</style>${corpo}`,'Relatório para consulta');
 }
 
 function telaGarmin(){
@@ -18571,7 +18844,7 @@ function telaGarmin(){
     <div class="field" style="margin-top:8px"><label>Quanto dormiu</label>${botoesSono('gS')}</div>
     <div class="xs muted" style="margin-top:-2px">Faixa aproximada basta — ninguém cronometra o sono.</div>
     <div class="field" style="margin-top:8px"><label>Quanto nadei <span class="xs muted">metros · opcional</span>${info('Metragem do dia',
-      `Os metros do dia alimentam a coluna <b>Nado</b> da Prontidão, ao lado da VFC e do sono — é assim que uma queda de VFC aparece ao lado da semana em que o volume subiu.`
+      `Os metros do dia alimentam a coluna <b>Nado</b> do Índice de recuperação, ao lado da VFC e do sono — é assim que uma queda de VFC aparece ao lado da semana em que o volume subiu.`
       +`<br><br><b>Na maioria dos dias não é preciso digitar nada aqui.</b> O app conta sozinho os metros do <b>treino escrito</b> que você marcou como feito, e os do <b>relógio</b> quando ele entrega a atividade. Este campo é para o que não está em nenhum dos dois — um nado avulso, uma travessia que ninguém escreveu.`
       +`<br><br>Some tudo o que nadou no dia, em metros. Se nadou duas vezes, some as duas.`
       +`<br><br>O que você digitar aqui <b>vence o relógio</b>, mas <b>cede ao treino escrito</b>. O treino tem o volume inteiro, inclusive perna e educativo, que o relógio não vê — então, havendo treino escrito e marcado como feito, é ele que vale.`)}</label>
@@ -18638,7 +18911,7 @@ function telaGarmin(){
   return`
   <div class="row" style="margin:16px 0 10px"><h2>Saúde</h2></div>
   ${temGarminApp()?faixaGarminConectado()+cardConectarRelogio():''}
-  ${(()=>{ const ac=consentiuCuidado()?medsAcabando():[]; return ac.length?`<div class="note warn" style="margin:0 0 10px">${ac.map(x=>`<b>${esc(x.m.nome)}</b>: ${textoEstoque(x.m)}.`).join('<br>')}</div>`:''; })()}
+  ${(()=>{ const ac=consentiuCuidado()?medsAcabando():[]; return ac.length?`<div class="note warn" style="margin:0 0 10px">${ac.map(x=>`<div><b>${esc(x.m.nome)}</b>: ${textoEstoque(x.m)}.${botoesCompraMed(x.m)}</div>`).join('')}</div>`:''; })()}
   ${/* ⚠️ SÓ O NOME DA SEÇÃO. O subtítulo embaixo de cada uma repetia o que o
        nome já diz e enchia a tela (decisão do Bruno, 15/12). A ordem também
        é dele: o que se faz todo dia em cima, o cadastro e o histórico embaixo.
@@ -18907,7 +19180,7 @@ async function salvarRefSono(txt){
   if(await salvarSaude()===false)return;
   fecharSheet(); toast('Referência de sono atualizada'); render();
 }
-/* ── CHECK-IN DIÁRIO SUBJETIVO (prontidão sem relógio) ───────────────────────
+/* ── CHECK-IN DIÁRIO SUBJETIVO (recuperação sem relógio) ───────────────────────
    5 perguntas 1-5 (sono, energia, dor, estresse, humor). Vira um score 0-100.
    Salvo no mesmo registro diário (S.pro.garmin[data]); entra no relatório. */
 function checkinScore(x){
@@ -18917,9 +19190,9 @@ function checkinScore(x){
   const s=x.sonoQ+x.energia+x.humor+(6-x.dor)+(6-x.estresse); /* 5..25 (dor/estresse invertidos) */
   return Math.round((s-5)/20*100);
 }
-/* Prontidão 0–100 a partir do Garmin (VFC, FC de repouso, sono e salto de
+/* Recuperação 0–100 a partir do Garmin (VFC, FC de repouso, sono e salto de
    volume). Extraída de estadoPerformance para que o SNAPSHOT DO TÉCNICO possa
-   usar a mesma fórmula — antes o técnico só via prontidão de quem preenchia o
+   usar a mesma fórmula — antes o técnico só via recuperação de quem preenchia o
    check-in, e quem usa Garmin aparecia como "sem dados". Devolve só o placar e
    os motivos; os dados brutos de Saúde continuam privados do atleta. */
 function prontidaoGarmin(pro,sem){
@@ -18960,7 +19233,7 @@ function concordanciaProntidao(pro){
 function cardConcordancia(pro){
   const c=concordanciaProntidao(pro); if(!c)return'';
   const cor=v=>v==null?'':v>=75?'color:var(--ok)':v<55?'color:var(--clock)':'';
-  return`<div class="card"><div class="eyebrow">prontidão: corpo × percepção</div>
+  return`<div class="card"><div class="eyebrow">recuperação: corpo × percepção</div>
     <div class="grid3" style="margin-top:8px">
       <div class="kpi"><div class="v" style="${cor(c.obj)}">${c.obj??'—'}</div><div class="l">objetiva ${c.obj!=null?'<span class="xs muted">relógio</span>':''}</div></div>
       <div class="kpi"><div class="v" style="${cor(c.per)}">${c.per??'—'}</div><div class="l">percebida ${c.per!=null?'<span class="xs muted">check-in</span>':''}</div></div>
@@ -18979,12 +19252,12 @@ function prontidaoSubj(dias){
   return {media,n:arr.length,hoje:hj?checkinScore(hj):null};
 }
 function veredictoProntidao(score){
-  if(score==null)return {nivel:'sem check-in',cor:'var(--ink-2)',txt:'Faça o check-in diário na aba Saúde para acompanhar a prontidão sem relógio.'};
+  if(score==null)return {nivel:'sem check-in',cor:'var(--ink-2)',txt:'Faça o check-in diário na aba Saúde para acompanhar a recuperação sem relógio.'};
   if(score>=75)return {nivel:'pronto',cor:'var(--ok)',txt:'Bem recuperado — dá para treinar forte e progredir a carga.'};
-  if(score>=50)return {nivel:'moderado',cor:'var(--rope)',txt:'Prontidão média — mantenha a carga, evite picos e cuide do sono.'};
-  return {nivel:'baixa prontidão',cor:'var(--clock)',txt:'Indicadores abaixo da sua faixa habitual. Leitura de estado, não diagnóstico — vale considerar recuperação antes de progredir carga.'};
+  if(score>=50)return {nivel:'moderado',cor:'var(--rope)',txt:'Recuperação média — mantenha a carga, evite picos e cuide do sono.'};
+  return {nivel:'baixa recuperação',cor:'var(--clock)',txt:'Indicadores abaixo da sua faixa habitual. Leitura de estado, não diagnóstico — vale considerar recuperação antes de progredir carga.'};
 }
-/* ── MEDIDOR DE PRONTIDÃO ────────────────────────────────────────────────
+/* ── MEDIDOR DE RECUPERAÇÃO ────────────────────────────────────────────────
    Um ponteiro só, e logo abaixo o que o sustenta.
 
    REGRA QUE IMPORTA: SEM BASE NÃO HÁ PONTEIRO. Um medidor que sempre aponta
@@ -19106,7 +19379,7 @@ function svgMedidorProntidao(score){
   const centro=`<text x="${CX}" y="53" text-anchor="middle" font-size="8" font-weight="800" letter-spacing="2.2" fill="var(--ink-3)">HOJE</text>`
     +`<text x="${CX}" y="82" text-anchor="middle" font-size="31" font-weight="800" fill="${cor}">${vivo?score:'—'}</text>`
     +`<text x="${CX}" y="93.5" text-anchor="middle" font-size="8.4" font-weight="800" letter-spacing="1.1" fill="${cor}">${(vivo?fx.nome:'sem base').toUpperCase()}</text>`;
-  return `<svg viewBox="0 0 200 104" width="222" height="115" role="img" aria-label="${vivo?'prontidão de hoje '+score+' de 100, faixa '+fx.nome:'sem base para medir a prontidão hoje'}">${faixas}${rotulos}${marca}${centro}</svg>`;
+  return `<svg viewBox="0 0 200 104" width="222" height="115" role="img" aria-label="${vivo?'recuperação de hoje '+score+' de 100, faixa '+fx.nome:'sem base para medir a recuperação hoje'}">${faixas}${rotulos}${marca}${centro}</svg>`;
 }
 /* As linhas de procedência saíram de baixo do medidor e foram para um toque:
    "80 em 486 dias de base" embaixo do ponteiro era ruído diário — e estava
@@ -19140,7 +19413,7 @@ function linhasProcedenciaProntidao(p){
 }
 function abrirProcedenciaProntidao(){
   const L=linhasProcedenciaProntidao(prontidaoAgora(S.pro));
-  sheet(`<h2>De onde vem a prontidão</h2>
+  sheet(`<h2>De onde vem o índice de recuperação</h2>
     ${L.map(t=>`<div class="small" style="margin:9px 0">${t}</div>`).join('')}
     <div class="note" style="margin-top:12px">Leitura de estado, não diagnóstico.</div>`);
 }
@@ -19153,7 +19426,7 @@ function cardMedidorProntidao(){
      onde estava. */
   const porQue=(linhasProcedenciaProntidao(p)||[]).map(t=>'<div style="margin:7px 0">'+t+'</div>').join('')
     +'<div class="note" style="margin-top:12px">Leitura de estado, não diagnóstico.</div>';
-  return `<div class="card" data-dom="corpo" id="c-medidor"><div class="eyebrow">prontidão${info('Prontidão — de onde vem o número',porQue)}</div>
+  return `<div class="card" data-dom="corpo" id="c-medidor"><div class="eyebrow">índice de recuperação${info('Índice de recuperação — de onde vem o número',porQue)}</div>
     <div style="display:flex;justify-content:center;margin:2px 0 2px">${svgMedidorProntidao(p.score)}</div>
     ${vivo?'':`<div class="xs muted" style="margin-top:10px;text-align:center">${p.falta.join(' e ')}.</div>`}
     ${disc?`<div class="note warn" style="margin-top:10px"><b>Corpo e percepção discordam em ${Math.abs(p.delta)} pontos.</b> ${p.delta<0?'Você está se sentindo pior do que o relógio indica.':'Você está se sentindo melhor do que os sinais do corpo.'} É o sinal mais útil do dia — vale olhar antes de mexer na carga.</div>`:''}
@@ -19162,8 +19435,8 @@ function cardMedidorProntidao(){
 function cardProntidaoSubj(){
   const p=prontidaoSubj(7); if(!p)return'';
   const v=veredictoProntidao(p.media);
-  return`<div class="card"><div class="eyebrow">prontidão · check-in subjetivo${info('Check-in subjetivo',
-      `Sono, energia, dor muscular, estresse e humor — leitura de prontidão <b>sem relógio</b>.`
+  return`<div class="card"><div class="eyebrow">recuperação · check-in subjetivo${info('Check-in subjetivo',
+      `Sono, energia, dor muscular, estresse e humor — leitura de recuperação <b>sem relógio</b>.`
       +`<br><br>Ela não substitui a fadiga por carga: complementa. Quando as duas discordam, essa divergência costuma ser o sinal mais útil do dia.`)}</div>
     <div class="grid3" style="margin-top:8px">
       <div class="kpi"><div class="v" style="color:${v.cor}">${p.media}</div><div class="l">média 7d (0-100)</div></div>
@@ -19176,7 +19449,7 @@ function cardProntidaoSubj(){
 /* ── Sono por faixa ────────────────────────────────────────────────────────
    Pedir "7:30" pressupõe que a pessoa cronometrou o sono, o que quase ninguém
    faz — e campo difícil de responder vira campo vazio. A faixa é suficiente:
-   o cálculo de prontidão só distingue "menos de 6,5h" de "7,5h ou mais".
+   o cálculo de recuperação só distingue "menos de 6,5h" de "7,5h ou mais".
    Guardamos o PONTO MÉDIO em horas, então nada muda no resto do app. */
 const FAIXAS_SONO=[
   {r:'até 5h', v:4.5},{r:'5–6h', v:5.5},{r:'6–7h', v:6.5},
@@ -19217,9 +19490,9 @@ function cardCheckin(){
          já estava na linha de baixo. */''}
     <p class="xs muted" style="margin:2px 0 10px">Como você se sente hoje${info('Check-in do dia',
       ((S.garminAuto&&S.garminAuto.n)
-        ? `<b>O relógio mede o corpo; estas cinco perguntas medem você.</b> Não se repetem — e quando as duas leituras discordam, é justamente aí que mora a informação (veja <i>Corpo × percepção</i>, na Prontidão).<br><br>`
+        ? `<b>O relógio mede o corpo; estas cinco perguntas medem você.</b> Não se repetem — e quando as duas leituras discordam, é justamente aí que mora a informação (veja <i>Corpo × percepção</i>, no Índice de recuperação).<br><br>`
         : '')
-      +`Para quem não usa relógio: estas respostas viram a sua <b>prontidão</b> no relatório, no lugar da VFC.`
+      +`Para quem não usa relógio: estas respostas viram o seu <b>índice de recuperação</b> no relatório, no lugar da VFC.`
       +`<br><br>Quem tem relógio também ganha com o check-in — dor e humor o relógio não mede.`)}</p>
     ${CK_PERG.map(grp).join('')}
     <div class="field" style="margin-top:4px"><label>Quanto dormiu</label>
@@ -19233,7 +19506,7 @@ function cardCheckin(){
         ?'Veio do relógio. Pode corrigir.'
         :'Sem relógio: ao acordar, ainda deitado, conte as batidas do pulso por 30 s e dobre.'}</div></div>`
       :`<button class="sm ghost full" onclick="S.mostrarFC=true;render()">Informar FC de repouso</button>
-      <div class="xs muted" style="margin:4px 0 10px">Opcional — sem ela a prontidão sai das cinco notas e do sono. Sem relógio dá para medir: ao acordar, ainda deitado, conte as batidas do pulso por 30 s e dobre.</div>`}
+      <div class="xs muted" style="margin:4px 0 10px">Opcional — sem ela a recuperação sai das cinco notas e do sono. Sem relógio dá para medir: ao acordar, ainda deitado, conte as batidas do pulso por 30 s e dobre.</div>`}
     ${blocoTomadasHoje()}
     <button class="primary full" onclick="salvarCheckin()">${feito?'Atualizar check-in':'Salvar check-in'}</button>`;
 }
@@ -19244,7 +19517,7 @@ function setCheckin(k,v,re){ S.checkinDraft=S.checkinDraft||{}; S.checkinDraft[k
    MEDIÇÕES DO DIA — hidratação, glicemia e lactato
 
    Vieram de uma lista de um atleta de ponta: do que ele acompanha no dia a
-   dia, o app já tinha sono, FC, VFC, prontidão e carga — faltavam estes três.
+   dia, o app já tinha sono, FC, VFC, recuperação e carga — faltavam estes três.
 
    Moram no MESMO registro diário do check-in e do relógio (pro.garmin[data]),
    que desde a v160 fica no documento de Saúde separado. Um registro por dia,
@@ -19410,17 +19683,6 @@ function cardMedicoes(){
     <button class="sm full" style="margin-top:8px" onclick="abrirSintoma()">+ Registrar sintoma</button>
     ${cardContexto()}
     ${cardHistoricoMedicoes(S.pro||{})}`;
-}
-function medicoesResumo(ds){
-  const rec=(S.pro?.garmin||[]).find(x=>x.data===ds)||{};
-  const p=[]; if(rec.peso!=null)p.push(`peso ${String(rec.peso).replace('.',',')} kg`);
-  if(rec.uDens!=null)p.push(`urina ${rec.uDens.toFixed(3)}`);
-  else if(rec.uCor!=null)p.push(`urina ${rec.uCor}/8`);
-  if(rec.hid!=null)p.push('hidratação');
-  if((rec.gli||[]).length)p.push(`${rec.gli.length} glicemia`);
-  const lr=lactatoResumo(rec); if(lr)p.push(`lactato pico ${lr.pico}`);
-  if((rec.sint||[]).length)p.push(`${rec.sint.length} sintoma(s)`);
-  return p.join(' · ');
 }
 function mediaHidratacao(){
   const g=(S.pro?.garmin||[]).filter(x=>x.hid!=null).sort((a,b)=>b.data.localeCompare(a.data)).slice(0,7);
@@ -19623,7 +19885,7 @@ async function salvarCheckin(){
   rec.sonoQ=d.sonoQ; rec.energia=d.energia; rec.dor=d.dor; rec.estresse=d.estresse; rec.humor=d.humor;
   if(d.sono!=null)rec.sono=d.sono; if(d.fc!=null)rec.fc=d.fc;
   if(await salvarSaude()===false)return; S.checkinDraft=null;
-  toast('Check-in salvo · prontidão '+checkinScore(rec)); render();
+  toast('Check-in salvo · recuperação '+checkinScore(rec)); render();
 }
 /* ── IMPORT DO GARMIN: o atrito era ACHAR os arquivos ──────────────────────
    O export GDPR do Garmin vem como um ZIP com centenas de arquivos, e só
@@ -20004,6 +20266,11 @@ async function importarGarmin(raw,silencioso,ctx){
                            :`${dia}|${o.activityType}|${Math.round(min)}|${Math.round(o.distance||0)}`);
         const at={k:String(k),tipo:o.activityType,min:+min.toFixed(1),origem:'garmin'};
         if(fcAt!=null)at.fc=Math.round(fcAt);
+        /* FC máxima e SWOLF médio: só o que o relógio mediu, sem estimar */
+        const fcMx=o.maxHR??o.maxHr??o.maxHeartRate;
+        if(fcMx!=null&&fcMx>0)at.fcMax=Math.round(fcMx);
+        const sw=o.avgSwolf??o.averageSwolf;
+        if(sw!=null&&sw>0)at.swolf=Math.round(sw);
         if(o.distance!=null)at.dist=Math.round(o.distance);
         g.ativs=[...(g.ativs||[]).filter(x=>x.k!==at.k),at];
         derivarTotaisDoDia(g);
@@ -20670,7 +20937,7 @@ function cardFadiga(){
     const dg=diagnosticoCarga();
     txt=(dg&&dg.causa&&dg.causa.q!=='ok'?dg.causa.t:'Ainda sem carga habitual suficiente para comparar.')
       +' <button class="sm ghost" style="margin-top:6px" onclick="abrirDiagnosticoCarga()">Ver onde a carga parou</button>';}
-  else if(a>1.5||f.monotonia>2.2){nivel='carga recente elevada';cor='var(--clock)';txt='Carga dos últimos 7 dias acima da sua referência das 4 semanas anteriores'+(f.monotonia>2.2?', com baixa variação entre os dias':'')+'. É uma leitura de carga, não um diagnóstico: razão alta isolada não caracteriza overtraining. <i>Interpretar junto com prontidão e sintomas — decisão do técnico.</i>';}
+  else if(a>1.5||f.monotonia>2.2){nivel='carga recente elevada';cor='var(--clock)';txt='Carga dos últimos 7 dias acima da sua referência das 4 semanas anteriores'+(f.monotonia>2.2?', com baixa variação entre os dias':'')+'. É uma leitura de carga, não um diagnóstico: razão alta isolada não caracteriza overtraining. <i>Interpretar junto com recuperação e sintomas — decisão do técnico.</i>';}
   else if(a>=0.8){nivel='carga sustentável';cor='var(--ok)';txt='Carga em faixa saudável, compatível com manter ou progredir.';}
   else {nivel='carga baixa';cor='';txt='Carga abaixo da habitual — há margem em relação ao que o seu corpo já tolerou.';}
   return`<div class="card" data-dom="carga" id="c-fadiga"><div class="eyebrow">carga aguda × habitual (UA)</div>
@@ -20701,7 +20968,7 @@ async function calcFadigaAtleta(atId){
     const sj=t.sessao&&t.sessao[atId]; nNat++;
     if(sj&&sj.rpe!=null&&sj.dur){ nNatCom++; push(t.data||meta.data,sj.rpe*sj.dur); } }
   const perf=await DB.get(kPerf(S.u.equipe,atId));
-  /* Prontidão: o check-in subjetivo é a fonte preferida (é do dia); quem usa
+  /* Recuperação: o check-in subjetivo é a fonte preferida (é do dia); quem usa
      Garmin não preenche check-in, e antes aparecia como "sem dados" para o
      técnico. Agora cai no placar derivado do Garmin — só o número. */
   let pront=(perf&&perf.prontidao)||null, fontePront=pront?'check-in':null;
@@ -20734,7 +21001,7 @@ function veredictoFadiga(f){
   if(!f)return {nivel:'sem dados',cor:'var(--ink-2)',txt:'Sem carga registrada suficiente. Peça ao atleta para marcar RPE e duração dos treinos (piscina e fora d\'água).'};
   const a=f.acwr;
   if(a==null)return {nivel:'dados iniciais',cor:'var(--ink-2)',txt:'Ainda sem carga habitual (crônica) para comparar. Faltam algumas semanas de registro.'};
-  if(a>1.5||f.monotonia>2.2)return {nivel:'carga recente elevada',cor:'var(--clock)',txt:'Carga dos últimos 7 dias acima da referência das 4 semanas anteriores'+(f.monotonia>2.2?', com baixa variação entre os dias':'')+'. Leitura de carga, não diagnóstico — avaliar com prontidão e sintomas.'};
+  if(a>1.5||f.monotonia>2.2)return {nivel:'carga recente elevada',cor:'var(--clock)',txt:'Carga dos últimos 7 dias acima da referência das 4 semanas anteriores'+(f.monotonia>2.2?', com baixa variação entre os dias':'')+'. Leitura de carga, não diagnóstico — avaliar com recuperação e sintomas.'};
   if(a>=0.8)return {nivel:'carga sustentável',cor:'var(--ok)',txt:'Carga em faixa saudável — dá para manter ou subir a carga aos poucos.'};
   return {nivel:'carga baixa',cor:'',txt:'Carga abaixo da habitual — há margem em relação ao que o seu corpo já tolerou.'};
 }
@@ -20757,10 +21024,10 @@ function cardFadigaAtleta(a){
     </div>`:''}
     <div class="note" style="margin-top:10px;border-color:${v.cor}"><b>${v.nivel[0].toUpperCase()+v.nivel.slice(1)}:</b> ${v.txt}</div>
     ${pr&&pr.media!=null?`<div class="row" style="margin-top:10px;align-items:center;gap:10px">
-      <div class="kpi" style="text-align:left"><div class="v" style="color:${pv.cor}">${pr.media}</div><div class="l">prontidão (0-100)</div></div>
+      <div class="kpi" style="text-align:left"><div class="v" style="color:${pv.cor}">${pr.media}</div><div class="l">recuperação (0-100)</div></div>
       <div class="grow small"><b style="color:${pv.cor}">${pv.nivel}</b> — ${pv.txt}</div></div>
       <div class="xs muted" style="margin-top:4px">Origem: <b>${esc(f&&f.fontePront||'check-in')}</b>. Você vê só o <b>placar</b> — VFC, sono, exames e as respostas do check-in ficam privados do atleta.</div>`
-      :`<div class="note warn" style="margin-top:10px"><b>Prontidão indisponível.</b> Sem ela você não tem como saber se dá para subir a carga. Peça a ${esc(prim(a.nome))} para fazer o <b>check-in diário</b> na aba Saúde (leva 20 segundos) ou importar os dados do relógio.</div>`}
+      :`<div class="note warn" style="margin-top:10px"><b>Recuperação indisponível.</b> Sem ela você não tem como saber se dá para subir a carga. Peça a ${esc(prim(a.nome))} para fazer o <b>check-in diário</b> na aba Saúde (leva 20 segundos) ou importar os dados do relógio.</div>`}
     ${f&&f.nNat?`<div class="xs muted" style="margin-top:6px"><b>Cobertura da carga:</b> ${f.nNatCom} de ${f.nNat} treino(s) de natação com RPE e duração preenchidos.${f.nNatCom<f.nNat?` Os outros ${f.nNat-f.nNatCom} entram como <b>zero</b> — a carga está subestimada e a comparação com o fora d'água fica distorcida.`:''}</div>`:''}
   </div>`;
 }
@@ -21511,12 +21778,12 @@ function notaJanelas(tend,forma){
       : 'você vem abaixo do seu melhor histórico, mas a semana aponta para cima'}.
     Para decidir a <b>semana</b>, use a leitura curta; para saber se a <b>preparação</b> está funcionando, a longa.</div>`;
 }
-/* ── ESTADO DE PERFORMANCE (Prontidão · Capacidade · Tendência) ──────────────
+/* ── ESTADO DE PERFORMANCE (Recuperação · Capacidade · Tendência) ──────────────
    Modelo transparente a partir dos dados que já existem no app. */
 function estadoPerformance(pro,comPct,sem){
   const md=(a,k)=>a.reduce((t,x)=>t+x[k],0)/Math.max(1,a.length);
   const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
-  /* Prontidão 0–100 (VFC/FC repouso/sono/carga) — extraída para prontidaoGarmin,
+  /* Recuperação 0–100 (VFC/FC repouso/sono/carga) — extraída para prontidaoGarmin,
      porque o snapshot do técnico também precisa dela.
      Fallbacks, nesta ordem: (1) Garmin do próprio atleta; (2) placar que veio
      no snapshot (é o caso do TÉCNICO: ele não recebe os dados de Saúde, só o
@@ -21579,19 +21846,19 @@ function cardEstado(pro,comPct,sem){
   const kpi=(v,l,cor)=>`<div class="kpi"><div class="v"${cor?` style="color:${cor}"`:''}>${v}</div><div class="l">${l}</div></div>`;
   const corPr=e.pr?(e.pr.score>=75?'var(--ok)':e.pr.score<55?'var(--clock)':''):'';
   return`<div class="card"><div class="eyebrow">estado de performance${info('Estado de performance',
-      `<b>Prontidão</b>: quão pronto seu corpo está hoje (VFC, FC de repouso, sono, carga).`
+      `<b>Recuperação</b>: quão recuperado o seu corpo está hoje (VFC, FC de repouso, sono, carga).`
       +`<br><br><b>Velocidade média</b>: média de %PB dos seus <b>últimos 15 tiros</b>, de todas as provas. É diferente do eixo <b>Velocidade</b> da assinatura de sprint, que usa só os <b>melhores 20%</b> dos tiros <b>das provas-alvo</b> — dois recortes do mesmo cálculo, por isso os números não batem.`
       +`<br><br><b>Tendência</b>: se vem melhorando ou caindo — é a única leitura que olha o <b>histórico inteiro</b> de competições, não a janela de análise.`
       +`<br><br>Estimativa de apoio; a confiança sobe conforme você acumula dados.`)}</div>
     <div class="grid3" style="margin-top:8px">
-      ${kpi(e.pr?e.pr.score:'—','prontidão',corPr)}
+      ${kpi(e.pr?e.pr.score:'—','recuperação',corPr)}
       ${kpi(e.cap?e.cap.score+'%':'—','capacidade')}
       ${kpi(e.tend?e.tend.dir:'—','tendência (histórico)',e.tend?e.tend.cor:'')}
     </div>
     ${notaJanelas(e.tend,'linha')}
-    ${e.pr&&e.pr.mot.length?`<div class="small" style="margin-top:10px"><b>Prontidão</b> — ${e.pr.mot.map(m=>`${m.txt} <b style="color:${m.c>=0?'var(--ok)':'var(--clock)'}">${m.c>=0?'+':''}${Math.round(m.c)}</b>`).join(' · ')}</div>`:''}
+    ${e.pr&&e.pr.mot.length?`<div class="small" style="margin-top:10px"><b>Recuperação</b> — ${e.pr.mot.map(m=>`${m.txt} <b style="color:${m.c>=0?'var(--ok)':'var(--clock)'}">${m.c>=0?'+':''}${Math.round(m.c)}</b>`).join(' · ')}</div>`:''}
     ${(function(){const cf=(n,a,m)=>n>=a?{t:'alta',c:'var(--ok)'}:n>=m?{t:'média',c:''}:{t:'baixa',c:'var(--clock)'};
-      const ps=[]; if(e.pr){const c=cf(e.pr.dias,14,7);ps.push(`Prontidão <b style="color:${c.c}">${c.t}</b> <span class="xs muted">(${e.pr.dias} dias de VFC/FC)</span>`);}
+      const ps=[]; if(e.pr){const c=cf(e.pr.dias,14,7);ps.push(`Recuperação <b style="color:${c.c}">${c.t}</b> <span class="xs muted">(${e.pr.dias} dias de VFC/FC)</span>`);}
       if(e.cap){const c=cf(e.cap.n,12,6);ps.push(`Capacidade <b style="color:${c.c}">${c.t}</b> <span class="xs muted">(${e.cap.n} tiros)</span>`);}
       if(e.tend){const base=Math.max(e.tend.nEv,e.tend.nPct>=8?2:e.tend.nPct>=4?1:0);const c=cf(base,3,1);ps.push(`Tendência <b style="color:${c.c}">${c.t}</b>`);}
       return ps.length?`<div class="small" style="margin-top:8px"><b>Confiança</b> — ${ps.join(' · ')}</div>`:'';})()}
@@ -21928,6 +22195,71 @@ function melhorPct(comPct,d,e,dias){
    A FAIXA reflete a evidência (poucos tiros, métodos discordantes ou ausência
    de histórico de prova ALARGAM a faixa) e nunca exclui o seu PB sem sinal de
    destreino. O % ao lado é QUALIDADE DOS DADOS, não probabilidade. */
+/* ── QUANDO NÃO HÁ TIRO DA PROVA: PROJETAR COM O QUE HÁ (v2.25.5) ─────────
+   A regra era "sem tiro de 100 peito (ou de 50) nos últimos 120 dias, sem
+   projeção". Na prática ela sumia num dia qualquer — o dia em que o último
+   tiro cronometrado completava 120 dias — com o atleta treinando normalmente.
+   E sumir em período sem competição, que é quando se treina outras coisas,
+   tira a credibilidade do resto.
+   A projeção agora desce uma escada, e cada degrau é MAIS CONSERVADOR que o
+   anterior (nunca mais rápido que o PB, faixa mais larga, qualidade menor):
+     1. tiros da própria prova (ou da metade dela)  — raceEst, como sempre;
+     2. tiros do MESMO estilo em outra distância, na proporção dos seus PBs;
+     3. a sua forma geral nos tiros (%PB) de outros estilos;
+     4. sem tiro cronometrado, mas nadando: o PB com margem de destreino.
+   Só não projeta quem está há mais de DIAS_SEM_NADO_PROJ dias sem nadar.
+   A calibração por competições passadas continua usando só raceEst: o que
+   ela mede é o quanto o tiro DA PROVA prevê a prova. */
+const DIAS_SEM_NADO_PROJ=60;
+const DISTANCIAS_NADO=[25,50,100,200,400,800,1500];
+const PENAL_EVIDENCIA={prova:0,estilo:0.006,geral:0.012,treino:0.020};
+const ROT_EVIDENCIA={prova:'tiros desta prova',estilo:'tiros do mesmo estilo em outra distância',geral:'forma geral nos tiros de outros estilos',treino:'só o PB (sem tiros cronometrados recentes)'};
+function raceEstAmplo(comPct,pbs,d,e,ate){
+  const pbAny=(dd,ee)=>pbs[`${dd} ${ee} SC25`]||pbs[`${dd} ${ee} LC50`]||null;
+  const alvo=pbAny(d,e); if(!alvo)return null;
+  const cands=[], det=[];
+  for(const x of DISTANCIAS_NADO){
+    if(x===d)continue;
+    const bt=melhorTempo(comPct,x,e,120,ate), px=pbAny(x,e);
+    if(bt==null||!px)continue;
+    cands.push(bt*alvo/px); det.push(`${x} ${e} a ~${(px/bt*100).toFixed(0)}% do PB`);
+  }
+  if(cands.length){
+    const est=cands.reduce((t,v)=>t+v,0)/cands.length;
+    return{est,cands,nivel:'estilo',fat:[`Sem tiros recentes de ${d} ${e}: estimado pelos tiros de ${e} em outras distâncias (${det.join('; ')}), na proporção dos seus PBs`]};
+  }
+  const h0=new Date((ate||hoje())+'T00:00:00');
+  const ps=(comPct||[]).filter(x=>x&&!x.broken&&x.pct&&(h0-new Date(x.data+'T00:00:00'))/86400000<120)
+    .map(x=>x.pct).sort((a,b)=>b-a);
+  if(ps.length){
+    const n=Math.max(1,Math.ceil(ps.length*0.2)), pct=ps.slice(0,n).reduce((t,v)=>t+v,0)/n;
+    return{est:alvo*100/pct,cands:[alvo*100/pct],nivel:'geral',
+      fat:[`Sem tiros recentes de ${e}: estimado pela sua forma geral nos tiros de outros estilos (~${pct.toFixed(0)}% do PB)`]};
+  }
+  return null;
+}
+/* o último dia em que há sinal de natação: treino escrito, sessão lançada
+   como natação, atividade de nado do relógio ou tiro cronometrado */
+function ultimoDiaNado(pro,comPct){
+  let u=null; const h=hoje(), up=d=>{ if(d&&d<=h&&(!u||d>u))u=d; };
+  const id=S.u&&S.u.id;
+  for(const t of (S.tridx||[]))if(t&&((t.para||[]).includes(id)||t._pessoal))up(t.data);
+  for(const x of ((pro&&pro.seco)||[]))if(x&&/nata/i.test(x.tipo||''))up(x.data);
+  for(const r of ((pro&&pro.garmin)||[]))
+    if(r&&(r.ativs||[]).some(x=>x&&!x.fora&&ehNado(atividadeEfetiva(x).tipo)))up(r.data);
+  for(const x of (comPct||[]))up(x&&x.data);
+  return u;
+}
+function diasSemNado(pro,comPct){
+  const u=ultimoDiaNado(pro,comPct); if(!u)return null;
+  return Math.round((new Date(hoje()+'T00:00:00')-new Date(u+'T00:00:00'))/86400000);
+}
+/* por que não há projeção — com a causa real, não com uma genérica */
+function motivoSemProjecao(pro,ref){
+  if(!ref)return 'sem prova em foco';
+  if(!((pro&&pro.pbs)||{})[`${ref.d} ${ref.e} ${ref.pis}`])return 'sem PB registrado nesta prova e piscina';
+  return `nenhum treino de natação registrado nos últimos ${DIAS_SEM_NADO_PROJ} dias`;
+}
 function raceEst(comPct,pbs,d,e,ate){
   /* A referência é SEMPRE a mesma (curta quando existe), e isso é intencional:
      esta função estima a CAPACIDADE a partir dos tiros, e quem escala para a
@@ -22000,7 +22332,7 @@ function registrarPrevisao(pro,preds,comPct){
        antiga simplesmente não os tem. */
     let ctx={};
     try{ const f=(typeof fadigaCarga==='function')?fadigaCarga():null;
-      /* prontidão do próprio atleta; `_pront` é o placar que chega quando o
+      /* recuperação do próprio atleta; `_pront` é o placar que chega quando o
          técnico abre o laudo de outra pessoa */
       const pg=(typeof prontidaoGarmin==='function')?prontidaoGarmin(pro,null):null;
       ctx={ag7:f?f.aguda:null, cr28:f?f.cronica:null, mono:f?f.monotonia:null,
@@ -22216,14 +22548,14 @@ function ordenarPorPiscina(out){
   }
   return out;
 }
-/* ── O QUE A PRONTIDÃO FEZ COM A PROJEÇÃO ────────────────────────
-   A prontidão sempre entrou no cálculo, e nunca apareceu na tela. Quem
+/* ── O QUE A RECUPERAÇÃO FEZ COM A PROJEÇÃO ────────────────────────
+   A recuperação sempre entrou no cálculo, e nunca apareceu na tela. Quem
    olhava uma projeção imóvel num dia ruim não tinha como saber se ela foi
    ignorada, se entrou e saturou, ou se a âncora no PB a engoliu.
 
    São três coisas diferentes e a frase precisa distinguir as três:
-     • `pedido`  — quanto a prontidão PEDIU (satura em 1,5%, e o teto é
-       atingido já em prontidão 47: abaixo disso tanto faz);
+     • `pedido`  — quanto a recuperação PEDIU (satura em 1,5%, e o teto é
+       atingido já em recuperação 47: abaixo disso tanto faz);
      • `efeito`  — quanto de fato SOBROU depois da âncora no PB;
      • `destreino` — sinal separado, que alarga a faixa lenta.
    Quando `pedido` existe e `efeito` é zero, a frase diz isso com todas as
@@ -22234,53 +22566,62 @@ function textoProntidao(pront,pedidoPct,efeitoPct,destreino){
   /* vírgula decimal: a frase é em português e o “teto de 1,5%” ao lado usa vírgula */
   const sin=v=>((v>0?'+':'−')+Math.abs(v).toFixed(1)+'%').replace('.',',');
   const fim=destreino?' Sinal de destreino: a faixa lenta foi alargada.':'';
-  if(p===0)return`Prontidão ${pront}: neutra — 72 é o ponto de equilíbrio do modelo.`+fim;
+  if(p===0)return`Recuperação ${pront}: neutra — 72 é o ponto de equilíbrio do modelo.`+fim;
   const teto=Math.abs(p)>=1.5?' (no teto de 1,5%)':'';
-  if(e===0)return`Prontidão ${pront}: pediu ${sin(p)}${teto}, mas a âncora no PB absorveu o ajuste `
+  if(e===0)return`Recuperação ${pront}: pediu ${sin(p)}${teto}, mas a âncora no PB absorveu o ajuste `
     +`— por isso a projeção não mudou.`+fim;
-  if(Math.abs(e)<Math.abs(p))return`Prontidão ${pront}: pediu ${sin(p)}${teto}, a âncora no PB deixou passar ${sin(e)}.`+fim;
-  return`Prontidão ${pront}: ${sin(e)} na projeção${teto}.`+fim;
+  if(Math.abs(e)<Math.abs(p))return`Recuperação ${pront}: pediu ${sin(p)}${teto}, a âncora no PB deixou passar ${sin(e)}.`+fim;
+  return`Recuperação ${pront}: ${sin(e)} na projeção${teto}.`+fim;
 }
 function predicao(pro,comPct,est){
-  const alvos=(typeof provasAlvo==='function')?provasAlvo(pro):[]; if(!alvos.length||!comPct||!comPct.length)return[];
+  const alvos=(typeof provasAlvo==='function')?provasAlvo(pro):[]; if(!alvos.length)return[];
+  comPct=comPct||[];
+  const semNado=diasSemNado(pro,comPct);
   const pbs=(pro&&pro.pbs)||{};
   const pront=est&&est.pr?est.pr.score:null, dias=est&&est.pr?est.pr.dias:0, tend=est&&est.tend?est.tend.dir:'→';
   const aPr=pront!=null?Math.max(-1.5,Math.min(1.5,-(pront-72)*0.06))/100:0, aTend=tend==='↑'?-0.005:tend==='↓'?0.005:0;
   const out=[];
   for(const a of alvos){
-    const re=raceEst(comPct,pbs,a.d,a.e); if(!re)continue;
-    const bp=baseProva(re.est,a.d,a.e); if(!bp)continue;   /* treino → prova (saída + taper) */
+    let re=raceEst(comPct,pbs,a.d,a.e), ev='prova';
+    if(!re){ re=raceEstAmplo(comPct,pbs,a.d,a.e); if(re)ev=re.nivel; }
+    if(!re){ if(semNado==null||semNado>DIAS_SEM_NADO_PROJ)continue; ev='treino'; }
+    const bp=re?baseProva(re.est,a.d,a.e):null; if(re&&!bp)continue;   /* treino → prova (saída + taper) */
+    /* longe da água há semanas pesa mais, mesmo com algum tiro antigo */
+    const penal=PENAL_EVIDENCIA[ev]+((semNado||0)>21?0.010:0);
     /* os tiros de treino não distinguem piscina; uso a piscina de treino (curta) como
        referência e escalo cada piscina pelo SEU PRÓPRIO PB → longa fica mais lenta. */
     const refPB=pbs[`${a.d} ${a.e} SC25`]||pbs[`${a.d} ${a.e} LC50`];
     for(const pis of ['SC25','LC50']){
       const pb=pbs[`${a.d} ${a.e} ${pis}`]; if(!pb)continue;
       const cal=calibProva(pro,comPct,a.d,a.e,pis);
-      let central=bp*(refPB?pb/refPB:1)*cal.k*(1+aPr+aTend);
+      let central=ev==='treino'?pb*(1+aPr+aTend):bp*(refPB?pb/refPB:1)*cal.k*(1+aPr+aTend);
       /* ÂNCORA NO PB: o PB é a informação mais forte que existe sobre o atleta.
          O centro é sempre o PB ajustado pela forma — nunca um número solto. O
          ajuste é limitado: ninguém "está" 5% melhor que o próprio PB de uma hora
          para outra, e destreino tem teto maior que ganho. */
       const destreino=(tend==='↓')||(pront!=null&&pront<45);
       const limSup=destreino?0.060:0.030;
-      const ajuste=Math.max(-0.025,Math.min(limSup,central/pb-1));
-      /* ⚠️ O EFEITO REAL SÓ SE MEDE REFAZENDO A CONTA SEM A PRONTIDÃO.
+      /* evidência indireta nunca projeta mais rápido que o PB + a margem dela */
+      const piso=ev==='prova'?-0.025:penal;
+      const ajuste=Math.max(piso,Math.min(Math.max(limSup,penal),central/pb-1));
+      /* ⚠️ O EFEITO REAL SÓ SE MEDE REFAZENDO A CONTA SEM A RECUPERAÇÃO.
          `aPr` é o que ela PEDIU; depois da âncora no PB, o que sobra pode ser
          menos — ou nada, quando os dois valores caem do mesmo lado da trava.
          Sem este contrafactual a tela só saberia repetir o pedido, que é
          exatamente a informação que engana. */
-      const semPr=bp*(refPB?pb/refPB:1)*cal.k*(1+aTend);
-      const ajusteSem=Math.max(-0.025,Math.min(limSup,semPr/pb-1));
+      const semPr=ev==='treino'?pb*(1+aTend):bp*(refPB?pb/refPB:1)*cal.k*(1+aTend);
+      const ajusteSem=Math.max(piso,Math.min(Math.max(limSup,penal),semPr/pb-1));
       const efeitoPr=(ajuste-ajusteSem)*100;
       central=pb*(1+ajuste);
       /* BANDA ASSIMÉTRICA. Bater o PB é difícil e tem limite físico; nadar mal é
          fácil e tem muito mais espaço. Banda simétrica larga (a v68 inicial) gerava
          tempos de RECORDE no lado rápido — ex.: 100 peito SC25 projetando 1:02.57
          para um PB de 1:07.28. O lado rápido agora é curto e travado no PB. */
-      const disc=re.cands.length>1?Math.abs(Math.max(...re.cands)-Math.min(...re.cands))/central:0;
-      const nEff=comPct.filter(x=>x.dist===a.d&&x.estilo===a.e).length;
+      const cands=re?re.cands:[];
+      const disc=cands.length>1?Math.abs(Math.max(...cands)-Math.min(...cands))/central:0;
+      const nEff=ev==='prova'?comPct.filter(x=>x.dist===a.d&&x.estilo===a.e).length:0;
       const extra=Math.min(0.012,(nEff<3?0.008:nEff<6?0.004:0)+Math.min(0.006,disc*0.15)
-        +(cal.n===0?0.006:0)+Math.min(0.006,cal.dv||0));
+        +(cal.n===0?0.006:0)+Math.min(0.006,cal.dv||0))+penal;   /* evidência indireta alarga */
       let bUp=(a.d<=50?0.016:a.d<=100?0.020:0.024)+extra*0.4;   /* lado rápido: pouco */
       let bDn=(a.d<=50?0.026:a.d<=100?0.028:0.032)+extra;       /* lado lento: mais  */
       /* ── FAIXA ADAPTATIVA ────────────────────────────────────────────────
@@ -22305,21 +22646,24 @@ function predicao(pro,comPct,est){
       }
       let low=central*(1-bUp), high=central*(1+bDn);
       low=Math.max(low,pb*0.965);                   /* não se melhora 3,5%+ do PB "hoje" */
-      if(!destreino)low=Math.min(low,pb*1.005);     /* o PB fica sempre à vista */
+      if(!destreino&&ev==='prova')low=Math.min(low,pb*1.005);     /* o PB fica sempre à vista */
+      if(ev!=='prova')low=Math.max(low,pb);          /* sem tiro da prova, a faixa não promete PB */
       high=Math.max(high,low*1.02);
       /* a confiabilidade passa a considerar o QUANTO O MODELO JÁ ACERTOU nesta
          prova, não só quanto dado existe: era possível ter muito tiro e muita
          competição e ainda assim errar sempre, e o número não via isso */
       const qCal=pm?qualidadeCalib(pm).nivel:0;
-      const q=Math.round(Math.min(95, Math.min(30,nEff*6)+(re.cands.length>1?Math.max(4,18-disc*120):6)
-        +(pront!=null?Math.min(15,dias*1.2):0)+Math.min(25,cal.n*10)+Math.min(12,qCal*0.12)+8));
-      const fat=[...re.fat];
-      fat.push(`Saída de bloco + taper (−${(ganhoSaida(a.e)/1000).toFixed(2)}s, −${(GANHO_TAPER*100).toFixed(0)}%)`);
+      const q=Math.round(Math.min(95, Math.min(30,nEff*6)+(cands.length>1?Math.max(4,18-disc*120):6)
+        +(pront!=null?Math.min(15,dias*1.2):0)+Math.min(25,cal.n*10)+Math.min(12,qCal*0.12)+8)
+        *({prova:1,estilo:0.8,geral:0.6,treino:0.4})[ev]);
+      const fat=re?[...re.fat]:[`Sem tiros cronometrados nos últimos 120 dias, mas você nadou ${semNado===0?'hoje':semNado===1?'ontem':`há ${semNado} dias`}: projeção a partir do PB`];
+      if(ev!=='prova')fat.push(`Evidência indireta: tempo pelo menos ${(penal*100).toFixed(1).replace('.',',')}% acima do PB e faixa mais larga`);
+      if(re)fat.push(`Saída de bloco + taper (−${(ganhoSaida(a.e)/1000).toFixed(2)}s, −${(GANHO_TAPER*100).toFixed(0)}%)`);
       if(cal.n)fat.push(`Calibrado por ${cal.n} prova(s) ${cal.esc} (fator ${cal.k.toFixed(3)})`);
       else fat.push('Sem prova registrada para calibrar — faixa alargada');
       if(adapt)fat.push(adapt);
       if(pis==='LC50'&&pbs[`${a.d} ${a.e} SC25`])fat.push('Ajustado p/ piscina longa (seu gap SC↔LC)');
-      fat.push(`Tendência ${tend}`);   /* a prontidão saiu daqui: virou linha própria */
+      fat.push(`Tendência ${tend}`);   /* a recuperação saiu daqui: virou linha própria */
       /* Os percentuais têm que sair dos limites QUE SERÃO EXIBIDOS, não da
          banda pretendida. `low` e `high` acabaram de passar por três travas
          (piso de 3,5% sobre o PB, teto no próprio PB, largura mínima), então
@@ -22330,7 +22674,7 @@ function predicao(pro,comPct,est){
       const dLow=+((L-pb)/pb*100).toFixed(1), dHigh=+((H-pb)/pb*100).toFixed(1);
       const sinal=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1)+'%';
       out.push({prova:`${a.d} ${a.e} ${pis}`,d:a.d,es:a.e,pis,pb,central:Math.round(central),low:L,high:H,
-        qual:q,conf:q,calN:cal.n,calK:+cal.k.toFixed(3),
+        qual:q,conf:q,calN:cal.n,calK:+cal.k.toFixed(3),evidencia:ev,
         deltaLowPct:dLow,deltaHighPct:dHigh,referencia:'PB',
         banda:`${sinal(dLow)} / ${sinal(dHigh)} vs PB`,fatores:fat,
         pront:pront==null?null:{score:pront,pedidoPct:+(aPr*100).toFixed(2),
@@ -22357,7 +22701,7 @@ function predicao(pro,comPct,est){
    (e ao técnico) DESCONFIAR do app com evidência, em vez de acreditar nele por
    fé — foi a falta disso que fez a projeção errada de setembro parecer
    arbitrária. Sem prova registrada, diz o que falta em vez de sumir. */
-/* ── Qual prova a prontidão competitiva está medindo ───────────────────────
+/* ── Qual prova a preparação competitiva está medindo ───────────────────────
    O app escolhia sozinho a primeira prova-alvo, o que não serve: quem treina
    para o estadual de setembro quer ver a prova do estadual, não a primeira da
    lista. As opções vêm, nesta ordem, das COMPETIÇÕES FUTURAS em que o atleta
@@ -22471,12 +22815,12 @@ function cardProntidaoComp(pro,motor,comPct){
     <div class="opt">${ops.slice(0,6).map(o=>`<button class="${chaveProva(o)===chaveProva(ref)?'on':''}" onclick="escolherProvaPC('${chaveProva(o)}')">
       ${o.d}m ${esc(o.e)} <span class="xs">${o.pis}</span></button>`).join('')}</div>
     ${prox.length?`<div class="xs muted" style="margin-top:4px">Das suas inscrições: ${prox.slice(0,3).map(o=>`<b>${o.d}m ${esc(o.e)}</b>${o.alvo?'':' <span style="opacity:.7">(fora das provas-alvo)</span>'} — ${esc(o.comp)} (${brCurta(o.data)})`).join(' · ')}</div>`:''}</div>`:'';
-  return`<div class="card sup-brilho" data-dom="prova" id="c-prontcomp"><div class="eyebrow">prontidão competitiva — ${esc(nome)}${info('Prontidão competitiva',
-      `Diferente da prontidão do dia: aquela responde "como estou hoje", esta responde "estou preparado para nadar <b>esta prova</b>".`
+  return`<div class="card sup-brilho" data-dom="prova" id="c-prontcomp"><div class="eyebrow">preparação competitiva — ${esc(nome)}${info('Preparação competitiva',
+      `Diferente da recuperação do dia: aquela responde "como estou hoje", esta responde "estou preparado para nadar <b>esta prova</b>".`
       +`<br><br>É a média dos componentes disponíveis, ponderada pelo peso de cada um. Componente <b>sem dado sai da conta</b> em vez de valer zero — zero afirmaria que você está mal naquilo, quando o que há é ausência de medida. Os pesos são renormalizados sobre o que sobrou, por isso cada linha mostra <i>nominal → efetivo</i>.`
       +`<br><br><b>Regra de dado ausente:</b> abaixo de 3 componentes, ou sem a forma específica, o app não publica score.`
       +`<br><br><b>Sobreposição conhecida.</b> <i>Forma específica</i> e <i>especificidade</i> leem os mesmos tiros em janelas que se cruzam (42 e 28 dias) e juntas somam 50% do peso. A correlação entre os dois, medida em 60 perfis sintéticos, é <b>r ≈ 0,56</b> — correlacionados, não redundantes. Eles separam onde importa: um tiro ótimo hoje dá forma 100 e especificidade 44; dez tiros a 93% dão forma 65 e especificidade 98. Excluir da especificidade o tiro que define a forma <b>não</b> derruba a correlação (0,58) e faz o componente desaparecer para quem tem um tiro só — por isso os pesos não foram alterados. Mas metade do score se apoia em evidência correlacionada, e isso precisa estar dito.`
-      +`<br><br><b>O que este número não é:</b> não é probabilidade de vencer, de bater recorde nem de atingir um tempo. É um indicador composto de prontidão, na escala 0–100 do próprio app.`)}</div>
+      +`<br><br><b>O que este número não é:</b> não é probabilidade de vencer, de bater recorde nem de atingir um tempo. É um indicador composto de preparação, na escala 0–100 do próprio app.`)}</div>
     ${seletor}
     ${topo}
     <table style="margin-top:10px"><tbody>${linhas}</tbody></table>
@@ -22694,7 +23038,7 @@ function cardAprendizado(pro){
 function cardPredicao(pro,comPct,est){
   let ps=predicao(pro,comPct,est); if(!ps.length)return'';
   /* A prova em foco primeiro. O app listava quatro projeções em ordem de
-     qualidade do dado, então o 100m podia abrir a lista enquanto a prontidão
+     qualidade do dado, então o 100m podia abrir a lista enquanto a recuperação
      competitiva falava do 50m — duas telas do mesmo relatório olhando para
      provas diferentes. As outras continuam visíveis, abaixo. */
   const foco=(typeof provaEmFoco==='function')?provaEmFoco(pro):null;
@@ -23061,7 +23405,7 @@ function pressaoTreinamento(motor){
   const direcao=(a>1.5||(mono!=null&&mono>2.2))?'REDUZIR':(a<0.8?'AUMENTAR':'MANTER');
   return{score:Math.round(Math.max(0,Math.min(100,s))),direcao,txt:porque.join(' · ')};
 }
-/* Transferência como COMPONENTE de prontidão. Conversão alta não é mérito: o
+/* Transferência como COMPONENTE de recuperação. Conversão alta não é mérito: o
    que conta é converter bem (prova igual ou mais rápida que o melhor tiro) e
    de forma previsível. Por isso entram os três: o nível, a dispersão entre os
    quartis e o tamanho da amostra. */
@@ -23073,14 +23417,14 @@ function transfScore(t){
   s+=Math.max(0,10-Math.abs(t.p75-t.p25)*2);         /* consistência entre provas */
   return Math.round(Math.max(0,Math.min(100,s)));
 }
-/* ── PRONTIDÃO COMPETITIVA ─────────────────────────────────────────────────
+/* ── PREPARAÇÃO COMPETITIVA ─────────────────────────────────────────────────
    "Como estou hoje?" (VFC, sono, FC) não responde "estou preparado para nadar
    BEM ESTA PROVA?". Esta é a segunda pergunta, por prova e piscina.
 
    Cinco componentes, todos de dado que já existe, cada um 0–100:
      forma específica  30%  melhor tiro da prova em 42 dias, em %PB
      especificidade    20%  exposição a ritmo de prova em 28 dias (P3)
-     fisiológica       20%  prontidão do relógio (VFC/FC/sono)
+     fisiológica       20%  recuperação do relógio (VFC/FC/sono)
      pressão           15%  fadiga/fitness e monotonia
      transferência     15%  como os seus tiros viram prova (P3)
 
@@ -23104,7 +23448,7 @@ function prontidaoCompetitiva(pro,comPct,motor,d,e,pis){
   comps.push({id:'espec',rot:'Especificidade recente',score:esp?esp.score:null,txt:esp?esp.txt:'—'});
   const pg=prontidaoGarmin(pro,null);
   const prS=(typeof prontidaoSubj==='function')?prontidaoSubj(7):null;
-  comps.push({id:'fisio',rot:'Prontidão fisiológica',
+  comps.push({id:'fisio',rot:'Recuperação fisiológica',
     score: pg?pg.score:null,
     txt: pg?`${pg.dias} dia(s) de VFC/FC`:(prS?`sem relógio — check-in em ${prS.media} (não entra na conta)`:'sem dados do relógio')});
   const pt=pressaoTreinamento(motor);
@@ -23140,7 +23484,7 @@ function fingerprintDims(velPct,manutCV,pront,composicao,tend,espec){
   return[
     {eixo:'Velocidade', score: velPct!=null?Math.round(cl(velPct)):null, txt: velPct!=null?velPct.toFixed(0)+'% do PB (melhores 20% das provas-alvo)':'s/ dado'},
     {eixo:'Manutenção', score: manutCV!=null?Math.round(cl(100-manutCV*12)):null, txt: manutCV!=null?'variação '+manutCV.toFixed(1)+'% ('+qCV+')':'s/ dado'},
-    {eixo:'Recuperação', score: pront!=null?Math.round(cl(pront)):null, txt: pront!=null?'prontidão '+pront:'s/ dado'},
+    {eixo:'Recuperação', score: pront!=null?Math.round(cl(pront)):null, txt: pront!=null?'recuperação '+pront:'s/ dado'},
     /* Especificidade entra no lugar que a Composição deixou: ela é MEDIDA do
        próprio treino, não estimada de tabela, e é a dimensão que faltava —
        dava para estar rápido, constante e descansado e mesmo assim chegar à
@@ -23189,7 +23533,7 @@ function cardFingerprint(m){
       +`<br><br>Cada eixo vai de 0 a 100: <b>mais longe do centro = melhor</b>.`
       +`<br><br><b>Velocidade</b> = %PB dos melhores 20% dos tiros das provas-alvo (PB ÷ tempo × 100: mais rápido = maior).`
       +`<br><br><b>Manutenção</b> = constância dos tempos numa série (menor variação = melhor).`
-      +`<br><br><b>Recuperação</b> = a prontidão do dia.`
+      +`<br><br><b>Recuperação</b> = o índice de recuperação do dia.`
       +`<br><br><b>Especificidade</b> = exposição a ritmo de prova nos últimos 28 dias (tiros ≥92% do PB, com peso para a recência).`
       +(dims.some(d=>d.eixo==='Composição')?`<br><br><b>Composição</b> = %gordura medida.`:'')
       +`<br><br><b>Tendência</b> = direção da capacidade.`
@@ -23382,9 +23726,10 @@ function paginaResumo(pro,motor,comPct){
      if(!pm.coberturaValida)lim.push(`<b>A faixa é heurística</b> — ainda não tem cobertura medida (${pm.nFaixa} de ${pm.minCobertura} previsões prospectivas).`);
      if(pm.nRec)lim.push(`<b>${pm.nRec} das ${pm.n} comparações são reconstruções</b> retrospectivas, não previsões que você viu antes de competir.`);
    }}
-  if(pc&&pc.score==null)lim.push(`<b>Prontidão competitiva indisponível</b> — ${esc(pc.motivo||'faltam componentes')}.`);
-  else if(pc&&pc.confiabilidade<100)lim.push(`<b>${100-pc.confiabilidade}% do peso da prontidão competitiva está sem dado</b> — os pesos foram redistribuídos sobre o que sobrou.`);
-  if(!p&&ref)lim.push(`<b>Sem projeção para ${esc(nome)}</b> — faltam tiros recentes desta prova. O app não projeta a partir de outra.`);
+  if(pc&&pc.score==null)lim.push(`<b>Preparação competitiva indisponível</b> — ${esc(pc.motivo||'faltam componentes')}.`);
+  else if(pc&&pc.confiabilidade<100)lim.push(`<b>${100-pc.confiabilidade}% do peso da preparação competitiva está sem dado</b> — os pesos foram redistribuídos sobre o que sobrou.`);
+  if(!p&&ref)lim.push(`<b>Sem projeção para ${esc(nome)}</b> — ${motivoSemProjecao(pro,ref)}.`);
+  else if(p&&p.evidencia&&p.evidencia!=='prova')lim.push(`<b>Projeção de ${esc(nome)} sem tiros recentes desta prova</b> — estimada por ${ROT_EVIDENCIA[p.evidencia]}, e por isso mais conservadora e com faixa mais larga.`);
   for(const x of fr)if(x.uso==='só histórico')lim.push(`<b>${x.rot} desatualizado</b> (${x.dias} dias) — entra como histórico, não como estado de hoje.`);
   if(motor.composicao&&motor.composicao.status&&motor.composicao.status!=='medida')
     lim.push(`<b>Composição corporal ${motor.composicao.status}</b> — fora dos escores.`);
@@ -23404,7 +23749,7 @@ function paginaResumo(pro,motor,comPct){
       `Cada número guarda <b>período, fonte, nº de observações</b> e o que ele não permite concluir — abra "como este número é apurado" para ver, ou imprima: no PDF vem tudo aberto.`
       )}</p>
     ${bloco(1,'Como você está hoje',
-      fichaIndicador({nome:'Prontidão do dia',valor:pr==null?null:pr,unidade:'0–100',cor:cor(pr),
+      fichaIndicador({nome:'Índice de recuperação',valor:pr==null?null:pr,unidade:'0–100',cor:cor(pr),
         periodo:'hoje contra a sua base de 28 dias',fonte:'relógio (VFC, FC de repouso, sono) e carga',
         atualizado:idade('garmin'),n:e.pr&&e.pr.dias?`${e.pr.dias} dia(s) de registro`:null,
         interpretacao:pr==null?null:(pr>=75?'acima da sua faixa habitual':pr>=55?'dentro da sua faixa habitual':'abaixo da sua faixa habitual'),
@@ -23427,7 +23772,7 @@ function paginaResumo(pro,motor,comPct){
         interpretacao:e.tend.txt,
         limitacao:e.tend.divergencia?`diverge da leitura curta (últimos 7 dias: ${e.tend.curto.pct>=0?'+':''}${e.tend.curto.pct}%) — janelas diferentes`:'olha o histórico inteiro, não a janela de análise'}):''))}
     ${bloco(2,`Situação da prova em foco${nome?` — ${esc(nome)}`:''}`,
-      ref?fichaIndicador({nome:'Prontidão competitiva',valor:pc&&pc.score!=null?pc.score:null,unidade:'0–100',
+      ref?fichaIndicador({nome:'Preparação competitiva',valor:pc&&pc.score!=null?pc.score:null,unidade:'0–100',
         cor:pc&&pc.score!=null?cor(pc.score):'',
         periodo:'forma 42d · especificidade 28d · fisiológica 7d · carga 7/28d',
         fonte:'tiros, relógio, carga e resultados desta prova',atualizado:idade('tiros'),
@@ -23454,7 +23799,7 @@ function paginaResumo(pro,motor,comPct){
         fonte:'tiros de treino + calibração pelas suas competições',atualizado:idade('tiros'),
         n:`${p.calN||0} prova(s) usada(s) na calibração`,interpretacao:`${p.banda}. Qualidade dos dados ${p.qual}%`,
         limitacao:`${p.calN?`calibrada por ${p.calN} prova(s) suas`:'<b>sem competição para calibrar</b>'} — a faixa é heurística, sem cobertura estatística conhecida, e a qualidade dos dados não é probabilidade`})
-      :`<p class="small muted">${ref?`<b>Indisponível para ${esc(nome)}</b> — ${((pro.pbs||{})[`${ref.d} ${ref.e} ${ref.pis}`])?'faltam tiros recentes desta prova':'sem PB registrado nesta prova e piscina'}. O app não mostra a projeção de outra prova no lugar.`:'Sem prova em foco.'}</p>`)}
+      :`<p class="small muted">${ref?`<b>Indisponível para ${esc(nome)}</b> — ${motivoSemProjecao(pro,ref)}. O app não mostra a projeção de outra prova no lugar.`:'Sem prova em foco.'}</p>`)}
     ${bloco(5,'O que impede uma conclusão mais forte',
       lim.length?`<ul class="small" style="margin:6px 0 0;padding-left:18px;line-height:1.6">${lim.slice(0,7).map(x=>`<li>${x}</li>`).join('')}</ul>`
         :'<p class="small muted">Nenhuma limitação relevante detectada nas fontes desta prova.</p>')}
@@ -23474,7 +23819,7 @@ function cardKPIs(pro,motor,sem){
           de 31.50–33.32 é prometer o melhor caso como se fosse a previsão */''}
     ${tile(p?`${fmt(p.low,true)}<br>–${fmt(p.high,true)}`:'—', p?`projeção ${p.prova.split(' ')[0]}m`:'sem prova-alvo', '', p?'c-provas':null, !!p)}
     ${tile(a!=null?a.toFixed(2):'—','fadiga / fitness',corAC,'c-fadiga')}
-    ${tile(pg?pg.score:'—','prontidão',corPr,'c-prontidao')}
+    ${tile(pg?pg.score:'—','recuperação',corPr,'c-prontidao')}
   </div>`;
 }
 /* abre o detalhamento e leva até o cartão — sem isto o número do topo seria
@@ -23509,7 +23854,7 @@ function cardResumoExec(pro,motor,comPct){
   if(tend)p.push(`capacidade <b>${tend.dir==='↑'?'em evolução':tend.dir==='↓'?'em queda':'estável'} no histórico</b>${tend.detalhe?` (${tend.detalhe})`:''}`);
   if(tend&&tend.curto&&tend.curto.dir!=='→')
     p.push(`últimos 7 dias <b style="color:${tend.curto.dir==='↑'?'var(--ok)':'var(--clock)'}">${tend.curto.pct>=0?'+':''}${tend.curto.pct}% em %PB</b> vs. os 21 anteriores`);
-  if(prTxt)p.push(`prontidão hoje <b>${prTxt}</b>`);
+  if(prTxt)p.push(`recuperação hoje <b>${prTxt}</b>`);
   if(cargaTxt)p.push(`<b style="color:${cargaCor}">${cargaTxt}</b>`);
   const narr=p.length?(p.join(' · ')+'.'):'Ainda faltam dados para um resumo firme — lance mais tempos e um check-in.';
   return`<div class="card"><div class="eyebrow">resumo</div>
@@ -23517,7 +23862,7 @@ function cardResumoExec(pro,motor,comPct){
     <div class="grid3">
       <div class="kpi"><div class="v">${cap!=null?cap+'%':'—'}</div><div class="l">velocidade média (15 tiros)</div></div>
       <div class="kpi"><div class="v" style="${tend?`color:${tend.cor||''}`:''}">${tend?tend.dir:'—'}</div><div class="l">tendência (histórico)</div></div>
-      <div class="kpi"><div class="v" style="color:${pr==null?'':pr>=75?'var(--ok)':pr<55?'var(--clock)':''}">${pr!=null?pr:'—'}</div><div class="l">prontidão (hoje)</div></div>
+      <div class="kpi"><div class="v" style="color:${pr==null?'':pr>=75?'var(--ok)':pr<55?'var(--clock)':''}">${pr!=null?pr:'—'}</div><div class="l">recuperação (hoje)</div></div>
     </div>
     ${tend&&tend.divergencia?notaJanelas(tend):''}
     ${fortes.length?`<div class="note ok" style="margin-top:12px"><b>Pontos fortes:</b> ${fortes.join(', ')}.</div>`:''}
@@ -23525,7 +23870,7 @@ function cardResumoExec(pro,motor,comPct){
   </div>`;
 }
 /* recomendação de INTENSIDADE/CARGA (subir, manter ou reduzir) — NÃO sugere treino,
-   só a direção da carga a partir de fadiga (ACWR/monotonia) + prontidão. */
+   só a direção da carga a partir de fadiga (ACWR/monotonia) + recuperação. */
 function recomendaIntensidade(motor){
   const f=motor.fadiga||{}, acwr=f.acwr, mono=f.monotonia;
   const prG=motor.estado&&motor.estado.pr?motor.estado.pr.score:null;
@@ -23537,8 +23882,8 @@ function recomendaIntensidade(motor){
      história de treino recebia "Manter a carga — carga em faixa sustentável",
      uma afirmação sobre carga feita sem carga nenhuma. */
   if(acwr==null){
-    if(pr!=null&&pr<50)return{t:'warn',nivel:'Prontidão baixa hoje',
-      txt:'A prontidão de hoje está abaixo da sua faixa. Ainda não há semanas suficientes de registro para comparar a carga com a sua habitual — esta leitura é do estado, não uma recomendação de carga.'};
+    if(pr!=null&&pr<50)return{t:'warn',nivel:'Recuperação baixa hoje',
+      txt:'A recuperação de hoje está abaixo da sua faixa. Ainda não há semanas suficientes de registro para comparar a carga com a sua habitual — esta leitura é do estado, não uma recomendação de carga.'};
     return{t:'',nivel:'Sem carga habitual para comparar',
       txt:'Ainda não há semanas suficientes de RPE e duração registrados para comparar a carga desta semana com a sua habitual. Seguir registrando é o que destrava essa leitura.'};
   }
@@ -23546,12 +23891,12 @@ function recomendaIntensidade(motor){
   if(alto){ const m=[];
     if(acwr!=null&&acwr>1.5)m.push(`carga de sessão (duração × RPE) dos últimos 7 dias em ${acwr.toFixed(1)}× a média das 4 semanas anteriores`);
     if(mono!=null&&mono>2.2)m.push('treinos muito monótonos');
-    if(pr!=null&&pr<50)m.push('prontidão baixa');
+    if(pr!=null&&pr<50)m.push('recuperação baixa');
     return{t:'warn',nivel:'Reavaliar a carga',txt:`Há sinais que justificam considerar redução temporária (${m.join(', ')}). Confirme o ajuste com o técnico e, se houver sintomas, com um profissional de saúde.`};
   }
   if(acwr!=null&&acwr<0.8&&(pr==null||pr>=55))
-    return{t:'ok',nivel:'Margem aparente para progressão',txt:`Os dados sugerem espaço para progressão gradual (carga abaixo da habitual${pr!=null?', prontidão adequada':''}), desde que o técnico confirme e não haja sintomas.`};
-  return{t:'',nivel:'Manter a carga',txt:`Carga em faixa sustentável${pr!=null?` e prontidão ${pr>=75?'boa':'ok'}`:''}. Mantenha e progrida aos poucos, sem picos bruscos.`};
+    return{t:'ok',nivel:'Margem aparente para progressão',txt:`Os dados sugerem espaço para progressão gradual (carga abaixo da habitual${pr!=null?', recuperação adequada':''}), desde que o técnico confirme e não haja sintomas.`};
+  return{t:'',nivel:'Manter a carga',txt:`Carga em faixa sustentável${pr!=null?` e recuperação ${pr>=75?'boa':'ok'}`:''}. Mantenha e progrida aos poucos, sem picos bruscos.`};
 }
 function cardPrioridadeSemana(pro,motor,diag){
   const ri=recomendaIntensidade(motor), foco=(diag.foco||[])[0];
@@ -23663,7 +24008,7 @@ function cabecalhoDocumento(pro,motor){
       ${linha('Prova em foco',ref?`${ref.d} m ${esc(ref.e)} · ${ref.pis}`:'—')}
       ${linha('Projeção para hoje',p
         ?`${fmt(p.low,true)}–${fmt(p.high,true)} <span class="xs" style="font-weight:400">(PB ${fmt(p.pb,true)} · ${p.prova.split(' ').slice(-1)[0]})</span>`
-        :(ref?`<span style="font-weight:400">indisponível para ${ref.d} m ${esc(ref.e)} ${ref.pis}</span><div class="xs" style="font-weight:400">${((pro.pbs||{})[`${ref.d} ${ref.e} ${ref.pis}`])?'faltam tiros recentes desta prova':'sem PB registrado nesta prova e piscina'}</div>`:'sem prova-alvo definida'))}
+        :(ref?`<span style="font-weight:400">indisponível para ${ref.d} m ${esc(ref.e)} ${ref.pis}</span><div class="xs" style="font-weight:400">${motivoSemProjecao(pro,ref)}</div>`:'sem prova-alvo definida'))}
       ${/* "26 competições" era leitura errada do próprio dado: pro.resultados
             guarda UM registro por PROVA nadada, e uma competição rende várias.
             O número está certo, o substantivo estava errado. */''}
@@ -23732,15 +24077,15 @@ function telaRelatorio(){
     ${temIA()?`<button class="sm primary" onclick="gerarLaudoIA()">Laudo por IA</button>`:''}</div>
   ${sc('cabeçalho',()=>cabecalhoDocumento(pro,motor))}
   ${sc('coerência',()=>avisoCoerencia(pro,motor))}
-  ${/* O documento abre com o que se DECIDE (prioridade da semana e prontidão
+  ${/* O documento abre com o que se DECIDE (prioridade da semana e recuperação
        para a prova), não com a rastreabilidade. O quadro de indicadores vem logo
        abaixo, na mesma folha: elas destrincham estes mesmos números. */''}
   <div class="doc-nivel"><span>Nível 1</span> Síntese executiva — o que decidir esta semana</div>
   ${(()=>{const S1=montarSecoes([
     ['Síntese e prioridade','O que os dados apontam como mais importante nesta semana, e com quanta base.',
       sc('prioridade',()=>cardPrioridadeSemana(pro,motor,diag))+sc('indicadores do topo',()=>cardKPIs(pro,motor,sem)),'prova'],
-    ['Prontidão competitiva','Não é como você está hoje: é o quanto você está preparado para nadar esta prova — e em que dimensão você está forte ou curto.',
-      sc('prontidão competitiva',()=>cardProntidaoComp(pro,motor,comPct))
+    ['Preparação competitiva','Não é como você está hoje: é o quanto você está preparado para nadar esta prova — e em que dimensão você está forte ou curto.',
+      sc('preparação competitiva',()=>cardProntidaoComp(pro,motor,comPct))
       +sc('assinatura de sprint',()=>cardFingerprint(motor)),'prova']
   ]); _N_FEITAS=S1.n; return S1.html;})()}
   ${sc('resumo executivo',()=>paginaResumo(pro,motor,comPct))}
@@ -23748,7 +24093,7 @@ function telaRelatorio(){
   ${(()=>{const S_=montarSecoes([
     ['Marcas e projeção','O seu melhor tempo contra o tempo provável de hoje, por prova e piscina.',
       sc('provas-alvo',()=>cabecalhoRelatorio(pro,motor)),'prova'],
-    /* a assinatura de sprint subiu para junto da prontidão competitiva: as
+    /* a assinatura de sprint subiu para junto da preparação competitiva: as
        duas respondem a mesma pergunta — o placar diz QUANTO, o radar diz EM
        QUE. Separadas, o leitor via o número sem a decomposição. */
     ['Capacidade atual','Onde está a sua velocidade, quanto dela se sustenta e para onde ela vem andando.',
@@ -23794,7 +24139,7 @@ function telaRelatorio(){
   ${sc('check-in',()=>cardProntidaoSubj())}
   ${sem.length>1?`<div class="card"><div class="eyebrow">volume por semana</div>
     ${graficoBarras(sem.map(s=>({rot:s.rot,v:s.m})),true)}</div>`:''}
-  ${pro.garmin?.length?`<div class="card" data-dom="corpo" id="c-prontidao"><div class="eyebrow">prontidão</div>${prontidao()}${creditoGarmin(pro)}</div>`:''}`)}
+  ${pro.garmin?.length?`<div class="card" data-dom="corpo" id="c-prontidao"><div class="eyebrow">índice de recuperação</div>${prontidao()}${creditoGarmin(pro)}</div>`:''}`)}
   ${acc('rel_corpo',_N_APOIO+'.4 Corpo, força e histórico','exames, composição e evolução em competições',`
   ${sc('força',()=>cardEvolucaoForca(pro))}
   ${pro.exames?.length?(()=>{const ex=[...pro.exames].sort((a,b)=>b.data.localeCompare(a.data))[0];
@@ -23803,7 +24148,7 @@ function telaRelatorio(){
     return`<div class="card" data-dom="corpo" id="c-exames"><div class="eyebrow">exames laboratoriais</div>
     <div class="small muted">Último em ${brData(ex.data)} · há ${k} dia(s)${pro.exames.length>1?` · ${pro.exames.length} coleta(s) registradas`:''}</div>
     ${resumoExame(ex)}
-    <div class="note" style="margin-top:10px"><b>O que o app faz com isto:</b> ${nf?`${nf} marcador(es) fora da faixa geram <b>alertas no relatório</b>, para você levar ao médico.`:'nenhum marcador fora da faixa de referência.'} Os exames <b>não entram</b> na projeção de tempo, na prontidão competitiva nem em nenhum score.
+    <div class="note" style="margin-top:10px"><b>O que o app faz com isto:</b> ${nf?`${nf} marcador(es) fora da faixa geram <b>alertas no relatório</b>, para você levar ao médico.`:'nenhum marcador fora da faixa de referência.'} Os exames <b>não entram</b> na projeção de tempo, na preparação competitiva nem em nenhum score.
       <span class="xs muted" style="display:block;margin-top:4px">Isto não é diagnóstico nem substitui consulta: é o seu valor, a data e a faixa de referência do laboratório, reunidos num lugar.${k>180?' <b>Esta coleta tem mais de 6 meses</b> — vale como histórico, não como estado de hoje.':''}</span></div></div>`;})():''}
   ${pro.bioimp?.length?`<div class="card" data-dom="corpo" id="c-bio"><div class="eyebrow">bioimpedância</div>
     <div class="small muted">Último em ${brData([...pro.bioimp].sort((a,b)=>b.data.localeCompare(a.data))[0].data)}${pro.bioimp.length>1?` · ${pro.bioimp.length} medições`:''}</div>
