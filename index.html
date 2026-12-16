@@ -440,7 +440,10 @@ nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
    --sobre-acao: branca no claro, preta no escuro (onde o botão é branco).
    Continua monocromática nos dois casos, que é o que as diretrizes pedem. */
 button.primary .marca-garmin,.btnlink .marca-garmin{color:var(--sobre-acao)}
-.toast{position:fixed;left:50%;bottom:calc(88px + var(--sab));transform:translateX(-50%);background:var(--ink);color:var(--card);
+/* ⚠️ NO ALTO, NÃO EMBAIXO. A 88px do pé o aviso caía em cima do botão de
+   Continuar, do Salvar de uma folha e da barra de abas — justo onde a pessoa
+   ia tocar em seguida. No alto ele cobre, no máximo, o título. */
+.toast{position:fixed;left:50%;top:calc(10px + var(--sat));transform:translateX(-50%);background:var(--ink);color:var(--card);
   padding:11px 18px;border-radius:999px;font-family:var(--disp);letter-spacing:.05em;text-transform:uppercase;font-size:14px;
   z-index:80;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;text-align:center}
 .toast.on{opacity:1}
@@ -692,6 +695,24 @@ button.lnk{background:none;border:0;padding:0;margin:0;min-height:0;color:inheri
 .btnlink.out{background:var(--card);color:var(--ink)}
 .destin{display:flex;align-items:center;gap:11px;padding:11px 2px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink)}
 .hide{display:none!important}
+.rodape-publico{text-align:center;font-size:12px;color:var(--ink-3);margin:22px 0 calc(18px + var(--sab))}
+.rodape-publico a{color:var(--ink-2)}
+/* apresentação pública */
+.lp-hero{text-align:center;padding:22px 0 4px}
+.lp-hero h1{font-size:28px;line-height:1.15;margin:16px 0 8px}
+.lp-hero p{max-width:34em;margin:0 auto}
+.lp-perfil h3{margin:0 0 2px}
+.lp-perfil ul{margin:10px 0 12px;padding-left:18px;line-height:1.5}
+.compara{width:100%;border-collapse:collapse;font-size:14px}
+.compara th,.compara td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+.compara .c{text-align:center;width:64px}
+/* tela de carregamento (HTML estático do #app, até o primeiro render) */
+.carregando-app{min-height:72vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.carregando-app .marca-img{width:min(220px,60vw);height:auto}
+.carregando-barra{width:120px;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.carregando-barra span{display:block;height:100%;width:40%;background:var(--ink-3);animation:carregando 1.1s ease-in-out infinite}
+@keyframes carregando{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion:reduce){.carregando-barra span{animation:none;width:100%}}
 .doc-rodape{display:none}   /* so existe no papel */
 /* o tamanho da marca do rodapé mora FORA do @media print de propósito: se o
    bloco de impressão não se aplicar por qualquer motivo, a imagem de 512px
@@ -836,7 +857,17 @@ svg.chart{width:100%;height:auto;display:block}
   </div>
 </header>
 
-<main class="wrap" id="app"></main>
+<!-- ⚠️ O APP NÃO COMEÇA VAZIO. Este arquivo tem 1,5 MB de script, e até o
+     primeiro render() o #app ficava em branco — no tema escuro, uma tela preta
+     sem nada. O conteúdo abaixo é HTML puro: aparece antes de qualquer script
+     rodar, já no tema certo (o script do topo aplica o tema antes do <body>),
+     e o primeiro render() o substitui. -->
+<main class="wrap" id="app"><div class="carregando-app" role="status" aria-live="polite">
+  <img class="marca-img marca-escura" src="./logo-m360.png" alt="Meros360" width="447" height="96">
+  <img class="marca-img marca-clara" src="./logo-m360-claro.png" alt="" aria-hidden="true" width="447" height="96">
+  <div class="carregando-barra" aria-hidden="true"><span></span></div>
+  <div class="xs muted">carregando…</div>
+</div></main>
 <nav class="hide" id="nav"><div class="navin" id="navin"></div></nav>
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-hidden="true" onclick="if(event.target===this)fecharSheet()">
@@ -850,8 +881,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.23.0"></script>
-<script src="./inicio-e-grupos.js?v=v2.23.0"></script>
+<script src="./persistencia-segura.js?v=v2.24.0"></script>
+<script src="./inicio-e-grupos.js?v=v2.24.0"></script>
 <script>
 /* =====================================================================
    Meros360 — prancheta digital  ·  iPhone-first
@@ -872,7 +903,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.23.0';
+const VER='v2.24.0';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -1005,6 +1036,25 @@ function ehAdmin(){ return !!(S.u&&ADMIN_EMAILS.includes((S.u.email||'').toLower
 function ehDev(){ return ehAdmin(); }
 /* Catálogo de equipes (IV Troféu Brasil Masters — ABMN). O desenvolvedor escolhe
    daqui para criar; pode também digitar uma equipe fora da lista. */
+/* ⚠️ O NOME DO CATÁLOGO É CHAVE, A EXIBIÇÃO É OUTRA COISA. O catálogo veio em
+   caixa alta do resultado da ABMN, com acento faltando em metade dos nomes
+   (“GREMIO NAUTICO GAUCHO” ao lado de “GRÊMIO NÁUTICO UNIÃO”). Corrigir na
+   fonte mudaria `slug(nome)` — e a equipe nasce como eq_<slug>: a A3 e a TNT
+   perderiam o vínculo com tudo o que já têm. Então o valor gravado continua
+   o da ABMN, e só o que a pessoa LÊ passa por aqui. */
+const EXIBICAO_EQUIPES={"MOVIMENTO'S SWIM TEAM":"Movimento's Swim Team",'CLUBE PAINEIRAS DO MORUMBY':'Clube Paineiras do Morumby','FABIOLA MOLINA & CIA LTDA NATAÇÃO':'Fabíola Molina & Cia Ltda Natação','GREMIO NAUTICO GAUCHO':'Grêmio Náutico Gaúcho','GRÊMIO VILA OLÍMPICA PARAHYBA':'Grêmio Vila Olímpica Parahyba','LIMEIRA MASTER-NC/ALMAN':'Limeira Master-NC/Alman','TIJUCA TENIS CLUBE':'Tijuca Tênis Clube','UNIVERSIDADE DE BRASÍLIA':'Universidade de Brasília','VINHAS NATAÇÃO':'Vinhas Natação','ASSEMBLEIA PARAENSE':'Assembleia Paraense','AQUATICA M3':'Aquática M3','CLUBE MILITAR/RJ':'Clube Militar/RJ','CLUBE DE TENIS DE CATANDUVA':'Clube de Tênis de Catanduva','CLUBE DE CAMPO DE PIRACICABA':'Clube de Campo de Piracicaba','CLUBE CAMPESTRE PREF. MUN. VARGINHA':'Clube Campestre Pref. Mun. Varginha','FÁBRICA DE NADADORES':'Fábrica de Nadadores','CHIORO SWIM':'Chioro Swim','AQUARIUS/GREGOR MENDEL':'Aquarius/Gregor Mendel','CLUBE CAMPESTRE DE RIO VERDE':'Clube Campestre de Rio Verde','CLUBE CURITIBANO':'Clube Curitibano','BARDI SWIMMING TEAM':'Bardi Swimming Team','CIRCULO MILITAR DE FORTALEZA':'Círculo Militar de Fortaleza','FEDERAÇÃO DE ESPORTES AQUÁTICOS DA PARAÍBA':'Federação de Esportes Aquáticos da Paraíba','CLUBE DOS OFICIAIS DA PM/MG':'Clube dos Oficiais da PM/MG','NATAÇÃO RAIA CERTA/BA':'Natação Raia Certa/BA','MANTA NATAÇÃO E FORMAÇÃO AQUÁTICA':'Manta Natação e Formação Aquática','POLÍCIA CIVIL DO DISTRITO FEDERAL - PCDF':'Polícia Civil do Distrito Federal (PCDF)','PREFEITURA MUNICIPAL DE ILHABELA':'Prefeitura Municipal de Ilhabela','ASSOCIAÇÃO LEOPOLDINA JUVENIL':'Associação Leopoldina Juvenil','GRÊMIO NÁUTICO UNIÃO':'Grêmio Náutico União','EQUIPE DENER SILVEIRA/CLUBE OÁSIS':'Equipe Dener Silveira/Clube Oásis','CLUBE DE REGATAS DO FLAMENGO':'Clube de Regatas do Flamengo','CLUBE DO REMO':'Clube do Remo','MINAS TENIS CLUBE':'Minas Tênis Clube','TNT MASTERS SP':'TNT Masters SP','ACADEMIA DE NATAÇÃO ÁGUA VIDA':'Academia de Natação Água Vida','ASSOCIAÇÃO BRASILEIRA DE MASTERS DE NATAÇÃO':'Associação Brasileira de Masters de Natação (ABMN)','CLUBE DE ENGENHARIA DE GOIAS':'Clube de Engenharia de Goiás','CIA ATHLETICA/DF':'Cia Athletica/DF','SUPER POWER TEAM':'Super Power Team','TYM':'TYM','DKM SPORTS/PR':'DKM Sports/PR','NEW WAKE NATAÇÃO':'New Wake Natação','A3 SWIM TEAM CG/MS':'A3 Swim Team CG/MS','PRAIA CLUBE UBERLANDIA':'Praia Clube Uberlândia','AQUAMARINHO CENTRO DE TREINAMENTO AQUATICO':'Aquamarinho Centro de Treinamento Aquático','POLÍCIA MILITAR DO DISTRITO FEDERAL':'Polícia Militar do Distrito Federal','LIRA TENIS CLUBE':'Lira Tênis Clube','MINAS BRASILIA TENIS CLUBE':'Minas Brasília Tênis Clube','VICTOR SPIRITUS':'Victor Spiritus','ACADEMIA D STAK':'Academia D Stak','IATE CLUBE DE BRASILIA':'Iate Clube de Brasília'};
+function nomeEquipeExib(nome){ return EXIBICAO_EQUIPES[nome]||nome||''; }
+/* busca dentro do <select>: esconde o que não bate, sem trocar a escolha */
+function filtrarSelectEquipes(q,idSel){
+  const sel=document.getElementById(idSel||'cdEquipe'); if(!sel)return;
+  const t=normNome(q||'');
+  for(const o of sel.options){
+    if(!o.value){ o.hidden=false; continue; }
+    const cat=CATALOGO_EQUIPES.find(e=>e.nome===o.value);
+    const alvo=normNome(o.textContent+' '+o.value+' '+((cat&&cat.sigla)||''));
+    o.hidden=!!t&&alvo.indexOf(t)<0&&o.value!==sel.value;
+  }
+}
 const CATALOGO_EQUIPES=[
   {nome:'CLUBE PAINEIRAS DO MORUMBY',sigla:'PAINEIRAS'},
   {nome:'FABIOLA MOLINA & CIA LTDA NATAÇÃO',sigla:'FABIOLA MOLINA'},
@@ -1537,7 +1587,7 @@ const kTok=t=>`tok_${t}`;
 
 /* ---------- estado ---------- */
 const S={
-  vista:'entrada', perfilEscolhido:null, u:null, eq:null,
+  vista:'apresentacao', perfilEscolhido:null, u:null, eq:null,
   aba:'treinos', sub:null, treino:null, tridx:[], cidx:[], comp:null,
   provaSel:null, atletaSel:null, pro:null, elenco:[], libs:[],
   escrevendo:false, selMulti:[], filtroNivel:'todos'
@@ -1554,6 +1604,7 @@ function fotografia(){
     treinoId:S.treino?.id||null,compId:S.comp?.id||null};
 }
 function push(){
+  limparToastAoNavegar();
   const f=fotografia(),topo=S.pilha[S.pilha.length-1];
   if(topo&&JSON.stringify(topo)===JSON.stringify(f))return;
   S.pilha.push(f); if(S.pilha.length>50)S.pilha.shift();
@@ -1561,11 +1612,12 @@ function push(){
 }
 async function voltar(){
   if(document.getElementById('sheet').classList.contains('on'))return fecharSheet();
+  limparToastAoNavegar();
   _limparLaudo();
   const f=S.pilha.pop();
   if(!f){
     if(S.u)return toast('Você já está no início');
-    S.vista='entrada'; S.perfilEscolhido=null; return render();
+    S.vista='apresentacao'; S.perfilEscolhido=null; return render();
   }
   S.vista=f.vista; S.perfilEscolhido=f.perfil; S.aba=f.aba; S.sub=f.sub;
   S.atletaSel=f.atletaSel; S.provaSel=f.provaSel; S.editando=false;
@@ -1828,7 +1880,19 @@ function leituraParciais(p,dist){
 }
 let tT,_focoAntesSheet=null;
 function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('on');
+  _toastEm=Date.now();
   clearTimeout(tT);tT=setTimeout(()=>e.classList.remove('on'),4200)}
+/* ⚠️ O AVISO É DA TELA EM QUE NASCEU. Ele expirava sozinho, mas atravessava a
+   troca de tela: o “Informe nome e sobrenome” da etapa 2 continuava em cima
+   da etapa 3. Navegar apaga o aviso — exceto o que acabou de ser mostrado
+   pelo mesmo toque (“Competição apagada” seguido de voltar à lista), que é
+   justamente o que precisa ser lido na tela nova. */
+var _toastEm=0;
+function limparToastAoNavegar(){
+  if(Date.now()-_toastEm<400)return;
+  const e=document.getElementById('toast'); if(e)e.classList.remove('on');
+  clearTimeout(tT);
+}
 function sheet(html){
   const sh=document.getElementById('sheet'); _focoAntesSheet=document.activeElement;
   document.getElementById('sheetBody').innerHTML=html;
@@ -1851,6 +1915,15 @@ const val=id=>(document.getElementById(id)?.value||'').trim();
 /* ---------- telefone ---------- */
 const soDig=t=>(t||'').replace(/\D/g,'');
 function telValido(t){const d=soDig(t);return d.length>=10&&d.length<=13}
+/* ⚠️ DECISÃO DE 15/12: o WhatsApp é OPCIONAL para atleta e PRO e OBRIGATÓRIO
+   para técnico — é por ele que os atletas falam com o técnico. A regra mora
+   aqui e vale nas três validações do cadastro (etapa 2, com e sem Firebase);
+   antes a tela não dizia que era obrigatório e o app barrava mesmo assim.
+   Preenchido, precisa ser válido em qualquer perfil. */
+function telefoneObrigatorio(perfil){ return perfil==='tecnico'; }
+function telefoneCadastroOk(perfil,t){
+  return soDig(t).length?telValido(t):!telefoneObrigatorio(perfil);
+}
 function telWa(t){                       /* formato internacional para o link */
   let d=soDig(t); if(!d)return null;
   if(d.length<=11)d='55'+d;              /* assume Brasil quando vier só DDD + número */
@@ -2016,7 +2089,7 @@ async function cadastrarFB(dados){
   const id=idadeDe(nascimento);
   if(!nascimento||id==null||id>110)return toast('Data de nascimento inválida');
   if(id<IDADE_MINIMA)return toast(`O cadastro é para maiores de ${IDADE_MINIMA} anos. Menor de idade só com o responsável — fale com o administrador.`);
-  if(!telValido(telefone))return toast('Telefone inválido — use DDD + número');
+  if(!telefoneCadastroOk(perfil,telefone))return toast('Telefone inválido — use DDD + número');
   if(!senhaForte(senha))return toast('Use uma senha de 10 a 72 caracteres, com letras e números');
   if(senha!==senha2)return toast('As senhas não conferem');
 
@@ -2106,7 +2179,7 @@ async function cadastrar(dados){
   const id=idadeDe(nascimento);
   if(!nascimento||id==null||id>110)return toast('Data de nascimento inválida');
   if(id<IDADE_MINIMA)return toast(`O cadastro é para maiores de ${IDADE_MINIMA} anos. Menor de idade só com o responsável — fale com o administrador.`);
-  if(!telValido(telefone))return toast('Telefone inválido — use DDD + número');
+  if(!telefoneCadastroOk(perfil,telefone))return toast('Telefone inválido — use DDD + número');
   if(!senhaForte(senha))return toast('Use uma senha de 10 a 72 caracteres, com letras e números');
   if(senha!==senha2)return toast('As senhas não conferem');
   if(await DB.get(kUser(email)))return toast('Já existe conta com este e-mail');
@@ -2701,6 +2774,69 @@ async function guardarVersaoDoDia(){
 /* =====================================================================
    TELAS DE ENTRADA
    ===================================================================== */
+/* ⚠️ A APRESENTAÇÃO DESCREVE O QUE EXISTE, NÃO O QUE ESTÁ PLANEJADO. Cada
+   linha abaixo corresponde a uma aba que o perfil abre hoje (ver o `mapa` de
+   renderInterno). Quando a Saúde passar a ser de todos, a tabela muda junto —
+   antes disso ela continua marcada só no PRO. Preço não aparece: ainda não há
+   plano definido, e inventar valor seria pior que não ter a seção. */
+const LP_PERFIS=[
+  ['atleta','Atleta','Para quem nada por saúde ou lazer.',[
+    'Registrar os treinos de forma simples, no calendário',
+    'Ver as competições da equipe: programação, horário previsto e resultado',
+    'Receber os treinos do técnico, se você treina com um']],
+  ['pro','Atleta PRO','Para quem compete.',[
+    'Tudo o que o atleta tem',
+    'Todos os tempos e as marcas pessoais, prova a prova',
+    'Garmin: VFC, sono e prontidão, com o check-in do dia',
+    'Saúde e relatório de análise da sua evolução']],
+  ['tecnico','Técnico','Para quem comanda uma equipe.',[
+    'Equipe com aprovação de cada atleta',
+    'Treinos por nível, enviados para cada grupo',
+    'Competição: balizamento, cronometragem, pontos da equipe e relatório']]];
+const LP_COMPARA=[
+  ['Registro de treinos',1,1],['Competições da equipe',1,1],['Tempos e marcas pessoais',0,1],
+  ['Garmin (VFC, sono, prontidão)',0,1],['Saúde e check-in diário',0,1],['Relatório de análise',0,1]];
+function irCriarContaComo(k){ S.perfilEscolhido=k; S.pedePerfil=false; irCriarConta(); }
+/* ⚠️ OS LINKS LEGAIS APARECEM ANTES DE QUALQUER DADO SER PEDIDO. A
+   Privacidade só surgia na etapa 3 do cadastro — depois de nascimento,
+   WhatsApp e CPF já digitados. */
+/* ⚠️ ÍCONE DE INTERFACE SEGUE A COR DO TEXTO. O app desenha com símbolos
+   monocromáticos (≡ ▲ ★ ♡ ▤ ✓ ✕); os poucos emoji coloridos que sobravam em
+   botões (calendário, PDF, cadeado) mudavam de cor e de peso conforme o
+   celular e destoavam do tema escuro. Emoji que vem do TEXTO do técnico
+   (🔹Aquecimento) é conteúdo e continua. */
+const ICONE_CADEADO='<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-1px"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg>';
+function rodapePublico(){
+  return `<footer class="rodape-publico">
+    <a href="./privacidade.html" target="_blank" rel="noopener">Privacidade</a> ·
+    <a href="./termos.html" target="_blank" rel="noopener">Termos de uso</a></footer>`;
+}
+function telaApresentacao(){
+  return`
+  <div class="lp-hero">
+    <div class="brand grande">${APP_MARCA}</div>
+    <div class="eyebrow" style="margin-top:4px">prancheta digital de natação</div>
+    <h1>Treino, prova e equipe no mesmo lugar.</h1>
+    <p class="muted">Para quem nada por saúde, para quem compete e para quem treina uma equipe. Você registra, acompanha a evolução e, se tiver técnico, recebe os treinos dele aqui.</p>
+    <div class="grid2" style="margin-top:16px">
+      <button class="primary" onclick="push();S.vista='entrada';render();window.scrollTo(0,0)">Criar conta</button>
+      <button onclick="push();S.vista='login';render();window.scrollTo(0,0)">Já tenho conta</button>
+    </div>
+  </div>
+  <div class="eyebrow" style="margin:24px 0 8px">o que cada perfil faz</div>
+  ${LP_PERFIS.map(([k,t,d,itens])=>`<div class="card lp-perfil">
+    <h3>${t}</h3><div class="small muted">${d}</div>
+    <ul>${itens.map(i=>`<li>${i}</li>`).join('')}</ul>
+    <button class="ghost full" onclick="irCriarContaComo('${k}')">Criar conta ${k==='atleta'?'de atleta':(k==='pro'?'PRO':'de técnico')}</button>
+    ${k==='tecnico'?'<div class="xs muted" style="margin-top:6px">A conta de técnico passa pela aprovação do administrador.</div>':''}
+  </div>`).join('')}
+  <div class="eyebrow" style="margin:24px 0 8px">atleta ou atleta PRO</div>
+  <div class="card"><table class="compara">
+    <thead><tr><th></th><th class="c">Atleta</th><th class="c">PRO</th></tr></thead>
+    <tbody>${LP_COMPARA.map(([r,a,p])=>`<tr><td>${r}</td><td class="c">${a?'<span aria-label="sim">✓</span>':'<span class="muted" aria-label="não">—</span>'}</td><td class="c">${p?'<span aria-label="sim">✓</span>':'<span class="muted" aria-label="não">—</span>'}</td></tr>`).join('')}</tbody>
+  </table></div>
+  <div style="height:16px"></div>`;
+}
 function telaEntrada(){
   return`
   <div style="height:26px"></div>
@@ -2731,12 +2867,14 @@ function telaLogin(){
   <h1>Entrar</h1>
   <form class="card" onsubmit="event.preventDefault();autenticar(val('lgEmail'),val('lgSenha'))">
     <div class="field"><label for="lgEmail">E-mail</label>
-      <input id="lgEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="voce@email.com" required></div>
+      <input id="lgEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="seu@email.com" required></div>
     <div class="field"><label for="lgSenha">Senha</label>
       <input id="lgSenha" type="password" autocomplete="current-password" placeholder="sua senha" required></div>
     <button class="primary full" type="submit">Entrar</button>
     <button class="ghost full" type="button" style="margin-top:9px" onclick="pedirReset(val('lgEmail'))">Esqueci minha senha</button>
-    <div class="xs muted" style="margin-top:9px">Digite o e-mail antes de pedir a recuperação.</div>
+    ${/* era “Digite o e-mail antes de pedir a recuperação” — escrito como
+         erro, numa tela em que a pessoa ainda não tinha feito nada */''}
+    <div class="xs muted" style="margin-top:9px">Esqueceu a senha? Preencha o e-mail acima e toque em “Esqueci minha senha”.</div>
   </form>`;
 }
 
@@ -2754,10 +2892,15 @@ let TIPO='piscina', CAD_PASSO=1, CAD={}, CAD_ENVIANDO=false;
 function guardarCadastro(){
   const ids={cdEquipe:'equipe',cdNome:'nome',cdEmail:'email',cdNasc:'nascimento',cdTel:'telefone',cdCpf:'cpf',cdSenha:'senha',cdSenha2:'senha2'};
   Object.entries(ids).forEach(([id,k])=>{const el=document.getElementById(id);if(el)CAD[k]=el.value.trim()}); CAD.tipo=TIPO;
+  if(CAD.equipe==='__outra__'){ CAD.equipeOutra=true; CAD.equipeOutraNome=val('cdEquipeOutra'); CAD.equipe=CAD.equipeOutraNome; }
 }
 function passoCadastro(dir){
   guardarCadastro();
-  if(dir>0&&CAD_PASSO===1&&!CAD.equipe&&!CAD.semEquipe)return toast('Informe sua equipe ou escolha “Ainda não tenho equipe”');
+  /* ⚠️ O RÓTULO DIZ “OPCIONAL”, ENTÃO O BOTÃO NÃO PODE BARRAR. Antes, quem
+     tocava em Continuar sem escolher equipe levava um erro — o app pedia o que
+     a própria tela dizia não ser obrigatório. Sem equipe escolhida, a conta
+     segue sem equipe, e o resumo da etapa 3 mostra isso antes de criar. */
+  if(dir>0&&CAD_PASSO===1&&!CAD.equipe&&!CAD.semEquipe){ CAD.semEquipe=true; CAD.situacao='sem'; }
   if(dir>0&&CAD_PASSO===2){
     if(!CAD.nome||CAD.nome.split(/\s+/).length<2)return toast('Informe nome e sobrenome');
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(CAD.email||''))return toast('Informe um e-mail válido');
@@ -2767,9 +2910,11 @@ function passoCadastro(dir){
     CAD.sugEmail=null;
     const idade=idadeDe(CAD.nascimento);
     if(!CAD.nascimento||idade==null||idade<IDADE_MINIMA||idade>110)return toast(`Informe uma data de nascimento válida (idade entre ${IDADE_MINIMA} e 110 anos)`);
-    if(!telValido(CAD.telefone))return toast('Informe WhatsApp com DDD');
+    if(!telefoneCadastroOk(S.perfilEscolhido,CAD.telefone))return toast(telefoneObrigatorio(S.perfilEscolhido)
+      ?'Informe o WhatsApp com DDD':'Confira o WhatsApp (DDD + número) ou deixe em branco');
     if(['atleta','pro'].includes(S.perfilEscolhido)&&CAD.cpf&&!cpfValido(CAD.cpf))return toast('Confira o CPF ou deixe o campo vazio');
   }
+  limparToastAoNavegar();
   CAD_PASSO=Math.max(1,Math.min(3,CAD_PASSO+dir)); render(); window.scrollTo(0,0);
 }
 function usarEmailSugerido(){
@@ -2783,7 +2928,66 @@ function manterEmailDigitado(){
   passoCadastro(1);
 }
 function selSituacaoEquipe(v){
-  guardarCadastro(); CAD.semEquipe=v==='sem'; if(CAD.semEquipe)CAD.equipe=''; render();
+  guardarCadastro(); CAD.situacao=v; CAD.semEquipe=v==='sem'; if(CAD.semEquipe)CAD.equipe=''; render();
+}
+/* ⚠️ A AJUDA FALA COM QUEM ESTÁ SE CADASTRANDO. O texto único dizia “para
+   você receber treinos e tempos do seu técnico” — inclusive para o técnico,
+   que é quem manda. */
+function ajudaWhatsApp(p){
+  if(p==='tecnico')return `Para os seus atletas falarem com você, e para o app abrir o WhatsApp já endereçado quando você mandar treinos e tempos.`
+    +`<br><br>O número <b>não aparece publicamente</b> em lugar nenhum do app — só quem é da sua equipe enxerga.`;
+  return `Para o seu técnico mandar treinos e tempos direto no seu WhatsApp, se você treina com um.`
+    +`<br><br>O número <b>não aparece publicamente</b> em lugar nenhum do app — só o técnico da sua equipe enxerga.`;
+}
+/* ⚠️ O TÉCNICO DIGITAVA, O ATLETA ESCOLHIA — E O VÍNCULO DEPENDIA DE OS DOIS
+   ESCREVEREM IGUAL. A equipe nasce de `slug(nome)`, e o administrador cria a
+   equipe a partir do MESMO catálogo que o atleta usa. “A3 Swim Team” digitado
+   pelo técnico e “A3 SWIM TEAM CG/MS” escolhido pelo atleta eram duas equipes.
+   Agora o técnico escolhe do catálogo também. Se a equipe dele não está lá,
+   ele digita — e antes de aceitar um nome novo o app mostra as parecidas. O
+   nome novo segue para o administrador, que já aprova todo técnico. */
+function campoEquipeTecnico(opcoes){
+  return `<input id="cdEqBusca" type="search" autocomplete="off" placeholder="Buscar pelo nome ou sigla" oninput="filtrarSelectEquipes(this.value)" style="margin-bottom:6px">
+    <select id="cdEquipe" onchange="trocarEquipeTecnico(this.value)">
+      <option value="">— escolha a sua equipe —</option>
+      ${opcoes.map(e=>`<option value="${esc(e.nome)}" ${(!CAD.equipeOutra&&CAD.equipe===e.nome)?'selected':''}>${esc(nomeEquipeExib(e.nome))}</option>`).join('')}
+      <option value="__outra__" ${CAD.equipeOutra?'selected':''}>Minha equipe não está na lista</option>
+    </select>
+    ${CAD.equipeOutra?`<input id="cdEquipeOutra" value="${esc(CAD.equipeOutraNome||'')}" autocapitalize="words" placeholder="Nome oficial da equipe" style="margin-top:8px" oninput="sugerirEquipeCatalogo(this.value)">
+      <div id="cdEquipeSug"></div>
+      <div class="xs muted" style="margin-top:5px">O administrador confere o nome antes de criar a equipe — isso evita duas versões do mesmo clube.</div>`
+    :`<div class="xs muted" style="margin-top:5px">Escolha na lista. É a mesma que os seus atletas usam, e é isso que liga vocês.</div>`}`;
+}
+function trocarEquipeTecnico(v){
+  guardarCadastro(); CAD.equipeOutra=v==='__outra__';
+  if(!CAD.equipeOutra){ CAD.equipe=v; CAD.equipeOutraNome=''; }
+  render();
+}
+/* ⚠️ AS PARECIDAS SÃO AS QUE MAIS BATEM, NÃO TODAS AS QUE BATEM. Com “uma
+   palavra em comum”, digitar “a3 swim” trazia todo clube com “swim” no nome
+   — e a sugestão útil sumia no meio. Conta quantas palavras do que foi
+   digitado aparecem em cada equipe e fica só com as de pontuação máxima.
+   Palavra com número (“a3”) vale mesmo curta: é sigla, não preposição. */
+function equipesParecidas(txt){
+  const t=normNome(txt||''); if(t.length<2)return [];
+  const pal=[...new Set(t.split(/[^a-z0-9]+/).filter(w=>w.length>=3||/\d/.test(w)))];
+  if(!pal.length)return [];
+  const pont=CATALOGO_EQUIPES.map(e=>{
+    const n=normNome(nomeEquipeExib(e.nome)+' '+(e.sigla||''));
+    const ws=n.split(/[^a-z0-9]+/);
+    return {e,p:pal.filter(w=>ws.some(x=>x.indexOf(w)===0)).length};
+  }).filter(x=>x.p>0);
+  const max=Math.max(0,...pont.map(x=>x.p));
+  return pont.filter(x=>x.p===max).map(x=>x.e).slice(0,4);
+}
+function sugerirEquipeCatalogo(txt){
+  const el=document.getElementById('cdEquipeSug'); if(!el)return;
+  const l=equipesParecidas(txt);
+  el.innerHTML=l.length?`<div class="note" style="margin-top:8px"><b>Alguma destas é a sua?</b>
+    ${l.map(e=>`<button type="button" class="sm" style="margin:6px 6px 0 0" onclick='escolherEquipeSugerida(${JSON.stringify(e.nome)})'>${esc(nomeEquipeExib(e.nome))}</button>`).join('')}</div>`:'';
+}
+function escolherEquipeSugerida(nome){
+  guardarCadastro(); CAD.equipeOutra=false; CAD.equipeOutraNome=''; CAD.equipe=nome; render();
 }
 function telaCadastro(){
   const p=S.perfilEscolhido;
@@ -2792,36 +2996,29 @@ function telaCadastro(){
   /* No Firebase a lista operacional só pode ser lida depois que o Auth cria a
      conta. Antes disso o técnico usa entrada por nome; atletas usam o catálogo
      público embutido e podem ajustar equipe/técnico depois. */
-  const precisaLista=p==='tecnico'&&!FB;
-  if(precisaLista&&S.equipesDisp==null){carregarEquipesDisp().then(()=>render());}
-  const opcoesCatalogo=[...CATALOGO_EQUIPES].sort((a,b)=>a.nome.localeCompare(b.nome));
+  /* o técnico usa o mesmo catálogo embutido que o atleta, com ou sem Firebase
+     — ver campoEquipeTecnico */
+  const opcoesCatalogo=[...CATALOGO_EQUIPES].sort((a,b)=>nomeEquipeExib(a.nome).localeCompare(nomeEquipeExib(b.nome),'pt-BR'));
   const campoEquipe=atleta
-    ? `<select id="cdEquipe">
+    ? `<input id="cdEqBusca" type="search" autocomplete="off" placeholder="Buscar pelo nome ou sigla" oninput="filtrarSelectEquipes(this.value)" style="margin-bottom:6px">
+       <select id="cdEquipe">
          <option value="">— escolha sua equipe —</option>
-         ${opcoesCatalogo.map(e=>`<option value="${esc(e.nome)}" ${CAD.equipe===e.nome?'selected':''}>${esc(e.nome)}</option>`).join('')}
+         ${opcoesCatalogo.map(e=>`<option value="${esc(e.nome)}" ${CAD.equipe===e.nome?'selected':''}>${esc(nomeEquipeExib(e.nome))}</option>`).join('')}
        </select>
        <div class="xs muted" style="margin-top:5px">Opcional${info('Equipe no cadastro',
          `A equipe é opcional e <b>não precisa ter técnico</b> — ela é só a sua afiliação.`
          +`<br><br>Se a sua não estiver na lista, crie a conta sem equipe e registre-a depois. Nada se perde por começar sem.`)}</div>`
-    : !precisaLista
-    ? `<input id="cdEquipe" value="${esc(CAD.equipe||'')}" autocapitalize="words" placeholder="ex.: A3 Swim Team">
-       <div class="xs muted" style="margin-top:5px">${p==='tecnico'?'Digite o nome oficial da equipe. Se ela já existir, seu cadastro será vinculado a ela.':'Digite exatamente o nome informado pelo seu técnico.'}</div>`
-    : (S.equipesDisp==null
-        ? `<select id="cdEquipe" disabled><option>carregando equipes…</option></select>`
-        : (S.equipesDisp.length
-            ? `<input id="cdEquipe" value="${esc(CAD.equipe||'')}" list="listaEquipes" autocomplete="off" autocapitalize="characters" placeholder="digite para buscar sua equipe">
-               <datalist id="listaEquipes">${[...S.equipesDisp].sort((a,b)=>a.nome.localeCompare(b.nome)).map(e=>`<option value="${esc(e.nome)}"></option>`).join('')}</datalist>
-               <div class="xs muted" style="margin-top:5px">${p==='tecnico'?'Escolha a equipe que o desenvolvedor já criou (digite para buscar).':'Digite e escolha a mesma equipe do seu técnico.'}</div>`
-            : `<div class="note" style="border-color:var(--clock)">Nenhuma equipe disponível ainda${info('Sem equipes na lista',
-                `As equipes são criadas pelo administrador do app, não no cadastro — é o que impede alguém de inventar uma equipe e virar gestor sem revisão.`
-                +`<br><br>Peça ao administrador para criar a sua primeiro.`)}</div>`));
+    : campoEquipeTecnico(opcoesCatalogo);
   const escolhaEquipe=`<div class="field"><label>Qual é sua situação hoje?</label><div class="opt">
-      <button type="button" class="${!CAD.semEquipe?'on':''}" aria-pressed="${!CAD.semEquipe}" onclick="selSituacaoEquipe('com')">Tenho uma equipe</button>
-      <button type="button" class="${CAD.semEquipe?'on':''}" aria-pressed="${!!CAD.semEquipe}" onclick="selSituacaoEquipe('sem')">Ainda não tenho equipe</button>
+      ${/* ⚠️ NENHUMA OPÇÃO VEM MARCADA. “Tenho uma equipe” aparecia selecionado
+           só porque a outra não estava — e a tela afirmava uma coisa que a
+           pessoa não tinha dito. */''}
+      <button type="button" class="${CAD.situacao==='com'?'on':''}" aria-pressed="${CAD.situacao==='com'}" onclick="selSituacaoEquipe('com')">Tenho uma equipe</button>
+      <button type="button" class="${(CAD.situacao==='sem'||CAD.semEquipe)?'on':''}" aria-pressed="${!!(CAD.situacao==='sem'||CAD.semEquipe)}" onclick="selSituacaoEquipe('sem')">Ainda não tenho equipe</button>
     </div></div>`;
   const equipe=`${p==='pro'?`<div class="note ok" style="margin:0 0 12px"><b>Perfil competitivo.</b> Você terá acompanhamento diário, registro completo dos tempos, Garmin, histórico e relatório de análise. Equipe e técnico continuam opcionais.</div>`:''}${escolhaEquipe}${CAD.semEquipe?`<div class="note ok"><b>Tudo bem.</b> Equipe e técnico são opcionais. Depois de confirmar o e-mail, você já poderá registrar seus próprios treinos e escolher qualquer um dos dois quando quiser.</div>`:`<div class="field"><label for="cdEquipe">${atleta?'Equipe ou clube <span class="muted">(opcional)</span>':'Equipe'}</label>${campoEquipe}</div>`}`;
   const pessoal=`<div class="field"><label for="cdNome">Nome completo</label><input id="cdNome" value="${esc(CAD.nome||'')}" autocapitalize="words" autocomplete="name" placeholder="Nome e sobrenome"></div>
-    <div class="field"><label for="cdEmail">E-mail</label><input id="cdEmail" value="${esc(CAD.email||'')}" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="voce@email.com">
+    <div class="field"><label for="cdEmail">E-mail</label><input id="cdEmail" value="${esc(CAD.email||'')}" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="seu@email.com">
       ${CAD.sugEmail?`<div class="note" style="border-color:var(--clock);margin-top:8px">
         <b>Confira o e-mail.</b> É para ele que vai o link de confirmação — se estiver errado, a conta nasce sem dono.
         <div class="row" style="gap:6px;margin-top:8px">
@@ -2837,15 +3034,19 @@ function telaCadastro(){
          O `max` já barra no seletor do aparelho; a nota explica o porquê. */''}
     <div class="grid2">
       <div class="field"><label for="cdNasc">Data de nascimento</label><input id="cdNasc" value="${esc(CAD.nascimento||'')}" type="date" max="${dataMaxNascimento()}">
-        <div class="xs muted" style="margin-top:5px">O cadastro é para <b>maiores de ${IDADE_MINIMA} anos</b>. Menor de idade só com o responsável — fale com o administrador.</div></div>
-      <div class="field"><label for="cdTel">WhatsApp</label><input id="cdTel" value="${esc(CAD.telefone||'')}" type="tel" inputmode="tel" autocomplete="tel" placeholder="(67) 99999-9999">
-        <div class="xs muted" style="margin-top:5px">Não exibimos seu número${info('Para que serve o WhatsApp',
-          `Para você receber treinos e tempos do seu técnico.`
-          +`<br><br>O número <b>não aparece publicamente</b> em lugar nenhum do app — só o técnico da sua equipe enxerga.`)}</div></div>
+        <div class="xs muted" style="margin-top:5px">O cadastro é para <b>maiores de ${IDADE_MINIMA} anos</b>. Menor de idade só com o responsável — fale com o administrador.${info('Por que a data de nascimento',
+          `Para confirmar a idade mínima do cadastro e para calcular a sua faixa etária nas provas, que é por onde a natação master classifica e pontua.`
+          +`<br><br>A data não aparece publicamente.`)}</div></div>
+      <div class="field"><label for="cdTel">WhatsApp${telefoneObrigatorio(p)?'':' <span class="muted">(opcional)</span>'}</label><input id="cdTel" value="${esc(CAD.telefone||'')}" type="tel" inputmode="tel" autocomplete="tel" placeholder="(67) 99999-9999">
+        <div class="xs muted" style="margin-top:5px">Não exibimos seu número${info('Para que serve o WhatsApp',ajudaWhatsApp(p))}</div></div>
     </div>
-    ${atleta?`<div class="field"><label for="cdCpf">CPF <span class="muted">(opcional)</span></label><input id="cdCpf" value="${esc(CAD.cpf||'')}" inputmode="numeric" placeholder="000.000.000-00"></div>`:''}
+    ${atleta?`<div class="field"><label for="cdCpf">CPF <span class="muted">(opcional)</span></label><input id="cdCpf" value="${esc(CAD.cpf||'')}" inputmode="numeric" placeholder="000.000.000-00">
+      <div class="xs muted" style="margin-top:5px">Só se a sua equipe pediu${info('Por que o CPF',
+        `Para a sua equipe liberar o seu acesso sem precisar aprovar à mão: o técnico cadastra o CPF antes, e quando você cria a conta o app reconhece.`
+        +`<br><br>Sem equipe, ou se o técnico vai aprovar você pela lista, deixe em branco.`
+        +`<br><br>O técnico da sua equipe vê o número — é ele quem cadastra a liberação. Ele não aparece publicamente.`)}</div></div>`:''}
     ${p!=='tecnico'?`<div class="field"><label>Onde você compete</label><div class="opt"><button type="button" id="tpA" class="${TIPO==='piscina'?'on':''}" onclick="selTipo('piscina')">Piscina</button><button type="button" id="tpB" class="${TIPO==='aguas'?'on':''}" onclick="selTipo('aguas')">Águas abertas</button></div></div>`:''}`;
-  const confirmar=`<div class="cad-resumo"><b>${esc(CAD.nome||'Novo usuário')}</b><span>${esc(CAD.email||'')}</span><span>${CAD.semEquipe?'Sem equipe por enquanto':esc(CAD.equipe||'')} · ${titulo}</span></div>
+  const confirmar=`<div class="cad-resumo"><b>${esc(CAD.nome||'Novo usuário')}</b><span>${esc(CAD.email||'')}</span><span>${CAD.semEquipe?'Sem equipe por enquanto':esc(nomeEquipeExib(CAD.equipe||''))} · ${titulo}</span></div>
     <div class="grid2">
       <div class="field"><label for="cdSenha">Senha</label><input id="cdSenha" type="password" autocomplete="new-password" placeholder="10+ caracteres">
         <div class="xs muted" style="margin-top:5px">De 10 a 72 caracteres, com letras e números. Uma frase longa é uma boa opção.</div></div>
@@ -3498,9 +3699,60 @@ function _restauraCampos(foco){
 }
 /* limpa os rascunhos após salvar — chame depois de gravar um formulário */
 function limparRascunhos(){ _sujos.clear(); }
+/* ── ENDEREÇOS DAS TELAS PÚBLICAS ───────────────────────────────────────────
+   Decisão de 15/12: `#/entrar`, `#/criar-conta`, `#/criar-conta/pro`. O site
+   é estático (GitHub Pages): um caminho de verdade como /entrar daria 404 e
+   exigiria uma página de erro que redireciona — o que estraga a prévia do
+   link no WhatsApp. Com `#/` o servidor sempre entrega o app.
+
+   ⚠️ SÓ O QUE COMEÇA COM `#/` É ROTA. `#recuperar=…` (senha) e `#convite=…`
+   (grupo) já existiam e continuam intocados: a URL nunca é reescrita por cima
+   deles.
+
+   ⚠️ A URL ACOMPANHA A TELA COM replaceState, NÃO pushState. O “voltar” do
+   navegador já funciona pela pilha do app (`push()` grava uma entrada no
+   histórico a cada navegação); empilhar de novo aqui faria o voltar andar
+   duas casas.
+
+   ⚠️ A ROTA NÃO APAGA O CADASTRO EM ANDAMENTO. Voltar e avançar pelo
+   histórico não zera o que já foi digitado se a tela continua sendo o
+   cadastro do mesmo perfil. */
+const ROTAS_URL={'':'apresentacao','/':'apresentacao','/entrar':'login','/criar-conta':'entrada'};
+function hashDeRota(){ const h=location.hash||''; return (h===''||h.indexOf('#/')===0)?h.slice(1):null; }
+function vistaDaUrl(){
+  if(S.u)return false;
+  const r=hashDeRota(); if(r==null)return false;
+  const m=r.match(/^\/criar-conta\/(atleta|pro|tecnico)$/);
+  if(m){
+    if(!(S.vista==='cadastro'&&S.perfilEscolhido===m[1])){ S.perfilEscolhido=m[1]; CAD_PASSO=1; CAD={}; }
+    S.vista='cadastro'; return true;
+  }
+  const v=ROTAS_URL[r]; if(!v)return false;
+  S.vista=v; return true;
+}
+function urlDaVista(){
+  if(S.u)return null;
+  if(S.vista==='apresentacao')return '';
+  if(S.vista==='login')return '#/entrar';
+  if(S.vista==='entrada')return '#/criar-conta';
+  if(S.vista==='cadastro'&&S.perfilEscolhido)return '#/criar-conta/'+S.perfilEscolhido;
+  return null;   /* reset e verificação de e-mail não têm endereço próprio */
+}
+function sincronizarUrl(){
+  try{
+    const h=location.hash||'', base=location.pathname+location.search;
+    if(h&&h.indexOf('#/')!==0)return;           /* #recuperar= / #convite= */
+    if(S.u){ if(h)history.replaceState(history.state,'',base); return; }
+    const alvo=urlDaVista(); if(alvo==null||alvo===h)return;
+    history.replaceState(history.state,'',base+alvo);
+  }catch(_){}
+}
+try{ window.addEventListener('hashchange',()=>{ if(S.u)return; const h=location.hash||'';
+  if(h===urlDaVista())return; if(vistaDaUrl())render(); }); }catch(e){}
 function render(){
   const foco=_capturaFoco(), rota=_rotaAtual(), mudouDeTela=(rota!==_rota);
   renderInterno();
+  sincronizarUrl();
   _rota=rota;
   if(mudouDeTela)_sujos.clear(); else _restauraCampos(foco);
 }
@@ -3509,7 +3761,8 @@ function renderInterno(){
   document.body.classList.remove('t-escura'); document.body.style.background='';
   if(!S.u){
     hdr.classList.add('hide');nav.classList.add('hide');
-    app.innerHTML={entrada:telaEntrada,login:telaLogin,cadastro:telaCadastro,reset:telaReset,verificar:telaVerificarEmail}[S.vista]();
+    app.innerHTML={apresentacao:telaApresentacao,entrada:telaEntrada,login:telaLogin,cadastro:telaCadastro,reset:telaReset,verificar:telaVerificarEmail}[S.vista]()
+      +rodapePublico();
     return;
   }
   /* Só o técnico depende da aprovação administrativa. Atleta e PRO continuam
@@ -4267,7 +4520,7 @@ const cardTreinoAtleta=t=>(equipeTrancada()&&treinoDaEquipe(t))
   ? `<div class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0;opacity:.75">
       <div class="av">${brCurta(t.data).slice(0,2)}</div>
       <div class="grow"><b>Treino da equipe</b><div class="xs muted">${brData(t.data)} · aguardando liberação</div></div>
-      <span class="tag">🔒</span></div>`
+      <span class="tag" role="img" aria-label="trancado" title="aguardando liberação">${ICONE_CADEADO}</span></div>`
   : `<button class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0" onclick="abrirTreino('${t.id}')">
   <div class="av">${brCurta(t.data).slice(0,2)}</div>
   <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${(t.vol/1000).toFixed(1)}k</div></div>
@@ -4283,7 +4536,7 @@ function telaTreinosTec(){
     ${['todos',...NIVEIS].map(n=>`<button class="${S.filtroNivel===n?'on':''}" onclick="S.filtroNivel='${n}';render()">${n==='todos'?'Todos':n}</button>`).join('')}
   </div>
   <div class="row" style="gap:6px;margin-bottom:8px">
-    <button class="sm ${S.treinoView!=='lista'?'sel':'ghost'}" onclick="S.treinoView='cal';render()">📅 Calendário</button>
+    <button class="sm ${S.treinoView!=='lista'?'sel':'ghost'}" onclick="S.treinoView='cal';render()">▦ Calendário</button>
     <button class="sm ${S.treinoView==='lista'?'sel':'ghost'}" onclick="S.treinoView='lista';render()">☰ Lista</button>
   </div>
   ${lista.length?(S.treinoView==='lista'?grupoTreinos(lista,cardTreinoTec):calendarioTreinos(lista,cardTreinoTec,'novoTreinoDia')):`<div class="empty"><div class="big">Nenhum treino ainda</div>
@@ -4608,7 +4861,7 @@ function telaTreinoDetalhe(){
         :`A metragem está certa, mas o treino ficou num bloco só (${dv.secAntes} → ${dv.secDepois} seções) — isso atrapalha a parcial de 25 m e o relatório por seção.`}
       ${podeMexer?'Os tempos já lançados são preservados.<button class="sm primary full" style="margin-top:8px" onclick="recalcularMetragem()">Recalcular a metragem</button>'
                  :'Quem criou o treino pode recalcular.'}</div>`;})()}
-  ${(()=>{const u=urlSegura(t.pdf); return u?`<a class="btnlink" href="${u}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;margin:8px 0;padding:11px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink)">📄 Abrir treino em PDF</a>`
+  ${(()=>{const u=urlSegura(t.pdf); return u?`<a class="btnlink" href="${u}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;margin:8px 0;padding:11px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink)">Abrir treino em PDF ↗</a>`
     :(t.pdf?`<div class="note warn" style="margin:8px 0">Anexo ignorado: o formato do arquivo deste treino não é aceito (só PDF ou imagem).</div>`:'');})()}
   ${at?(function(){const fz=treinoFeito(t,at.id),s=sessaoDoTreino(t,at.id);return`<div class="card tight" style="margin-top:8px">
     <div class="row"><span class="grow"><b>${fz?'Treino feito':'Marcar como feito'}</b><div class="xs muted">${fz?'consolidado no relatório de performance':'marque quando terminar — só então entra no relatório'}</div></span>
@@ -5511,7 +5764,7 @@ function telaTreinosAtleta(){
        junto a única porta para ver o que o relógio mediu — e quem acabou de
        conectar o Garmin ainda não tem treino nenhum lançado. */''}
   ${(lista.length||(podeVerSaude()&&((S.pro&&S.pro.garmin)||[]).length))?`<div class="row" style="gap:6px;margin-bottom:8px">
-    <button class="sm ${S.treinoView!=='lista'?'sel':'ghost'}" onclick="S.treinoView='cal';render()">📅 Calendário</button>
+    <button class="sm ${S.treinoView!=='lista'?'sel':'ghost'}" onclick="S.treinoView='cal';render()">▦ Calendário</button>
     <button class="sm ${S.treinoView==='lista'?'sel':'ghost'}" onclick="S.treinoView='lista';render()">☰ Lista</button>
   </div>
   ${S.treinoView==='lista'?grupoTreinos(lista,cardFn):calendarioTreinos(lista,cardFn,'abrirTreinoExtra',podeVerSaude())}`:
@@ -6779,6 +7032,156 @@ teste('equipe','só o técnico da própria equipe ou o administrador mexem na lo
     await salvarLogoEquipe({files:[f],value:''},'outra-equipe');
     a.ok(dito.some(m=>/técnico da equipe/.test(m)),'e ouve o motivo, em vez de nada acontecer');
   } finally { window.toast=toastReal; S.u=bk[0]; S.gestao=bk[1]; S.adminOrig=bk[2]; }});
+teste('cadastro','o aviso não atravessa a troca de tela, mas sobrevive ao próprio toque',async a=>{
+  const e=document.getElementById('toast');
+  toast('aviso da tela anterior');
+  limparToastAoNavegar();
+  a.ok(e.classList.contains('on'),'mostrado e navegado no mesmo toque: continua, para ser lido');
+  await new Promise(r=>setTimeout(r,450));
+  limparToastAoNavegar();
+  a.ok(!e.classList.contains('on'),'navegar depois apaga o aviso da tela anterior');
+  a.ok(!/Digite o e-mail antes/.test(telaLogin()),'o login não abre com frase de erro');
+});
+teste('cadastro','WhatsApp opcional para atleta e PRO, obrigatório para técnico',a=>{
+  a.ok(telefoneCadastroOk('atleta',''),'atleta em branco passa');
+  a.ok(telefoneCadastroOk('pro',''),'PRO em branco passa');
+  a.ok(!telefoneCadastroOk('tecnico',''),'técnico em branco não passa');
+  a.ok(!telefoneCadastroOk('atleta','123'),'preenchido errado não passa em perfil nenhum');
+  a.ok(telefoneCadastroOk('tecnico','(67) 99999-9999'),'preenchido certo passa');
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
+  try{
+    S.u=null; S.vista='cadastro'; CAD={}; CAD_PASSO=2;
+    S.perfilEscolhido='atleta'; render();
+    a.ok(/WhatsApp <span class="muted">\(opcional\)/.test(document.getElementById('app').innerHTML),'o rótulo do atleta diz opcional');
+    S.perfilEscolhido='tecnico'; render();
+    a.ok(!/WhatsApp <span class="muted">\(opcional\)/.test(document.getElementById('app').innerHTML),'o do técnico não diz');
+  } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
+teste('cadastro','a ajuda do WhatsApp fala com o perfil que está se cadastrando',a=>{
+  a.ok(/seus atletas/.test(ajudaWhatsApp('tecnico')),'técnico lê sobre os atletas dele');
+  a.ok(!/do seu técnico/.test(ajudaWhatsApp('tecnico')),'e não sobre “o seu técnico”');
+  a.ok(/seu técnico/.test(ajudaWhatsApp('atleta'))&&/seu técnico/.test(ajudaWhatsApp('pro')),'atleta e PRO leem sobre o técnico deles');
+});
+teste('cadastro','a lista de equipes mostra nomes legíveis e grava o nome da ABMN',a=>{
+  a.eq(Object.keys(EXIBICAO_EQUIPES).length,CATALOGO_EQUIPES.length,'toda equipe do catálogo tem nome de exibição');
+  a.ok(CATALOGO_EQUIPES.every(e=>EXIBICAO_EQUIPES[e.nome]),'e nenhuma ficou de fora por grafia diferente');
+  a.eq(nomeEquipeExib('GREMIO NAUTICO GAUCHO'),'Grêmio Náutico Gaúcho','acento e caixa corrigidos');
+  a.eq(nomeEquipeExib('A3 SWIM TEAM CG/MS'),'A3 Swim Team CG/MS','sigla continua sigla');
+  a.eq(nomeEquipeExib('EQUIPE FORA DO CATALOGO'),'EQUIPE FORA DO CATALOGO','fora do catálogo, fica como veio');
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
+  try{
+    S.u=null; S.vista='cadastro'; S.perfilEscolhido='atleta'; CAD={}; CAD_PASSO=1; render();
+    const sel=document.getElementById('cdEquipe');
+    const o=[...sel.options].find(x=>x.value==='A3 SWIM TEAM CG/MS');
+    a.eq(o&&o.textContent,'A3 Swim Team CG/MS','a pessoa lê o nome legível');
+    a.ok(o&&o.value==='A3 SWIM TEAM CG/MS','e o valor gravado é o da ABMN — a chave da equipe não muda');
+    filtrarSelectEquipes('gaucho');
+    const vis=[...sel.options].filter(x=>x.value&&!x.hidden).map(x=>x.value);
+    a.eq(vis.join(),'GREMIO NAUTICO GAUCHO','a busca acha sem acento e sem caixa');
+    filtrarSelectEquipes('PAINEIRAS');
+    a.ok([...sel.options].some(x=>x.value==='CLUBE PAINEIRAS DO MORUMBY'&&!x.hidden),'e acha pela sigla');
+  } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
+teste('cadastro','técnico escolhe a equipe do mesmo catálogo do atleta',a=>{
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
+  try{
+    S.u=null; S.vista='cadastro'; S.perfilEscolhido='tecnico'; CAD={}; CAD_PASSO=1; render();
+    const sel=document.getElementById('cdEquipe');
+    a.eq(sel&&sel.tagName,'SELECT','é uma lista, não um campo de texto livre');
+    a.ok([...sel.options].some(o=>o.value==='A3 SWIM TEAM CG/MS'),'com as equipes do catálogo');
+    sel.value='A3 SWIM TEAM CG/MS'; guardarCadastro();
+    a.eq(CAD.equipe,'A3 SWIM TEAM CG/MS','grava o MESMO nome que o atleta grava — mesma chave');
+    trocarEquipeTecnico('__outra__');
+    a.ok(document.getElementById('cdEquipeOutra'),'quem não acha a equipe pode digitar');
+    a.eq(equipesParecidas('a3 swim').map(e=>e.nome).join(),'A3 SWIM TEAM CG/MS','e o app sugere a parecida antes de aceitar um nome novo');
+    a.eq(equipesParecidas('Gremio Nautico').length,2,'acha as duas do Grêmio Náutico');
+    document.getElementById('cdEquipeOutra').value='Equipe Nova Teste'; guardarCadastro();
+    a.eq(CAD.equipe,'Equipe Nova Teste','o nome digitado é o que segue');
+    escolherEquipeSugerida('TNT MASTERS SP');
+    a.eq(CAD.equipe,'TNT MASTERS SP','tocar na sugestão troca para a equipe do catálogo');
+    a.ok(!CAD.equipeOutra,'e sai do modo “não está na lista”');
+  } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
+teste('cadastro','as telas públicas não têm texto de exemplo sem acento',a=>{
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
+  try{
+    S.u=null; CAD={};
+    const telas=[telaEntrada(),telaLogin()];
+    for(const p of ['atleta','pro','tecnico'])for(const k of [1,2,3]){ S.perfilEscolhido=p; CAD_PASSO=k; telas.push(telaCadastro()); }
+    const h=telas.join(' ');
+    a.ok(!/voce@|\bvoce\b/i.test(h),'nada de “voce”');
+    a.ok(/placeholder="seu@email\.com"/.test(h),'o e-mail de exemplo é seu@email.com');
+  } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; }
+});
+teste('cadastro','a apresentação mostra os três perfis, compara atleta e PRO, e não inventa preço',a=>{
+  const h=telaApresentacao();
+  a.ok(/Criar conta/.test(h)&&/Já tenho conta/.test(h),'as duas portas de entrada');
+  a.ok(/Atleta PRO/.test(h)&&/Técnico/.test(h),'os três perfis');
+  a.ok(/class="compara"/.test(h),'a comparação atleta × PRO');
+  a.ok(!/R\$|\/mês|grátis|gratuito/i.test(h),'nenhum preço nem promessa de gratuidade');
+  const bk=[S.vista,S.u,S.perfilEscolhido,CAD,CAD_PASSO];
+  try{
+    S.u=null; S.vista='apresentacao'; render();
+    a.ok(/o que cada perfil faz/.test(document.getElementById('app').innerHTML),'é a tela que quem chega sem conta vê');
+    irCriarContaComo('pro');
+    a.eq(S.vista,'cadastro','o botão do card leva direto ao cadastro');
+    a.eq(S.perfilEscolhido,'pro','já com o perfil escolhido');
+  } finally { [S.vista,S.u,S.perfilEscolhido]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
+teste('cadastro','toda tela pública mostra Privacidade e Termos, e cada dado sensível diz por quê',a=>{
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
+  try{
+    S.u=null; CAD={};
+    for(const v of ['apresentacao','entrada','login','cadastro']){
+      S.vista=v; S.perfilEscolhido='atleta'; CAD_PASSO=1; render();
+      const h=document.getElementById('app').innerHTML;
+      a.ok(/privacidade\.html/.test(h)&&/termos\.html/.test(h),'“'+v+'” tem os dois links');
+    }
+    S.vista='cadastro'; S.perfilEscolhido='atleta'; CAD_PASSO=2; render();
+    const h=document.getElementById('app').innerHTML;
+    a.ok(/Por que a data de nascimento/.test(h),'nascimento explica por quê');
+    a.ok(/Por que o CPF/.test(h),'CPF explica por quê');
+    a.ok(/Para que serve o WhatsApp/.test(h),'WhatsApp explica por quê');
+  } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
+teste('cadastro','cada tela pública tem endereço, e o endereço abre a tela',a=>{
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO,location.pathname+location.search+location.hash];
+  const ir=h=>history.replaceState(history.state,'',location.pathname+location.search+h);
+  try{
+    S.u=null;
+    ir('#/entrar'); a.ok(vistaDaUrl(),'reconhece #/entrar'); a.eq(S.vista,'login','abre o login');
+    ir('#/criar-conta'); vistaDaUrl(); a.eq(S.vista,'entrada','#/criar-conta abre a escolha de perfil');
+    ir('#/criar-conta/pro'); vistaDaUrl(); a.eq(S.vista+'/'+S.perfilEscolhido,'cadastro/pro','e com perfil vai direto ao cadastro');
+    CAD={nome:'Já Digitado'}; CAD_PASSO=2; vistaDaUrl();
+    a.eq(CAD.nome,'Já Digitado','voltar ao mesmo endereço não apaga o cadastro em andamento');
+    a.eq(CAD_PASSO,2,'nem a etapa');
+    ir('#/qualquer-coisa'); a.ok(!vistaDaUrl(),'endereço desconhecido não muda a tela');
+    S.vista='login'; ir(''); sincronizarUrl(); a.eq(location.hash,'#/entrar','a URL acompanha a tela');
+    S.vista='apresentacao'; sincronizarUrl(); a.eq(location.hash,'','a apresentação fica sem hash');
+    ir('#recuperar=abc123'); S.vista='login'; sincronizarUrl();
+    a.eq(location.hash,'#recuperar=abc123','o link de redefinir senha não é sobrescrito');
+    ir('#convite='+'a'.repeat(64)); sincronizarUrl();
+    a.ok(/^#convite=/.test(location.hash),'nem o de convite');
+    a.ok(!vistaDaUrl(),'e nenhum dos dois é lido como rota');
+  } finally { history.replaceState(history.state,'',bk[5]); [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
+teste('cadastro','a interface não usa emoji colorido como ícone',a=>{
+  const fonte=[...document.scripts].filter(x=>!x.src).map(x=>x.textContent).join('\n');
+  a.ok(!/\u{1F4C5}|\u{1F4C4}|\u{1F512}/u.test(fonte),'nada de calendário, PDF ou cadeado coloridos');
+  a.ok(/<svg[^>]*>.*currentColor/.test(ICONE_CADEADO),'o cadeado segue a cor do texto');
+});
+teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
+  try{
+    S.u=null; S.vista='cadastro'; S.perfilEscolhido='atleta'; CAD={}; CAD_PASSO=1; render();
+    const h=document.getElementById('app').innerHTML;
+    a.ok(!/class="on"[^>]*>Tenho uma equipe/.test(h),'“Tenho uma equipe” não vem selecionado');
+    a.ok(!/class="on"[^>]*>Ainda não tenho/.test(h),'nem “Ainda não tenho”');
+    passoCadastro(1);
+    a.eq(CAD_PASSO,2,'Continuar sem escolher avança para a etapa 2');
+    a.ok(CAD.semEquipe,'e a conta segue sem equipe');
+  } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
 teste('competição compartilhada','o id nasce do conteúdo: mesmo PDF, mesmo documento',a=>{
   const r={comp:{de:'2026-12-13',ate:'2026-12-13',local:'São Paulo'},provas:[
     {codigo:'1',tipo:'ind',dist:50,estilo:'livre',sexo:'F',data:'2026-12-13',inscritos:[]},
@@ -23239,12 +23642,13 @@ registrarTestesInicioGrupos();
         const u=await DB.get(kUser(em));
         if(u&&u.ativo!==false){if(u.confirmacaoEmail?.status!=='confirmado'){u.confirmacaoEmail={status:'confirmado',atualizadoEm:Date.now(),erro:null};await DB.set(kUser(em),u)}await entrarSessao(u);return}
       }
-      if(!S.u){S.vista='entrada';render()}
+      if(!S.u){ if(!vistaDaUrl())S.vista='apresentacao'; render(); }
     });
     return;
   }
   const s=await DB.get('sessao',false);
   if(s&&s.email){const u=await DB.get(kUser(s.email)); if(u&&u.ativo!==false){await entrarSessao(u);return}}
+  vistaDaUrl();
   render();
 })();
 </script>
