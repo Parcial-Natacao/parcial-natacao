@@ -1008,6 +1008,25 @@ function ehAdmin(){ return !!(S.u&&ADMIN_EMAILS.includes((S.u.email||'').toLower
 function ehDev(){ return ehAdmin(); }
 /* Catálogo de equipes (IV Troféu Brasil Masters — ABMN). O desenvolvedor escolhe
    daqui para criar; pode também digitar uma equipe fora da lista. */
+/* ⚠️ O NOME DO CATÁLOGO É CHAVE, A EXIBIÇÃO É OUTRA COISA. O catálogo veio em
+   caixa alta do resultado da ABMN, com acento faltando em metade dos nomes
+   (“GREMIO NAUTICO GAUCHO” ao lado de “GRÊMIO NÁUTICO UNIÃO”). Corrigir na
+   fonte mudaria `slug(nome)` — e a equipe nasce como eq_<slug>: a A3 e a TNT
+   perderiam o vínculo com tudo o que já têm. Então o valor gravado continua
+   o da ABMN, e só o que a pessoa LÊ passa por aqui. */
+const EXIBICAO_EQUIPES={"MOVIMENTO'S SWIM TEAM":"Movimento's Swim Team",'CLUBE PAINEIRAS DO MORUMBY':'Clube Paineiras do Morumby','FABIOLA MOLINA & CIA LTDA NATAÇÃO':'Fabíola Molina & Cia Ltda Natação','GREMIO NAUTICO GAUCHO':'Grêmio Náutico Gaúcho','GRÊMIO VILA OLÍMPICA PARAHYBA':'Grêmio Vila Olímpica Parahyba','LIMEIRA MASTER-NC/ALMAN':'Limeira Master-NC/Alman','TIJUCA TENIS CLUBE':'Tijuca Tênis Clube','UNIVERSIDADE DE BRASÍLIA':'Universidade de Brasília','VINHAS NATAÇÃO':'Vinhas Natação','ASSEMBLEIA PARAENSE':'Assembleia Paraense','AQUATICA M3':'Aquática M3','CLUBE MILITAR/RJ':'Clube Militar/RJ','CLUBE DE TENIS DE CATANDUVA':'Clube de Tênis de Catanduva','CLUBE DE CAMPO DE PIRACICABA':'Clube de Campo de Piracicaba','CLUBE CAMPESTRE PREF. MUN. VARGINHA':'Clube Campestre Pref. Mun. Varginha','FÁBRICA DE NADADORES':'Fábrica de Nadadores','CHIORO SWIM':'Chioro Swim','AQUARIUS/GREGOR MENDEL':'Aquarius/Gregor Mendel','CLUBE CAMPESTRE DE RIO VERDE':'Clube Campestre de Rio Verde','CLUBE CURITIBANO':'Clube Curitibano','BARDI SWIMMING TEAM':'Bardi Swimming Team','CIRCULO MILITAR DE FORTALEZA':'Círculo Militar de Fortaleza','FEDERAÇÃO DE ESPORTES AQUÁTICOS DA PARAÍBA':'Federação de Esportes Aquáticos da Paraíba','CLUBE DOS OFICIAIS DA PM/MG':'Clube dos Oficiais da PM/MG','NATAÇÃO RAIA CERTA/BA':'Natação Raia Certa/BA','MANTA NATAÇÃO E FORMAÇÃO AQUÁTICA':'Manta Natação e Formação Aquática','POLÍCIA CIVIL DO DISTRITO FEDERAL - PCDF':'Polícia Civil do Distrito Federal (PCDF)','PREFEITURA MUNICIPAL DE ILHABELA':'Prefeitura Municipal de Ilhabela','ASSOCIAÇÃO LEOPOLDINA JUVENIL':'Associação Leopoldina Juvenil','GRÊMIO NÁUTICO UNIÃO':'Grêmio Náutico União','EQUIPE DENER SILVEIRA/CLUBE OÁSIS':'Equipe Dener Silveira/Clube Oásis','CLUBE DE REGATAS DO FLAMENGO':'Clube de Regatas do Flamengo','CLUBE DO REMO':'Clube do Remo','MINAS TENIS CLUBE':'Minas Tênis Clube','TNT MASTERS SP':'TNT Masters SP','ACADEMIA DE NATAÇÃO ÁGUA VIDA':'Academia de Natação Água Vida','ASSOCIAÇÃO BRASILEIRA DE MASTERS DE NATAÇÃO':'Associação Brasileira de Masters de Natação (ABMN)','CLUBE DE ENGENHARIA DE GOIAS':'Clube de Engenharia de Goiás','CIA ATHLETICA/DF':'Cia Athletica/DF','SUPER POWER TEAM':'Super Power Team','TYM':'TYM','DKM SPORTS/PR':'DKM Sports/PR','NEW WAKE NATAÇÃO':'New Wake Natação','A3 SWIM TEAM CG/MS':'A3 Swim Team CG/MS','PRAIA CLUBE UBERLANDIA':'Praia Clube Uberlândia','AQUAMARINHO CENTRO DE TREINAMENTO AQUATICO':'Aquamarinho Centro de Treinamento Aquático','POLÍCIA MILITAR DO DISTRITO FEDERAL':'Polícia Militar do Distrito Federal','LIRA TENIS CLUBE':'Lira Tênis Clube','MINAS BRASILIA TENIS CLUBE':'Minas Brasília Tênis Clube','VICTOR SPIRITUS':'Victor Spiritus','ACADEMIA D STAK':'Academia D Stak','IATE CLUBE DE BRASILIA':'Iate Clube de Brasília'};
+function nomeEquipeExib(nome){ return EXIBICAO_EQUIPES[nome]||nome||''; }
+/* busca dentro do <select>: esconde o que não bate, sem trocar a escolha */
+function filtrarSelectEquipes(q,idSel){
+  const sel=document.getElementById(idSel||'cdEquipe'); if(!sel)return;
+  const t=normNome(q||'');
+  for(const o of sel.options){
+    if(!o.value){ o.hidden=false; continue; }
+    const cat=CATALOGO_EQUIPES.find(e=>e.nome===o.value);
+    const alvo=normNome(o.textContent+' '+o.value+' '+((cat&&cat.sigla)||''));
+    o.hidden=!!t&&alvo.indexOf(t)<0&&o.value!==sel.value;
+  }
+}
 const CATALOGO_EQUIPES=[
   {nome:'CLUBE PAINEIRAS DO MORUMBY',sigla:'PAINEIRAS'},
   {nome:'FABIOLA MOLINA & CIA LTDA NATAÇÃO',sigla:'FABIOLA MOLINA'},
@@ -2837,11 +2856,12 @@ function telaCadastro(){
      público embutido e podem ajustar equipe/técnico depois. */
   const precisaLista=p==='tecnico'&&!FB;
   if(precisaLista&&S.equipesDisp==null){carregarEquipesDisp().then(()=>render());}
-  const opcoesCatalogo=[...CATALOGO_EQUIPES].sort((a,b)=>a.nome.localeCompare(b.nome));
+  const opcoesCatalogo=[...CATALOGO_EQUIPES].sort((a,b)=>nomeEquipeExib(a.nome).localeCompare(nomeEquipeExib(b.nome),'pt-BR'));
   const campoEquipe=atleta
-    ? `<select id="cdEquipe">
+    ? `<input id="cdEqBusca" type="search" autocomplete="off" placeholder="Buscar pelo nome ou sigla" oninput="filtrarSelectEquipes(this.value)" style="margin-bottom:6px">
+       <select id="cdEquipe">
          <option value="">— escolha sua equipe —</option>
-         ${opcoesCatalogo.map(e=>`<option value="${esc(e.nome)}" ${CAD.equipe===e.nome?'selected':''}>${esc(e.nome)}</option>`).join('')}
+         ${opcoesCatalogo.map(e=>`<option value="${esc(e.nome)}" ${CAD.equipe===e.nome?'selected':''}>${esc(nomeEquipeExib(e.nome))}</option>`).join('')}
        </select>
        <div class="xs muted" style="margin-top:5px">Opcional${info('Equipe no cadastro',
          `A equipe é opcional e <b>não precisa ter técnico</b> — ela é só a sua afiliação.`
@@ -2889,7 +2909,7 @@ function telaCadastro(){
     </div>
     ${atleta?`<div class="field"><label for="cdCpf">CPF <span class="muted">(opcional)</span></label><input id="cdCpf" value="${esc(CAD.cpf||'')}" inputmode="numeric" placeholder="000.000.000-00"></div>`:''}
     ${p!=='tecnico'?`<div class="field"><label>Onde você compete</label><div class="opt"><button type="button" id="tpA" class="${TIPO==='piscina'?'on':''}" onclick="selTipo('piscina')">Piscina</button><button type="button" id="tpB" class="${TIPO==='aguas'?'on':''}" onclick="selTipo('aguas')">Águas abertas</button></div></div>`:''}`;
-  const confirmar=`<div class="cad-resumo"><b>${esc(CAD.nome||'Novo usuário')}</b><span>${esc(CAD.email||'')}</span><span>${CAD.semEquipe?'Sem equipe por enquanto':esc(CAD.equipe||'')} · ${titulo}</span></div>
+  const confirmar=`<div class="cad-resumo"><b>${esc(CAD.nome||'Novo usuário')}</b><span>${esc(CAD.email||'')}</span><span>${CAD.semEquipe?'Sem equipe por enquanto':esc(nomeEquipeExib(CAD.equipe||''))} · ${titulo}</span></div>
     <div class="grid2">
       <div class="field"><label for="cdSenha">Senha</label><input id="cdSenha" type="password" autocomplete="new-password" placeholder="10+ caracteres">
         <div class="xs muted" style="margin-top:5px">De 10 a 72 caracteres, com letras e números. Uma frase longa é uma boa opção.</div></div>
@@ -6852,6 +6872,26 @@ teste('cadastro','a ajuda do WhatsApp fala com o perfil que está se cadastrando
   a.ok(/seus atletas/.test(ajudaWhatsApp('tecnico')),'técnico lê sobre os atletas dele');
   a.ok(!/do seu técnico/.test(ajudaWhatsApp('tecnico')),'e não sobre “o seu técnico”');
   a.ok(/seu técnico/.test(ajudaWhatsApp('atleta'))&&/seu técnico/.test(ajudaWhatsApp('pro')),'atleta e PRO leem sobre o técnico deles');
+});
+teste('cadastro','a lista de equipes mostra nomes legíveis e grava o nome da ABMN',a=>{
+  a.eq(Object.keys(EXIBICAO_EQUIPES).length,CATALOGO_EQUIPES.length,'toda equipe do catálogo tem nome de exibição');
+  a.ok(CATALOGO_EQUIPES.every(e=>EXIBICAO_EQUIPES[e.nome]),'e nenhuma ficou de fora por grafia diferente');
+  a.eq(nomeEquipeExib('GREMIO NAUTICO GAUCHO'),'Grêmio Náutico Gaúcho','acento e caixa corrigidos');
+  a.eq(nomeEquipeExib('A3 SWIM TEAM CG/MS'),'A3 Swim Team CG/MS','sigla continua sigla');
+  a.eq(nomeEquipeExib('EQUIPE FORA DO CATALOGO'),'EQUIPE FORA DO CATALOGO','fora do catálogo, fica como veio');
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
+  try{
+    S.u=null; S.vista='cadastro'; S.perfilEscolhido='atleta'; CAD={}; CAD_PASSO=1; render();
+    const sel=document.getElementById('cdEquipe');
+    const o=[...sel.options].find(x=>x.value==='A3 SWIM TEAM CG/MS');
+    a.eq(o&&o.textContent,'A3 Swim Team CG/MS','a pessoa lê o nome legível');
+    a.ok(o&&o.value==='A3 SWIM TEAM CG/MS','e o valor gravado é o da ABMN — a chave da equipe não muda');
+    filtrarSelectEquipes('gaucho');
+    const vis=[...sel.options].filter(x=>x.value&&!x.hidden).map(x=>x.value);
+    a.eq(vis.join(),'GREMIO NAUTICO GAUCHO','a busca acha sem acento e sem caixa');
+    filtrarSelectEquipes('PAINEIRAS');
+    a.ok([...sel.options].some(x=>x.value==='CLUBE PAINEIRAS DO MORUMBY'&&!x.hidden),'e acha pela sigla');
+  } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
 });
 teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
   const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
