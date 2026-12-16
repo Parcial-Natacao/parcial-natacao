@@ -176,9 +176,12 @@ Resumo diário e atividade não têm a mesma natureza, e a regra reflete isso.
                              "kcal": "<campo>", "fcMax": "<campo>", "swolf": "<campo>" } } }
 ```
 
-`kcal`, `fcMax` e `swolf` são opcionais: o campo só entra se a regra existir.
-Eles aparecem, somente leitura, no formulário do treino de piscina (FC média,
-FC máxima, calorias, SWOLF médio). O nome de cada campo é o que o resumo de
+`kcal` e `fcMax` são opcionais: o campo só entra se a regra existir (ambas
+ativas desde 16/12/2026). Eles aparecem, somente leitura, no formulário do
+treino de piscina (FC média, FC máxima, calorias). ⚠️ O resumo de atividade
+da Activity API NÃO tem SWOLF: a chave `swolf` existe no código, mas não há
+campo do fabricante para ela, e o app não mostra SWOLF. Para incluir uma regra,
+use `conexoesMapaCampo` (ver o comentário da função). O nome de cada campo é o que o resumo de
 atividade do fabricante usa; confira no próprio push antes de pôr no mapa —
 um nome errado não dá erro, só deixa o campo vazio. ⚠️ Depois de mudar o
 `conexoes.gs`, cole a versão nova no editor do Apps Script e publique de novo.
