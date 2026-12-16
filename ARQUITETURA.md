@@ -26,6 +26,13 @@ performance" (Performance Score / Readiness / correlações etc.).
   técnico. O administrador global é um papel separado, validado pelo e-mail do
   token do Firebase.
 
+**Cadastro e avisos.** Equipes → Cadastros consulta os perfis `u_`, ordena
+por data de cadastro e mostra confirmação do e-mail e situação do vínculo.
+O Apps Script existente resume as contas novas em um e-mail ao administrador,
+usando o `createTime` do Firestore como marco entre execuções. Os pedidos de
+aprovação continuam com fila própria. A instalação ou atualização do
+gatilho é independente do GitHub Pages. Ver [Avisos de cadastro](backend/NOTIFICACOES.md).
+
 ## 2. Chaves do Firestore (coleção `kv`)
 
 ### Extensões de início e grupos privados

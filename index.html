@@ -882,8 +882,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.2"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.2"></script>
+<script src="./persistencia-segura.js?v=v2.25.4"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.4"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -904,7 +904,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.2';
+const VER='v2.25.4';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -2231,6 +2231,7 @@ async function entrarSessao(u){
   S.vista='app'; S.aba='treinos'; S.sub=null; S.pilha=[]; S.gestao=false;
   S.modoAtleta=chapeuSalvo(u);
   S.grupos=null;S.grDetalhe=null;S.grGrupoId=null;S.gruposErro=null;S._sauBase=null;S.pendAdmin=null;
+  S.adminUsuarios=null; S.adminBusca=''; S.adminCadastrosErro=false;
   await carregarDados(); ligarSincronia();
   conferirLiberacao();
   try{await carregarGrupos();}catch(e){S.grupos=[];S.gruposErro=e.message;}
@@ -2990,7 +2991,10 @@ function telaCadastro(){
       <button type="button" class="${CAD.situacao==='com'?'on':''}" aria-pressed="${CAD.situacao==='com'}" onclick="selSituacaoEquipe('com')">Tenho uma equipe</button>
       <button type="button" class="${(CAD.situacao==='sem'||CAD.semEquipe)?'on':''}" aria-pressed="${!!(CAD.situacao==='sem'||CAD.semEquipe)}" onclick="selSituacaoEquipe('sem')">Ainda não tenho equipe</button>
     </div></div>`;
-  const equipe=`${p==='pro'?`<div class="note ok" style="margin:0 0 12px"><b>Perfil competitivo.</b> Você terá acompanhamento diário, registro completo dos tempos, smartwatch, histórico e relatório de análise. Equipe e técnico continuam opcionais.</div>`:''}${escolhaEquipe}${CAD.semEquipe?`<div class="note ok"><b>Tudo bem.</b> Equipe e técnico são opcionais. Depois de confirmar o e-mail, você já poderá registrar seus próprios treinos e escolher qualquer um dos dois quando quiser.</div>`:`<div class="field"><label for="cdEquipe">${atleta?'Equipe ou clube <span class="muted">(opcional)</span>':'Equipe'}</label>${campoEquipe}</div>`}`;
+  const acessoSemEquipe=atleta
+    ? 'Após confirmar o e-mail, você já pode registrar seus treinos. Pode vincular uma equipe ou um técnico a qualquer momento.'
+    : 'Após confirmar o e-mail, você já pode entrar. Para atuar como técnico de um grupo, aceite um convite e solicite a verificação do seu registro profissional.';
+  const equipe=`${p==='pro'?`<div class="note ok" style="margin:0 0 12px"><b>Perfil competitivo.</b> Você terá acompanhamento diário, registro completo dos tempos, smartwatch, histórico e relatório de análise. Equipe e técnico continuam opcionais.</div>`:''}${escolhaEquipe}${CAD.semEquipe?`<div class="note ok">${acessoSemEquipe}</div>`:`<div class="field"><label for="cdEquipe">${atleta?'Equipe ou clube <span class="muted">(opcional)</span>':'Equipe'}</label>${campoEquipe}</div>`}`;
   const pessoal=`<div class="field"><label for="cdNome">Nome completo</label><input id="cdNome" value="${esc(CAD.nome||'')}" autocapitalize="words" autocomplete="name" placeholder="Nome e sobrenome"></div>
     <div class="field"><label for="cdEmail">E-mail</label><input id="cdEmail" value="${esc(CAD.email||'')}" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="seu@email.com">
       ${CAD.sugEmail?`<div class="note" style="border-color:var(--clock);margin-top:8px">
@@ -3026,7 +3030,8 @@ function telaCadastro(){
         <div class="xs muted" style="margin-top:5px">De 10 a 72 caracteres, com letras e números. Uma frase longa é uma boa opção.</div></div>
       <div class="field"><label for="cdSenha2">Repita a senha</label><input id="cdSenha2" type="password" autocomplete="new-password" placeholder="a mesma de novo"></div>
     </div>
-    <label class="small" style="display:flex;gap:9px;align-items:flex-start"><input id="cdAceite" type="checkbox" style="width:auto;margin-top:3px">Confirmo que os dados são meus e entendo que o acesso depende da confirmação do e-mail${p==='tecnico'?' e da aprovação do administrador':''}.</label>`;
+    <label class="small" style="display:flex;gap:9px;align-items:flex-start"><input id="cdAceite" type="checkbox" style="width:auto;margin-top:3px">Confirmo que os dados são meus. Vou confirmar meu e-mail para entrar.</label>
+    ${p==='tecnico'&&!CAD.semEquipe&&CAD.equipe?'<p class="small muted">A administração precisa aprovar seu vínculo antes de você gerir essa equipe.</p>':''}`;
   return`
   <div class="row" style="margin:18px 0 4px"><button class="sm ghost" onclick="voltar()">‹ Voltar</button></div>
   <h1>${titulo}</h1>
@@ -3822,7 +3827,10 @@ function corEquipe(nome){
    `cardCaixaPreta`: aviso que depende do usuário passar na aba certa não é
    aviso, é sorte. */
 function pendentesDoGestor(){
-  return (S.elenco||[]).filter(a=>a&&a.aprovado===false);
+  return (S.elenco||[]).filter(a=>a&&a.ativo!==false&&a.aprovado===false);
+}
+function cadastroPendente(u){
+  return u.ativo!==false&&u.aprovado===false&&!!(u.equipe||u.perfil==='tecnico');
 }
 /* O administrador aprova TÉCNICO, e técnico pendente não está em nenhum
    elenco: a consulta do gestor filtra por equipe e por perfil atleta/pro.
@@ -3842,7 +3850,7 @@ async function carregarPendentesAdmin(forcar){
       try{ const u=JSON.parse(d.data().v);
         /* atleta independente nasce com aprovado=false e nunca precisa de
            liberação: só é pendente quem pediu equipe ou é técnico */
-        if(u&&u.email&&(u.equipe||u.perfil==='tecnico'))out.push(u);
+        if(u?.email&&cadastroPendente(u))out.push(u);
       }catch(_){}});
     S.pendAdmin=out.sort((x,y)=>(y.criadoEm||0)-(x.criadoEm||0));
   }catch(e){ console.warn('carregarPendentesAdmin',e.message); S.pendAdmin=S.pendAdmin||[]; }
@@ -3862,7 +3870,7 @@ function bannerPendentes(){
   const quem=n===1?esc(lst[0].nome||lst[0].email):n+' pessoas';
   return`<div class="note warn" style="margin:10px 0 2px"><div class="row">
     <span class="grow"><b>${n===1?'1 cadastro aguardando liberação':n+' cadastros aguardando liberação'}</b>
-      <div class="xs muted" style="margin-top:2px">${quem} ${n===1?'está':'estão'} sem acesso até você aprovar.</div></span>
+      <div class="xs muted" style="margin-top:2px">${quem} ${n===1?'tem vínculo pendente':'têm vínculos pendentes'}.</div></span>
     <button class="sm" onclick="irPara('${destino}')">Ver</button></div></div>`;
 }
 /* ── E QUEM ESPERA PRECISA SABER QUE FOI LIBERADO ─────────────────────
@@ -3879,7 +3887,7 @@ function conferirLiberacao(){
      estiver rodando a suíte */
   if(!S.u)return false;
   const email=String(S.u.email||'').toLowerCase();
-  const pendente=S.u.aprovado===false&&(S.u.equipe||S.u.perfil==='tecnico');
+  const pendente=cadastroPendente(S.u);
   try{
     if(pendente){ localStorage.setItem(K_ESPERA,email); return false; }
     if(S.u.aprovado!==true)return false;
@@ -7375,8 +7383,14 @@ teste('competição compartilhada','o documento compartilhado não leva ano de n
 });
 teste('competição compartilhada','a segunda equipe entra sem PDF e recebe só o próprio clube',async a=>{
   const bk=[S.u,S.comp,S.meet,S.cidx,S.elenco,S.meetOff,S.compVista];
-  const id='0a1b2c3d4e5f6a7b', chaves=[kMeet(id),'eq_b_cidx'];
+  const id='0a1b2c3d4e5f6a7b';
+  const fb=FB, get=DB.get, set=DB.set, dados=new Map();
   try{
+    /* Os dois técnicos são fixtures, sem identidade no Auth. O teste usa
+       armazenamento isolado e nunca grava a competição no banco do usuário. */
+    FB=null;
+    DB.get=async k=>dados.has(k)?JSON.parse(dados.get(k)):null;
+    DB.set=async (k,v)=>{dados.set(k,JSON.stringify(v));return true;};
     S.meetOff=false; S.elenco=[];
     S.u={id:'UID_A',equipe:'a',perfil:'tecnico',aprovado:true,nome:'Tec A'};
     const r={comp:{de:'2026-12-13',local:'X'},provas:[{codigo:'1',tipo:'ind',dist:50,estilo:'livre',sexo:'M',data:'2026-12-13',inscritos:[
@@ -7389,7 +7403,7 @@ teste('competição compartilhada','a segunda equipe entra sem PDF e recebe só 
     window._meetEntrar=m; window._meetClubes=clubesDoBalizamento(m.provas);
     const k=window._meetClubes.findIndex(c=>c.clube==='CLUBE B');
     await criarCompDoMeet(k);
-    const c=S.comp; chaves.push(kCmp('b',c.id));
+    const c=S.comp;
     a.eq(c.meetId,id,'a competição da equipe aponta para a compartilhada');
     a.eq(c.clube,'CLUBE B','e sabe qual é o clube dela no PDF');
     const nomes=c.provas.flatMap(p=>p.inscritos.map(i=>i.nome));
@@ -7398,7 +7412,7 @@ teste('competição compartilhada','a segunda equipe entra sem PDF e recebe só 
     a.eq(((await lerMeet(id)).equipes||[]).join(),'a,b','e a equipe entrou na lista');
     a.ok((S.cidx||[]).some(x=>x.meetId===id),'o índice da equipe lembra o vínculo');
   } finally {
-    for(const k of chaves)await DB.set(k,null);
+    FB=fb; DB.get=get; DB.set=set;
     [S.u,S.comp,S.meet,S.cidx,S.elenco,S.meetOff,S.compVista]=bk;
   }
 });
@@ -7978,14 +7992,11 @@ teste('liberação','quem espera é avisado quando o acesso sai',a=>{
     a.eq(conferirLiberacao(),false,'e não volta a disparar na segunda passada');
   } finally { window.setTimeout=_st; localStorage.removeItem(K_ESPERA); }});
 teste('liberação','atleta independente não vira pendente',a=>{
-  /* todo cadastro nasce com aprovado=false — a regra do Firestore exige isso.
-     Quem escolhe "ainda não tenho equipe" fica assim para sempre e não precisa
-     de liberação nenhuma: sem este filtro o administrador receberia um e-mail
-     por PRO que se cadastra sozinho. */
-  const pendente=u=>!!(u.equipe||u.perfil==='tecnico');
-  a.ok(!pendente({perfil:'pro',equipe:null}),'PRO sozinho não entra na fila');
-  a.ok(pendente({perfil:'pro',equipe:'t'}),'PRO que pediu equipe entra');
-  a.ok(pendente({perfil:'tecnico',equipe:null}),'técnico entra mesmo sem equipe ainda');});
+  a.ok(!cadastroPendente({perfil:'pro',aprovado:false}),'PRO sozinho não entra na fila');
+  a.ok(cadastroPendente({perfil:'pro',equipe:'t',aprovado:false}),'PRO que pediu equipe entra');
+  a.ok(cadastroPendente({perfil:'tecnico',aprovado:false}),'técnico entra na fila de aprovação');
+  a.ok(!cadastroPendente({perfil:'tecnico',aprovado:false,ativo:false}),'técnico desativado sai da fila');
+  a.ok(!cadastroPendente({perfil:'tecnico',aprovado:true}),'técnico aprovado sai da fila');});
 /* ── O ADMINISTRADOR APAGA A CONTA DE OUTRA PESSOA (v195) ──────────────────
    Reaproveita `apagarDadosDaConta`, a mesma do "apagar minha conta". O risco
    de uma segunda rotina era ela esquecer a Saúde ou as cópias diárias — por
@@ -11432,7 +11443,7 @@ teste('cadastro PRO','não pede código e aceita começar independente',a=>{
   const h=telaCadastro();
   S.perfilEscolhido=g.perfil; CAD_PASSO=g.passo; CAD=g.cad;
   a.ok(/Perfil competitivo/.test(h),'confirma os recursos do perfil');
-  a.ok(/Equipe e técnico são opcionais/.test(h),'deixa claro que pode começar sozinho');
+  a.ok(/Após confirmar o e-mail, você já pode registrar seus treinos/.test(h),'deixa claro que pode começar sozinho');
   a.ok(!/Código.*PRO/i.test(h),'não exige código desconhecido');});
 teste('cadastro PRO','atleta competitivo não recebe gestão de equipe',a=>{
   _atleta();S.u.email='pro@x.com';S.gestao=true;
@@ -12162,9 +12173,50 @@ async function carregarEquipesDevList(){
   S.equipesDevList=out;
 }
 async function carregarAdminUsuarios(){
-  const snap=await varrerKv(), out=[];
-  snap.forEach(doc=>{if(!doc.id.startsWith('u_'))return;try{const u=JSON.parse(doc.data().v);if(u&&u.email)out.push(u)}catch(_){}});
-  S.adminUsuarios=out.sort((a,b)=>(b.criadoEm||0)-(a.criadoEm||0));
+  if(!ehDev())return;
+  const uid=S.u.id;
+  try{
+    const fp=firebase.firestore.FieldPath.documentId();
+    const snap=await fdb.collection('kv').orderBy(fp).startAt('u_').endBefore('u`').get({source:'server'});
+    const out=[];
+    snap.forEach(doc=>{try{const u=JSON.parse(doc.data().v);if(u?.email)out.push(u)}catch(_){}});
+    if(!ehDev()||S.u?.id!==uid)return;
+    S.adminUsuarios=out.sort((a,b)=>(b.criadoEm||0)-(a.criadoEm||0));
+    S.adminCadastrosErro=false;
+  }catch(e){
+    if(!ehDev()||S.u?.id!==uid)return;
+    S.adminUsuarios=S.adminUsuarios||[];
+    S.adminCadastrosErro=true;
+    console.warn('carregarAdminUsuarios',e.message);
+  }
+}
+async function atualizarCadastros(botao){
+  botao.disabled=true;
+  botao.textContent='Atualizando…';
+  await Promise.all([carregarAdminUsuarios(),carregarPendentesAdmin(true)]);
+  if(S.aba==='equipes')render();
+}
+function linhasCadastros(){
+  const busca=(S.adminBusca||'').trim().toLowerCase();
+  const visiveis=(S.adminUsuarios||[]).filter(u=>!busca||[u.nome,u.email,nomeAfiliacao(u),u.equipeNome,u.perfil].some(x=>String(x||'').toLowerCase().includes(busca)));
+  if(!visiveis.length)return `<p class="small muted">${busca?'Nenhum cadastro encontrado para esta busca.':'Nenhum cadastro encontrado.'}</p>`;
+  const linhas=visiveis.slice(0,50).map(u=>{
+    const perfil={atleta:'Atleta',pro:'Atleta PRO',tecnico:'Técnico'}[u.perfil]||'Usuário';
+    const confirmacao={confirmado:'E-mail confirmado',enviado:'Aguardando confirmação do e-mail',falhou:'Falha no envio do e-mail'}[u.confirmacaoEmail?.status]||'Confirmação sem registro';
+    const data=Number.isFinite(u.criadoEm)?new Date(u.criadoEm):null;
+    const dia=data&&Number.isFinite(data.getTime())?data.toLocaleDateString('pt-BR'):'';
+    const status=u.ativo===false?'Inativo':cadastroPendente(u)?(u.perfil==='tecnico'?'Aguardando administração':'Aguardando técnico da equipe'):u.equipe?'Vínculo liberado':u.perfil==='tecnico'?'Sem equipe':'Independente';
+    return `<button class="lst full" style="text-align:left" data-email="${esc(u.email)}" onclick="abrirAdminUsuario(this.dataset.email)">
+      <span class="grow" style="overflow-wrap:anywhere"><b>${esc(u.nome||u.email)}</b>
+        <span class="xs muted" style="display:block">${esc(u.email)} · ${perfil}${dia?' · '+dia:''}</span>
+        <span class="xs" style="display:block">${confirmacao} · ${status}${nomeAfiliacao(u)?' · '+esc(nomeAfiliacao(u)):''}</span>
+      </span></button>`;
+  }).join('');
+  return linhas+(visiveis.length>50?'<p class="xs muted">Mostrando os 50 mais recentes. Use a busca para encontrar outros cadastros.</p>':'');
+}
+function buscarCadastros(campo){
+  S.adminBusca=campo.value;
+  document.getElementById('adminCadastros').innerHTML=linhasCadastros();
 }
 function abrirAdminUsuario(email){
   const u=(S.adminUsuarios||[]).find(x=>x.email===email);if(!u)return;
@@ -12267,8 +12319,7 @@ function telaEquipes(){
   if(!ehDev())return`<div class="empty"><div class="big">Sem acesso</div></div>`;
   if(S.equipesDevList==null||S.adminUsuarios==null){Promise.all([carregarEquipesDevList(),carregarAdminUsuarios()]).then(()=>render());return`<div class="empty"><div class="big">Carregando administração…</div></div>`;}
   const lst=S.equipesDevList, ja=new Set(lst.map(x=>x.slug));
-  const usuarios=S.adminUsuarios||[], pendentes=usuarios.filter(u=>u.aprovado===false&&(u.equipe||u.perfil==='tecnico')), ativos=usuarios.filter(u=>u.ativo!==false), busca=(S.adminBusca||'').toLowerCase();
-  const visiveis=usuarios.filter(u=>!busca||[u.nome,u.email,nomeAfiliacao(u),u.equipeNome,u.perfil].some(x=>String(x||'').toLowerCase().includes(busca)));
+  const usuarios=S.adminUsuarios||[], pendentes=usuarios.filter(cadastroPendente), ativos=usuarios.filter(u=>u.ativo!==false);
   const disp=CATALOGO_EQUIPES.filter(e=>!ja.has(slug(e.nome))).sort((a,b)=>a.nome.localeCompare(b.nome));
   const opts=disp.map(e=>`<option value="${esc(e.nome)}">${esc(e.nome)}${e.sigla&&e.sigla!==e.nome?' — '+esc(e.sigla):''}</option>`).join('');
   return`
@@ -12276,9 +12327,10 @@ function telaEquipes(){
     <button class="sm ghost" onclick="abrirDiagnostico()">Diagnóstico</button>
     <button class="sm ghost" onclick="abrirDevTecnicos()">Técnicos</button></div>
   <div class="admin-kpis"><div class="kpi"><div class="v">${usuarios.length}</div><div class="l">usuários</div></div><div class="kpi"><div class="v">${pendentes.length}</div><div class="l">pendentes</div></div><div class="kpi"><div class="v">${ativos.length}</div><div class="l">ativos</div></div></div>
-  <div class="card"><div class="row"><div><div class="eyebrow">usuários</div><div class="small muted">Editar perfil, equipe, aprovação e acesso.</div></div><div class="grow"></div></div>
-    <div class="field"><label for="adminBusca">Buscar usuário</label><input id="adminBusca" value="${esc(S.adminBusca||'')}" placeholder="nome, e-mail, equipe ou perfil" oninput="S.adminBusca=this.value;render()"></div>
-    ${visiveis.length?visiveis.slice(0,50).map(u=>{const pend=u.aprovado===false&&(u.equipe||u.perfil==='tecnico');return`<button class="lst full" style="text-align:left" onclick="abrirAdminUsuario('${esc(u.email)}')"><span class="av">${esc((u.nome||'?')[0])}</span><span class="grow"><b>${esc(u.nome||u.email)}</b><span class="xs muted" style="display:block">${esc(u.email)} · ${esc(u.perfil||'')} · ${esc(nomeAfiliacao(u)||'independente')}${u.equipeNome?' · técnico: '+esc(u.equipeNome):''}</span></span>${pend?'<span class="tag y">pendente</span>':''}${u.ativo===false?'<span class="tag w">inativo</span>':''}</button>`}).join(''):'<div class="small muted">Nenhum usuário encontrado.</div>'}
+  <div class="card"><div class="row"><h2 class="grow">Cadastros</h2><button class="sm ghost" onclick="atualizarCadastros(this)">Atualizar cadastros</button></div>
+    <div class="field"><label for="adminBusca">Buscar usuário</label><input id="adminBusca" type="search" value="${esc(S.adminBusca||'')}" placeholder="Nome, e-mail, equipe ou perfil" oninput="buscarCadastros(this)"></div>
+    ${S.adminCadastrosErro?'<p class="note warn" role="status">Não consegui atualizar os cadastros. Confira a conexão e tente de novo.</p>':''}
+    <div id="adminCadastros">${!S.adminCadastrosErro||usuarios.length?linhasCadastros():''}</div>
   </div>
   <div class="card">
     <div class="eyebrow">nova equipe${info('Criar uma equipe',

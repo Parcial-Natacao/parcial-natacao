@@ -33,13 +33,14 @@ async function auth(email){
     await page.waitForFunction(()=>{const t=document.getElementById('toast');return !t||Number(getComputedStyle(t).opacity)===0;});
     await page.screenshot({path:path.join(out,file),fullPage:true});
   }
-  async function open(k){const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',acceptDownloads:true});contexts.push(ctx);const p=await ctx.newPage();p.on('pageerror',e=>pageErrors.push({user:k,message:e.message}));p.on('dialog',d=>d.accept());await p.goto('http://127.0.0.1:8018/?qa=v174',{waitUntil:'domcontentloaded'});await p.getByRole('button',{name:'Já tenho conta',exact:true}).click();await p.locator('#lgEmail').fill(users[k].email);await p.locator('#lgSenha').fill('SomenteQA2026!');await p.getByRole('button',{name:'Entrar',exact:true}).click();await p.waitForFunction(()=>!!S.u&&S.vista==='app');await p.waitForFunction(()=>S.grupos!==null&&S.grupos!==undefined);pages[k]=p;return p;}
-  for(const [perfil,texto] of [['atleta','Para quem nada por saúde'],['pro','Para quem compete'],['tecnico','Comanda a equipe']])await test('cadastro real '+perfil+' sem equipe e confirmação no emulador',async()=>{
+  async function open(k){const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',acceptDownloads:true});contexts.push(ctx);const p=await ctx.newPage();p.on('pageerror',e=>pageErrors.push({user:k,message:e.message}));p.on('dialog',d=>d.accept());await p.goto('http://127.0.0.1:8018/?qa=v174#/entrar',{waitUntil:'domcontentloaded'});await p.locator('#lgEmail').fill(users[k].email);await p.locator('#lgSenha').fill('SomenteQA2026!');await p.getByRole('button',{name:'Entrar',exact:true}).click();await p.waitForFunction(()=>!!S.u&&S.vista==='app');await p.waitForFunction(()=>S.grupos!==null&&S.grupos!==undefined);pages[k]=p;return p;}
+  for(const perfil of ['atleta','pro','tecnico'])await test('cadastro real '+perfil+' sem equipe e confirmação no emulador',async()=>{
     const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});contexts.push(ctx);const q=await ctx.newPage();q.on('pageerror',e=>pageErrors.push({user:'cadastro-'+perfil,message:e.message}));
-    await q.goto('http://127.0.0.1:8018/');await q.locator('button.perfil').filter({hasText:texto}).click();await q.getByRole('button',{name:'Criar conta',exact:true}).click();
+    await q.goto('http://127.0.0.1:8018/#/criar-conta/'+perfil);
     await q.getByRole('button',{name:'Ainda não tenho equipe',exact:true}).click();await q.getByRole('button',{name:'Continuar',exact:true}).click();
     const email='cadastro-'+perfil+'@example.test';await q.locator('#cdNome').fill('Cadastro Fictício');await q.locator('#cdEmail').fill(email);await q.locator('#cdNasc').fill('1990-01-01');await q.locator('#cdTel').fill('67999990000');await q.getByRole('button',{name:'Continuar',exact:true}).click();
     await q.locator('#cdSenha').fill('SomenteQA2026!');await q.locator('#cdSenha2').fill('SomenteQA2026!');await q.locator('#cdAceite').check();await q.getByRole('button',{name:'Criar conta',exact:true}).click();await q.waitForFunction(()=>S.vista==='verificar'&&!CAD_ENVIANDO);
+    assert.equal(await q.evaluate(()=>S.u),null,'Confirmação do e-mail ainda é exigida');
     const codes=await(await fetch('http://127.0.0.1:9099/emulator/v1/projects/'+project+'/oobCodes')).json();const code=codes.oobCodes.findLast(x=>x.email===email&&x.requestType==='VERIFY_EMAIL');assert.ok(code,'Código de confirmação ausente');
     const verified=await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=qa',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({oobCode:code.oobCode})});assert.ok(verified.ok);
     await q.getByRole('button',{name:'Já confirmei',exact:true}).click();await q.waitForFunction(()=>!!S.u&&S.vista==='app');await q.getByRole('button',{name:/^Natação/}).click();
@@ -57,6 +58,25 @@ async function auth(email){
   await test('criar grupo não promove conta nem representa clube',async()=>{await p.evaluate(()=>abrirMeusGrupos());await p.getByRole('button',{name:'Criar um grupo privado',exact:true}).click();await p.locator('#grNome').fill('Grupo privado QA');await p.getByRole('button',{name:'Criar grupo',exact:true}).click();await p.waitForFunction(()=>S.grupos?.length===1);assert.equal(await p.evaluate(()=>S.u.perfil),'atleta');assert.equal(await p.evaluate(()=>S.grupos[0].verificacao),'nao_verificado');});
   const gid=await p.evaluate(()=>S.grupos[0].id);
   const ad=await open('admin');
+  await test('Administração lista independentes separadamente dos vínculos pendentes',async()=>{
+    await ad.evaluate(()=>irPara('equipes'));
+    const busca=ad.getByRole('searchbox',{name:'Buscar usuário'});
+    await busca.pressSequentially('cadastro-', {delay:25});
+    assert.equal(await busca.inputValue(),'cadastro-');
+    const linhas=ad.locator('#adminCadastros button');
+    assert.equal(await linhas.count(),3);
+    await linhas.filter({hasText:'cadastro-atleta@'}).getByText(/E-mail confirmado · Independente/).waitFor();
+    await linhas.filter({hasText:'cadastro-pro@'}).getByText(/E-mail confirmado · Independente/).waitFor();
+    await linhas.filter({hasText:'cadastro-tecnico@'}).getByText(/Aguardando administração/).waitFor();
+    await ad.getByRole('button',{name:'Atualizar cadastros'}).click();
+    await ad.getByRole('button',{name:'Atualizar cadastros'}).waitFor();
+    assert.equal(await linhas.count(),3);
+    assert.equal(await ad.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await capture(ad,'mobile-cadastros.png');
+    await ad.setViewportSize({width:1280,height:900});
+    await capture(ad,'desktop-cadastros.png');
+    await ad.setViewportSize({width:390,height:844});
+  });
   await test('Bruno acessa grupo de outra pessoa sem tomar propriedade',async()=>{await ad.evaluate(()=>abrirMeusGrupos());await ad.evaluate(id=>abrirGrupo(id),gid);await ad.getByRole('button',{name:'Convidar atleta ou técnico',exact:true}).waitFor();assert.notEqual(await ad.evaluate(()=>S.grDetalhe.g.ownerUid),users.admin.localId);});
   await test('responsável vê gestão mas não publicação de técnico',async()=>{await p.evaluate(id=>abrirGrupo(id),gid);await p.getByRole('button',{name:'Convidar atleta ou técnico',exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:'Enviar treino para o grupo',exact:true}).count(),0);});
   await capture(p,'mobile-grupo.png');

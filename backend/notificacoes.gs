@@ -3,18 +3,16 @@
    ───────────────────────────────────────────────────────────────────────────
    O QUE ESTE ARQUIVO RESOLVE
 
-   Quem se cadastra no app fica sem acesso até alguém aprovar: o técnico
-   aprova o atleta, o administrador aprova o técnico. Nada disso avisava
-   ninguém. O candidato esperava sem saber o quê, e quem aprova não sabia que
-   havia alguém esperando — a fila só existia dentro de uma tela em que não se
-   entra sem motivo.
+   Atleta e PRO entram na área pessoal após confirmar o e-mail. Aprovação
+   é necessária para o vínculo com a equipe ou para a atuação de técnico.
 
    O app na v193 passou a mostrar o número no topo de qualquer aba
    (`bannerPendentes`) e a avisar o liberado quando ele reabre
    (`conferirLiberacao`). Isso só funciona para quem ABRE o app. Este script
    cobre o resto: manda e-mail.
 
-     • cadastro novo pendente  →  e-mail para o administrador
+     • conta nova, inclusive independente → e-mail para o administrador
+     • pedido posterior de liberação      → e-mail para o administrador
      • aprovado (false → true) →  e-mail para a pessoa
 
    ───────────────────────────────────────────────────────────────────────────
@@ -114,90 +112,121 @@ function fs_(caminho, metodo, corpo) {
   return JSON.parse(r.getContentText() || '{}');
 }
 
-/* devolve o cadastro, ou null */
-function lerUsuario_(email) {
-  const d = fs_('/kv/' + encodeURIComponent('u_' + String(email).toLowerCase()));
-  if (!d || !d.fields || !d.fields.v) return null;
-  try { return JSON.parse(d.fields.v.stringValue); } catch (e) { return null; }
+function cadastroDoDocumento_(d) {
+  const id = d?.name?.split('/').pop();
+  if (!id?.startsWith('u_') || !d.fields?.v) return null;
+  let u;
+  try { u = JSON.parse(d.fields.v.stringValue); } catch (_) { return null; }
+  const email = String(u?.email || id.slice(2)).toLowerCase();
+  if (!email.includes('@') || 'u_' + email.replace(/\//g, '∕') !== id) return null;
+  const uid = d.fields.dono?.stringValue || u?.id;
+  const perfil = d.fields.perfil?.stringValue || u?.perfil;
+  if (!uid || !['atleta', 'pro', 'tecnico'].includes(perfil)) return null;
+  return {
+    id, email, uid, perfil, criadoEm: d.createTime,
+    nome: u?.nome, equipe: d.fields.equipe?.stringValue || u?.equipe,
+    equipeNome: u?.equipeNome, ativo: u?.ativo !== false,
+    aprovado: d.fields.aprovado?.booleanValue ?? u?.aprovado
+  };
 }
 
-/* todos os cadastros com aprovado == false.
-   Atleta independente nasce assim e nunca precisa de liberação — pendente de
-   verdade é quem pediu equipe ou é técnico. Sem este filtro, o administrador
-   receberia e-mail de cada PRO que se cadastra sozinho. */
-function pendentes_() {
-  const r = fs_(':runQuery', 'post', {
+function lerUsuario_(email) {
+  const id = 'u_' + String(email).toLowerCase().replace(/\//g, '∕');
+  return cadastroDoDocumento_(fs_('/kv/' + encodeURIComponent(id)));
+}
+
+function cadastros_(ate) {
+  const raiz = 'projects/' + prop_('PROJETO', PROJETO_PADRAO)
+    + '/databases/(default)/documents/kv/';
+  const nome = id => ({ referenceValue: raiz + id });
+  /* Snapshot único em cada ciclo. A faixa por ID lê apenas perfis u_; u` é
+     o primeiro prefixo depois de u_ na ordem lexicográfica. */
+  const linhas = fs_(':runQuery', 'post', {
+    readTime: ate,
     structuredQuery: {
       from: [{ collectionId: 'kv' }],
-      where: {
-        fieldFilter: { field: { fieldPath: 'aprovado' }, op: 'EQUAL', value: { booleanValue: false } }
-      },
-      limit: 500
+      select: { fields: ['v', 'dono', 'perfil', 'equipe', 'aprovado'].map(fieldPath => ({ fieldPath })) },
+      orderBy: [{ field: { fieldPath: '__name__' }, direction: 'ASCENDING' }],
+      startAt: { values: [nome('u_')], before: true },
+      endAt: { values: [nome('u`')], before: true }
     }
-  }) || [];
-  const out = [];
-  r.forEach(function (linha) {
-    const d = linha.document;
-    if (!d || !d.name) return;
-    const id = d.name.split('/').pop();
-    if (id.indexOf('u_') !== 0) return;
-    let u = null;
-    try { u = JSON.parse(d.fields.v.stringValue); } catch (e) { return; }
-    if (!u || !u.email) return;
-    if (!u.equipe && u.perfil !== 'tecnico') return;
-    out.push(u);
   });
-  return out;
+  if (!Array.isArray(linhas)) throw new Error('Resposta inesperada ao ler cadastros.');
+  return linhas.map(x => cadastroDoDocumento_(x.document)).filter(Boolean);
+}
+
+function esperaLiberacao_(u) {
+  return u.ativo && u.aprovado === false && !!(u.equipe || u.perfil === 'tecnico');
 }
 
 /* ── 3) ESTADO ENTRE EXECUÇÕES ─────────────────────────────────────────────
    O gatilho roda a cada 15 min e não tem memória. Sem guardar quem já foi
-   avisado, o administrador recebia o mesmo e-mail quatro vezes por hora até
-   aprovar. `ESPERANDO` guarda também o nome e a equipe de quem está na fila,
-   porque quando a pessoa é aprovada ela SAI da consulta — é justamente o
-   desaparecimento que indica a aprovação, e aí os dados dela já não vêm. */
+   avisado, o administrador recebia o mesmo e-mail quatro vezes por hora.
+   ESPERANDO guarda os vínculos acompanhados. O cursor de contas novas é
+   independente e usa o createTime do Firestore, que uma edição não altera. */
+const CURSOR_CADASTROS = 'CADASTROS_LIDOS_ATE';
 function lerEstado_() {
   try { return JSON.parse(prop_('ESPERANDO', '{}')) || {}; } catch (e) { return {}; }
 }
 function gravarEstado_(o) { props_().setProperty('ESPERANDO', JSON.stringify(o)); }
+function corteCadastros_() { return new Date(Date.now() - 60000).toISOString(); }
+/* Date.parse perde os microssegundos e pode pular contas criadas logo após
+   o corte. Compare a representação UTC com a mesma precisão nos dois lados. */
+function instanteCadastro_(iso) {
+  const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?Z$/.exec(iso || '');
+  return m ? m[1] + '.' + (m[2] || '').padEnd(9, '0') : '';
+}
 
 /* ── 4) O TRABALHO ─────────────────────────────────────────────────────────
    É esta função que o gatilho chama. */
 function verificarCadastros() {
-  const admin = prop_('ADMIN_EMAIL', Session.getEffectiveUser().getEmail());
-  const estado = lerEstado_();
-  const agora = pendentes_();
-  const naFila = {};
-  const novos = [];
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return 'Já existe uma conferência em andamento.';
+  try {
+    const ate = corteCadastros_();
+    const desde = prop_(CURSOR_CADASTROS, ate);
+    const todos = cadastros_(ate);
+    const porEmail = new Map(todos.map(u => [u.email, u]));
+    const estado = lerEstado_();
+    const fila = todos.filter(esperaLiberacao_);
+    const inicio = instanteCadastro_(desde);
+    const novos = todos.filter(u => u.ativo && instanteCadastro_(u.criadoEm) > inicio);
+    const idsNovos = new Set(novos.map(u => u.id));
+    const pedidos = fila.filter(u => {
+      const anterior = estado[u.email];
+      // Uma entrada do script antigo não tem uid, mas já foi avisada.
+      return !idsNovos.has(u.id) && (!anterior || (anterior.uid && anterior.uid !== u.uid));
+    });
 
-  agora.forEach(function (u) {
-    const e = String(u.email).toLowerCase();
-    naFila[e] = true;
-    if (!estado[e]) novos.push(u);
-    estado[e] = { nome: u.nome || '', equipe: u.equipeNome || u.equipe || '', perfil: u.perfil || '', em: Date.now() };
-  });
-
-  /* quem saiu da fila: aprovado, ou cadastro apagado */
-  const saiu = Object.keys(estado).filter(function (e) { return !naFila[e]; });
-  const liberados = [];
-  saiu.forEach(function (e) {
-    const u = lerUsuario_(e);
-    if (u && u.aprovado === true) liberados.push({ email: e, u: u, antes: estado[e] });
-    /* se o cadastro não existe mais, ou voltou a false, simplesmente sai do
-       estado: não há ninguém para avisar */
-    delete estado[e];
-  });
-
-  gravarEstado_(estado);
-
-  const despedidas = enviarDespedidas_();
-
-  if (novos.length) avisarAdministrador_(admin, novos);
-  liberados.forEach(function (x) { avisarLiberado_(x.email, x.u); });
-
-  const resumo = novos.length + ' novo(s), ' + liberados.length + ' liberado(s), ' + despedidas + ' despedida(s), ' + agora.length + ' na fila';
-  Logger.log(resumo);
-  return resumo;
+    if (novos.length || pedidos.length) {
+      const admin = prop_('ADMIN_EMAIL', Session.getEffectiveUser().getEmail());
+      avisarAdministrador_(admin, novos, pedidos);
+    }
+    const proximo = Object.fromEntries(fila.map(u => [u.email, { uid: u.uid }]));
+    let liberados = 0;
+    try {
+      for (const [email, antes] of Object.entries(estado)) {
+        const u = porEmail.get(email);
+        if (!u?.ativo || u.aprovado !== true || (antes.uid && antes.uid !== u.uid)) continue;
+        try {
+          avisarLiberado_(email, u);
+          liberados++;
+        } catch (e) {
+          proximo[email] = antes;
+          console.error('Falha ao enviar aviso de liberação', e);
+        }
+      }
+    } finally {
+      props_().setProperties({ [CURSOR_CADASTROS]: ate, ESPERANDO: JSON.stringify(proximo) });
+    }
+    const despedidas = enviarDespedidas_();
+    const resumo = novos.length + ' conta(s) nova(s), ' + pedidos.length + ' pedido(s), '
+      + liberados + ' liberação(ões), ' + despedidas + ' despedida(s), ' + fila.length + ' na fila';
+    Logger.log(resumo);
+    return resumo;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* ── 4b) QUEM SAIU ─────────────────────────────────────────
@@ -238,24 +267,24 @@ function enviarDespedidas_() {
    Texto curto e com o nome do app no remetente. `name` no MailApp troca o
    nome que aparece na caixa de entrada; o endereço continua sendo o da conta
    Google que roda o script — Apps Script não permite forjar remetente. */
-function avisarAdministrador_(para, lista) {
-  const n = lista.length;
-  const linhas = lista.map(function (u) {
-    const tipo = u.perfil === 'tecnico' ? 'TÉCNICO (aprovação sua)' : 'atleta' + (u.perfil === 'pro' ? ' PRO' : '');
-    return '• ' + (u.nome || '(sem nome)') + ' <' + u.email + '>\n'
-      + '  ' + tipo + (u.equipeNome || u.equipe ? ' · equipe: ' + (u.equipeNome || u.equipe) : '');
-  }).join('\n');
-
+function avisarAdministrador_(para, novos, pedidos) {
+  const texto = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  const linha = u => {
+    const perfil = { atleta: 'Atleta', pro: 'Atleta PRO', tecnico: 'Técnico' }[u.perfil];
+    const status = esperaLiberacao_(u)
+      ? (u.perfil === 'tecnico' ? 'Aguardando administração' : 'Aguardando técnico da equipe')
+      : (u.equipe || u.perfil === 'tecnico' ? 'Acesso liberado' : 'Cadastro independente');
+    return '• ' + (texto(u.nome) || 'Sem nome') + ' <' + texto(u.email) + '>\n'
+      + '  ' + perfil + ' · ' + status;
+  };
+  const secoes = [];
+  if (novos.length) secoes.push('Contas criadas\n' + novos.map(linha).join('\n'));
+  if (pedidos.length) secoes.push('Pedidos de contas existentes\n' + pedidos.map(linha).join('\n'));
   MailApp.sendEmail({
     to: para,
     name: APP_NOME,
-    subject: n === 1 ? '[' + APP_NOME + '] 1 cadastro aguardando liberação'
-      : '[' + APP_NOME + '] ' + n + ' cadastros aguardando liberação',
-    body: (n === 1 ? 'Um cadastro novo está' : n + ' cadastros novos estão')
-      + ' esperando liberação no ' + APP_NOME + ':\n\n' + linhas
-      + '\n\nTécnico é liberado por você, na aba Equipes. Atleta é liberado pelo'
-      + ' técnico da equipe, na tela Equipe.\n\n' + APP_URL
-      + '\n\n— aviso automático; você recebe uma vez por cadastro.'
+    subject: '[' + APP_NOME + '] ' + (novos.length ? 'Novos cadastros' : 'Pedidos de liberação'),
+    body: secoes.join('\n\n') + '\n\nAcompanhe os cadastros em Equipes → Cadastros: ' + APP_URL
   });
 }
 
@@ -305,27 +334,35 @@ function instalarGatilho() {
   return 'gatilho de 15 min instalado';
 }
 
-/* Primeira execução: marca quem JÁ está na fila como "visto", sem mandar
-   e-mail. Sem isto, a estreia do script despeja um e-mail com todos os
-   cadastros pendentes históricos — e, pior, o próximo ciclo manda um "foi
-   aprovado" para cada um que for aprovado em lote na limpeza. */
-function primeiraVezSemAvisar() {
-  const estado = {};
-  pendentes_().forEach(function (u) {
-    estado[String(u.email).toLowerCase()] =
-      { nome: u.nome || '', equipe: u.equipeNome || u.equipe || '', perfil: u.perfil || '', em: Date.now() };
-  });
-  gravarEstado_(estado);
-  return Object.keys(estado).length + ' pendente(s) marcado(s) como já vistos';
+/* Atualização também inicializa só o cursor e preserva a fila já acompanhada. */
+function iniciarAvisosDeNovasContas() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const cursor = props_().getProperty(CURSOR_CADASTROS);
+    if (cursor) return 'Avisos de contas novas já iniciados em ' + cursor;
+    const ate = corteCadastros_();
+    if (props_().getProperty('ESPERANDO') === null) {
+      const fila = cadastros_(ate).filter(esperaLiberacao_);
+      gravarEstado_(Object.fromEntries(fila.map(u => [u.email, { uid: u.uid }])));
+    }
+    props_().setProperty(CURSOR_CADASTROS, ate);
+    return 'Avisos de contas novas iniciados em ' + ate;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* Diagnóstico: roda a leitura e devolve o que achou, sem enviar nada. */
 function testarLeitura() {
-  const p = pendentes_();
+  const todos = cadastros_(corteCadastros_());
+  const p = todos.filter(esperaLiberacao_);
+  const gatilhos = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'verificarCadastros');
   const txt = 'Projeto: ' + prop_('PROJETO', PROJETO_PADRAO) + '\n'
-    + 'Pendentes: ' + p.length + '\n'
-    + p.map(function (u) { return '- ' + u.email + ' (' + (u.perfil || '?') + ') ' + (u.equipeNome || u.equipe || 'sem equipe'); }).join('\n')
-    + '\n\nEstado guardado: ' + Object.keys(lerEstado_()).length + ' e-mail(s)';
+    + 'Contas: ' + todos.length + '\n'
+    + 'Pedidos pendentes: ' + p.length + '\n'
+    + 'Avisos ativos desde: ' + prop_(CURSOR_CADASTROS, 'ainda não iniciado') + '\n'
+    + 'Gatilhos instalados por esta conta: ' + gatilhos.length;
   Logger.log(txt);
   return txt;
 }
