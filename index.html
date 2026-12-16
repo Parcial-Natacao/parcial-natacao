@@ -3693,9 +3693,60 @@ function _restauraCampos(foco){
 }
 /* limpa os rascunhos após salvar — chame depois de gravar um formulário */
 function limparRascunhos(){ _sujos.clear(); }
+/* ── ENDEREÇOS DAS TELAS PÚBLICAS ───────────────────────────────────────────
+   Decisão de 15/12: `#/entrar`, `#/criar-conta`, `#/criar-conta/pro`. O site
+   é estático (GitHub Pages): um caminho de verdade como /entrar daria 404 e
+   exigiria uma página de erro que redireciona — o que estraga a prévia do
+   link no WhatsApp. Com `#/` o servidor sempre entrega o app.
+
+   ⚠️ SÓ O QUE COMEÇA COM `#/` É ROTA. `#recuperar=…` (senha) e `#convite=…`
+   (grupo) já existiam e continuam intocados: a URL nunca é reescrita por cima
+   deles.
+
+   ⚠️ A URL ACOMPANHA A TELA COM replaceState, NÃO pushState. O “voltar” do
+   navegador já funciona pela pilha do app (`push()` grava uma entrada no
+   histórico a cada navegação); empilhar de novo aqui faria o voltar andar
+   duas casas.
+
+   ⚠️ A ROTA NÃO APAGA O CADASTRO EM ANDAMENTO. Voltar e avançar pelo
+   histórico não zera o que já foi digitado se a tela continua sendo o
+   cadastro do mesmo perfil. */
+const ROTAS_URL={'':'apresentacao','/':'apresentacao','/entrar':'login','/criar-conta':'entrada'};
+function hashDeRota(){ const h=location.hash||''; return (h===''||h.indexOf('#/')===0)?h.slice(1):null; }
+function vistaDaUrl(){
+  if(S.u)return false;
+  const r=hashDeRota(); if(r==null)return false;
+  const m=r.match(/^\/criar-conta\/(atleta|pro|tecnico)$/);
+  if(m){
+    if(!(S.vista==='cadastro'&&S.perfilEscolhido===m[1])){ S.perfilEscolhido=m[1]; CAD_PASSO=1; CAD={}; }
+    S.vista='cadastro'; return true;
+  }
+  const v=ROTAS_URL[r]; if(!v)return false;
+  S.vista=v; return true;
+}
+function urlDaVista(){
+  if(S.u)return null;
+  if(S.vista==='apresentacao')return '';
+  if(S.vista==='login')return '#/entrar';
+  if(S.vista==='entrada')return '#/criar-conta';
+  if(S.vista==='cadastro'&&S.perfilEscolhido)return '#/criar-conta/'+S.perfilEscolhido;
+  return null;   /* reset e verificação de e-mail não têm endereço próprio */
+}
+function sincronizarUrl(){
+  try{
+    const h=location.hash||'', base=location.pathname+location.search;
+    if(h&&h.indexOf('#/')!==0)return;           /* #recuperar= / #convite= */
+    if(S.u){ if(h)history.replaceState(history.state,'',base); return; }
+    const alvo=urlDaVista(); if(alvo==null||alvo===h)return;
+    history.replaceState(history.state,'',base+alvo);
+  }catch(_){}
+}
+try{ window.addEventListener('hashchange',()=>{ if(S.u)return; const h=location.hash||'';
+  if(h===urlDaVista())return; if(vistaDaUrl())render(); }); }catch(e){}
 function render(){
   const foco=_capturaFoco(), rota=_rotaAtual(), mudouDeTela=(rota!==_rota);
   renderInterno();
+  sincronizarUrl();
   _rota=rota;
   if(mudouDeTela)_sujos.clear(); else _restauraCampos(foco);
 }
@@ -7086,6 +7137,27 @@ teste('cadastro','toda tela pública mostra Privacidade e Termos, e cada dado se
     a.ok(/Por que o CPF/.test(h),'CPF explica por quê');
     a.ok(/Para que serve o WhatsApp/.test(h),'WhatsApp explica por quê');
   } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
+teste('cadastro','cada tela pública tem endereço, e o endereço abre a tela',a=>{
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO,location.pathname+location.search+location.hash];
+  const ir=h=>history.replaceState(history.state,'',location.pathname+location.search+h);
+  try{
+    S.u=null;
+    ir('#/entrar'); a.ok(vistaDaUrl(),'reconhece #/entrar'); a.eq(S.vista,'login','abre o login');
+    ir('#/criar-conta'); vistaDaUrl(); a.eq(S.vista,'entrada','#/criar-conta abre a escolha de perfil');
+    ir('#/criar-conta/pro'); vistaDaUrl(); a.eq(S.vista+'/'+S.perfilEscolhido,'cadastro/pro','e com perfil vai direto ao cadastro');
+    CAD={nome:'Já Digitado'}; CAD_PASSO=2; vistaDaUrl();
+    a.eq(CAD.nome,'Já Digitado','voltar ao mesmo endereço não apaga o cadastro em andamento');
+    a.eq(CAD_PASSO,2,'nem a etapa');
+    ir('#/qualquer-coisa'); a.ok(!vistaDaUrl(),'endereço desconhecido não muda a tela');
+    S.vista='login'; ir(''); sincronizarUrl(); a.eq(location.hash,'#/entrar','a URL acompanha a tela');
+    S.vista='apresentacao'; sincronizarUrl(); a.eq(location.hash,'','a apresentação fica sem hash');
+    ir('#recuperar=abc123'); S.vista='login'; sincronizarUrl();
+    a.eq(location.hash,'#recuperar=abc123','o link de redefinir senha não é sobrescrito');
+    ir('#convite='+'a'.repeat(64)); sincronizarUrl();
+    a.ok(/^#convite=/.test(location.hash),'nem o de convite');
+    a.ok(!vistaDaUrl(),'e nenhum dos dois é lido como rota');
+  } finally { history.replaceState(history.state,'',bk[5]); [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
 });
 teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
   const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
@@ -23559,12 +23631,13 @@ registrarTestesInicioGrupos();
         const u=await DB.get(kUser(em));
         if(u&&u.ativo!==false){if(u.confirmacaoEmail?.status!=='confirmado'){u.confirmacaoEmail={status:'confirmado',atualizadoEm:Date.now(),erro:null};await DB.set(kUser(em),u)}await entrarSessao(u);return}
       }
-      if(!S.u){S.vista='apresentacao';render()}
+      if(!S.u){ if(!vistaDaUrl())S.vista='apresentacao'; render(); }
     });
     return;
   }
   const s=await DB.get('sessao',false);
   if(s&&s.email){const u=await DB.get(kUser(s.email)); if(u&&u.ativo!==false){await entrarSessao(u);return}}
+  vistaDaUrl();
   render();
 })();
 </script>
