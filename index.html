@@ -2776,7 +2776,7 @@ function telaLogin(){
   <h1>Entrar</h1>
   <form class="card" onsubmit="event.preventDefault();autenticar(val('lgEmail'),val('lgSenha'))">
     <div class="field"><label for="lgEmail">E-mail</label>
-      <input id="lgEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="voce@email.com" required></div>
+      <input id="lgEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="seu@email.com" required></div>
     <div class="field"><label for="lgSenha">Senha</label>
       <input id="lgSenha" type="password" autocomplete="current-password" placeholder="sua senha" required></div>
     <button class="primary full" type="submit">Entrar</button>
@@ -2927,7 +2927,7 @@ function telaCadastro(){
     </div></div>`;
   const equipe=`${p==='pro'?`<div class="note ok" style="margin:0 0 12px"><b>Perfil competitivo.</b> Você terá acompanhamento diário, registro completo dos tempos, Garmin, histórico e relatório de análise. Equipe e técnico continuam opcionais.</div>`:''}${escolhaEquipe}${CAD.semEquipe?`<div class="note ok"><b>Tudo bem.</b> Equipe e técnico são opcionais. Depois de confirmar o e-mail, você já poderá registrar seus próprios treinos e escolher qualquer um dos dois quando quiser.</div>`:`<div class="field"><label for="cdEquipe">${atleta?'Equipe ou clube <span class="muted">(opcional)</span>':'Equipe'}</label>${campoEquipe}</div>`}`;
   const pessoal=`<div class="field"><label for="cdNome">Nome completo</label><input id="cdNome" value="${esc(CAD.nome||'')}" autocapitalize="words" autocomplete="name" placeholder="Nome e sobrenome"></div>
-    <div class="field"><label for="cdEmail">E-mail</label><input id="cdEmail" value="${esc(CAD.email||'')}" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="voce@email.com">
+    <div class="field"><label for="cdEmail">E-mail</label><input id="cdEmail" value="${esc(CAD.email||'')}" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="seu@email.com">
       ${CAD.sugEmail?`<div class="note" style="border-color:var(--clock);margin-top:8px">
         <b>Confira o e-mail.</b> É para ele que vai o link de confirmação — se estiver errado, a conta nasce sem dono.
         <div class="row" style="gap:6px;margin-top:8px">
@@ -6952,6 +6952,17 @@ teste('cadastro','técnico escolhe a equipe do mesmo catálogo do atleta',a=>{
     a.eq(CAD.equipe,'TNT MASTERS SP','tocar na sugestão troca para a equipe do catálogo');
     a.ok(!CAD.equipeOutra,'e sai do modo “não está na lista”');
   } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; render(); }
+});
+teste('cadastro','as telas públicas não têm texto de exemplo sem acento',a=>{
+  const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
+  try{
+    S.u=null; CAD={};
+    const telas=[telaEntrada(),telaLogin()];
+    for(const p of ['atleta','pro','tecnico'])for(const k of [1,2,3]){ S.perfilEscolhido=p; CAD_PASSO=k; telas.push(telaCadastro()); }
+    const h=telas.join(' ');
+    a.ok(!/voce@|\bvoce\b/i.test(h),'nada de “voce”');
+    a.ok(/placeholder="seu@email\.com"/.test(h),'o e-mail de exemplo é seu@email.com');
+  } finally { [S.vista,S.perfilEscolhido,S.u]=bk; CAD=bk[3]; CAD_PASSO=bk[4]; }
 });
 teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
   const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
