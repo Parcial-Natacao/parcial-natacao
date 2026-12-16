@@ -440,7 +440,10 @@ nav button b{display:block;font-size:19px;line-height:1.2;font-weight:700}
    --sobre-acao: branca no claro, preta no escuro (onde o botão é branco).
    Continua monocromática nos dois casos, que é o que as diretrizes pedem. */
 button.primary .marca-garmin,.btnlink .marca-garmin{color:var(--sobre-acao)}
-.toast{position:fixed;left:50%;bottom:calc(88px + var(--sab));transform:translateX(-50%);background:var(--ink);color:var(--card);
+/* ⚠️ NO ALTO, NÃO EMBAIXO. A 88px do pé o aviso caía em cima do botão de
+   Continuar, do Salvar de uma folha e da barra de abas — justo onde a pessoa
+   ia tocar em seguida. No alto ele cobre, no máximo, o título. */
+.toast{position:fixed;left:50%;top:calc(10px + var(--sat));transform:translateX(-50%);background:var(--ink);color:var(--card);
   padding:11px 18px;border-radius:999px;font-family:var(--disp);letter-spacing:.05em;text-transform:uppercase;font-size:14px;
   z-index:80;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;text-align:center}
 .toast.on{opacity:1}
@@ -1554,6 +1557,7 @@ function fotografia(){
     treinoId:S.treino?.id||null,compId:S.comp?.id||null};
 }
 function push(){
+  limparToastAoNavegar();
   const f=fotografia(),topo=S.pilha[S.pilha.length-1];
   if(topo&&JSON.stringify(topo)===JSON.stringify(f))return;
   S.pilha.push(f); if(S.pilha.length>50)S.pilha.shift();
@@ -1561,6 +1565,7 @@ function push(){
 }
 async function voltar(){
   if(document.getElementById('sheet').classList.contains('on'))return fecharSheet();
+  limparToastAoNavegar();
   _limparLaudo();
   const f=S.pilha.pop();
   if(!f){
@@ -1828,7 +1833,19 @@ function leituraParciais(p,dist){
 }
 let tT,_focoAntesSheet=null;
 function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('on');
+  _toastEm=Date.now();
   clearTimeout(tT);tT=setTimeout(()=>e.classList.remove('on'),4200)}
+/* ⚠️ O AVISO É DA TELA EM QUE NASCEU. Ele expirava sozinho, mas atravessava a
+   troca de tela: o “Informe nome e sobrenome” da etapa 2 continuava em cima
+   da etapa 3. Navegar apaga o aviso — exceto o que acabou de ser mostrado
+   pelo mesmo toque (“Competição apagada” seguido de voltar à lista), que é
+   justamente o que precisa ser lido na tela nova. */
+var _toastEm=0;
+function limparToastAoNavegar(){
+  if(Date.now()-_toastEm<400)return;
+  const e=document.getElementById('toast'); if(e)e.classList.remove('on');
+  clearTimeout(tT);
+}
 function sheet(html){
   const sh=document.getElementById('sheet'); _focoAntesSheet=document.activeElement;
   document.getElementById('sheetBody').innerHTML=html;
@@ -2736,7 +2753,9 @@ function telaLogin(){
       <input id="lgSenha" type="password" autocomplete="current-password" placeholder="sua senha" required></div>
     <button class="primary full" type="submit">Entrar</button>
     <button class="ghost full" type="button" style="margin-top:9px" onclick="pedirReset(val('lgEmail'))">Esqueci minha senha</button>
-    <div class="xs muted" style="margin-top:9px">Digite o e-mail antes de pedir a recuperação.</div>
+    ${/* era “Digite o e-mail antes de pedir a recuperação” — escrito como
+         erro, numa tela em que a pessoa ainda não tinha feito nada */''}
+    <div class="xs muted" style="margin-top:9px">Esqueceu a senha? Preencha o e-mail acima e toque em “Esqueci minha senha”.</div>
   </form>`;
 }
 
@@ -2774,6 +2793,7 @@ function passoCadastro(dir){
     if(!telValido(CAD.telefone))return toast('Informe WhatsApp com DDD');
     if(['atleta','pro'].includes(S.perfilEscolhido)&&CAD.cpf&&!cpfValido(CAD.cpf))return toast('Confira o CPF ou deixe o campo vazio');
   }
+  limparToastAoNavegar();
   CAD_PASSO=Math.max(1,Math.min(3,CAD_PASSO+dir)); render(); window.scrollTo(0,0);
 }
 function usarEmailSugerido(){
@@ -6786,6 +6806,16 @@ teste('equipe','só o técnico da própria equipe ou o administrador mexem na lo
     await salvarLogoEquipe({files:[f],value:''},'outra-equipe');
     a.ok(dito.some(m=>/técnico da equipe/.test(m)),'e ouve o motivo, em vez de nada acontecer');
   } finally { window.toast=toastReal; S.u=bk[0]; S.gestao=bk[1]; S.adminOrig=bk[2]; }});
+teste('cadastro','o aviso não atravessa a troca de tela, mas sobrevive ao próprio toque',async a=>{
+  const e=document.getElementById('toast');
+  toast('aviso da tela anterior');
+  limparToastAoNavegar();
+  a.ok(e.classList.contains('on'),'mostrado e navegado no mesmo toque: continua, para ser lido');
+  await new Promise(r=>setTimeout(r,450));
+  limparToastAoNavegar();
+  a.ok(!e.classList.contains('on'),'navegar depois apaga o aviso da tela anterior');
+  a.ok(!/Digite o e-mail antes/.test(telaLogin()),'o login não abre com frase de erro');
+});
 teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avança',a=>{
   const bk=[S.vista,S.perfilEscolhido,S.u,CAD,CAD_PASSO];
   try{
