@@ -905,8 +905,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.8"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.8"></script>
+<script src="./persistencia-segura.js?v=v2.25.9"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.9"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -927,7 +927,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.8';
+const VER='v2.25.9';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -2410,6 +2410,18 @@ async function carregarDados(){
    if(eqDoc||!S.eq||S.eq.slug!==eq)S.eq=eqDoc;}
   await carregarLogoEquipe();
   S.tridx=[...((await DB.get(kTrIdx(eq)))||[]),...pessoais].sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  /* ⚠️ OS DADOS DO PRÓPRIO ATLETA VÊM LOGO DEPOIS DOS TREINOS, NÃO NO FIM DA
+     FILA. Eles eram lidos depois de equipe, logo, competições, liberações, do
+     cadastro de cada colega UM POR UM, do treino aberto, da semana e das
+     competições futuras: marcas e Saúde chegavam aos 8–9 s, e até lá o índice
+     de recuperação dizia "sem base" e o relatório não tinha PB. Nada daquela
+     fila depende deles. */
+  if(temDadosPessoais()&&!S.laudoAtleta)S.pro=comDono(await DB.get(kPro(S.u.id)),S.u.id)||proVazio(S.u.id);
+    await juntarSaude();
+  if(temDadosPessoais()&&!S.laudoAtleta)S._proCenso=censoPro(S.pro);   /* referência da trava anti-apagamento */
+    if(temDadosPessoais()&&!S.laudoAtleta)S._proCarregado=JSON.stringify(S.pro);  /* estado íntegro do dia, p/ a versão diária */
+    if(temDadosPessoais()&&!S.laudoAtleta)S._sauCenso=censoSaude(S.pro);        /* referência da trava de Saúde */
+  if(!ehGestor())try{ render(); }catch(_){}   /* o atleta já vê o dia dele; o resto chega em seguida */
   S.cidx=await DB.get(kCIdx(eq))||[];
   /* de-duplica o índice de competições por id (recuperações/fusões antigas podiam repetir) */
   {const vis=new Set(),lim=[]; for(const c of S.cidx){ if(c&&c.id&&!vis.has(c.id)){vis.add(c.id);lim.push(c);} }
@@ -2425,7 +2437,9 @@ async function carregarDados(){
     snaps.forEach(s=>s.forEach(d=>{if(d.id.startsWith('u_'))todos.add(d.id.slice(2).toLowerCase())})); emails=[...todos];
   }catch(e){S.erroPendentes=true;console.warn('carregar pendentes',e.message)}
   const elenco=[];
-  for(const em of emails){const u=await DB.get(kUser(em)); if(u&&u.perfil!=='tecnico')elenco.push(u)}
+  /* em paralelo: eram uma leitura por colega, em fila — 30 atletas, 30 esperas */
+  {const us=await Promise.all(emails.map(em=>DB.get(kUser(em)).catch(()=>null)));
+   for(const u of us)if(u&&u.perfil!=='tecnico')elenco.push(u);}
   S.elenco=elenco.sort((a,b)=>a.nome.localeCompare(b.nome));
   const meus=ehGestor()?S.tridx:S.tridx.filter(t=>(t.para||[]).includes(S.u.id));
   /* atualiza o treino/competição ABERTO (mostra edições remotas) sem jogar
@@ -2440,11 +2454,6 @@ async function carregarDados(){
      cada poucos segundos, sem ninguém ter tocado em nada. Atualizar a que está
      aberta é certo; escolher uma por conta própria, não. */
   if(S.comp){const c2=await DB.get(kCmp(eq,S.comp.id)); if(c2)S.comp=c2;}
-  if(temDadosPessoais()&&!S.laudoAtleta)S.pro=comDono(await DB.get(kPro(S.u.id)),S.u.id)||proVazio(S.u.id);
-    await juntarSaude();
-  if(temDadosPessoais()&&!S.laudoAtleta)S._proCenso=censoPro(S.pro);   /* referência da trava anti-apagamento */
-    if(temDadosPessoais()&&!S.laudoAtleta)S._proCarregado=JSON.stringify(S.pro);  /* estado íntegro do dia, p/ a versão diária */
-    if(temDadosPessoais()&&!S.laudoAtleta)S._sauCenso=censoSaude(S.pro);        /* referência da trava de Saúde */
   if(!S.laudoAtleta)try{ await receberABMNdoTecnico(); }catch(_){}
   if(!S.laudoAtleta)try{ await receberMarcasDoTecnico(); }catch(_){}
   if(!S.laudoAtleta)try{ await conferirCaixaPreta(); }catch(_){}
@@ -3758,6 +3767,7 @@ function sincronizarUrl(){
 try{ window.addEventListener('hashchange',()=>{ if(S.u)return; const h=location.hash||'';
   if(h===urlDaVista())return; if(vistaDaUrl())render(); }); }catch(e){}
 function render(){
+  try{ verificarEsf(); }catch(_){}
   const foco=_capturaFoco(), rota=_rotaAtual(), mudouDeTela=(rota!==_rota);
   renderInterno();
   sincronizarUrl();
@@ -5428,6 +5438,9 @@ function faixaAtletasLancamento(itemId,atletaId){
   if(!ehGestor()||!t)return '';
   const alvo=(S.elenco||[]).filter(a=>a&&(t.para||[]).includes(a.id));
   if(alvo.length<2)return '';
+  const it=(t.blocos||[]).flatMap(b=>b.itens||[]).find(i=>i.id===itemId);
+  const podeTiro=it&&t.piscina!=='AA'&&!splitElegivel(it,t.piscina)&&!brokenDe(it,(t.registros&&t.registros[atletaId]&&t.registros[atletaId][itemId])||{},ctxDoItem(t,itemId));
+  const alterna=podeTiro?`<div class="opt" style="margin:8px 0 0"><button type="button" onclick="S.modoLanc='tiro';S.tiroSel=null;abrirLancamento('${itemId}','')">Por tiro</button><button type="button" class="on">Por atleta</button></div>`:'';
   const temTempo=id=>{
     const r=(t.registros&&t.registros[id]&&t.registros[id][itemId])||null;
     if(!r)return false;
@@ -5436,7 +5449,7 @@ function faixaAtletasLancamento(itemId,atletaId){
     return (r.rd||[]).some(x=>x&&(x.tempos||[]).some(y=>y!=null));
   };
   const faltam=alvo.filter(a=>!temTempo(a.id)).length;
-  return`<div class="row wrap noprint" style="gap:6px;margin:10px 0 2px">${alvo.map(a=>{
+  return`${alterna}<div class="row wrap noprint" style="gap:6px;margin:10px 0 2px">${alvo.map(a=>{
     const eu=a.id===atletaId, ok=temTempo(a.id);
     return`<button class="sm ${eu?'sel':'ghost'}" onclick="trocarAtletaLancamento('${itemId}','${esc(a.id)}')"
       style="${(ok&&!eu)?'border-color:var(--ok)':''}">${esc(prim(a.nome))}${ok?' ✓':''}</button>`;}).join('')}</div>
@@ -5450,6 +5463,57 @@ function trocarAtletaLancamento(itemId,atletaId){
      técnico digitaria o tempo da rodada 1 dentro da 3. */
   S.atletaSel=atletaId; S.rd=0;
   abrirLancamento(itemId,atletaId);
+}
+/* ⚠️ À BEIRA DA PISCINA O TÉCNICO ANOTA POR TIRO, NÃO POR ATLETA. Num 15×100
+   com descanso curto ele pega o tiro 1 de todos, depois o 2 de todos. A folha
+   "um atleta por vez" obrigava a trocar de atleta a cada tiro. No modo Por
+   tiro, escolhe-se o tiro e a folha lista todos os atletas, cada um com o seu
+   campo; ao completar o tiro, ela passa sozinha para o seguinte. O modo Por
+   atleta continua a um toque (e é o único para parcial, broken e águas
+   abertas, que têm folha própria). */
+function atletasDoTreino(){ const t=S.treino; return t?(S.elenco||[]).filter(a=>a&&(t.para||[]).includes(a.id)):[]; }
+function usaLancamentoPorTiro(){ return ehGestor()&&atletasDoTreino().length>=2&&S.modoLanc!=='atleta'; }
+function temposDoAtleta(itemId,atletaId,rd){
+  const rec=(S.treino&&S.treino.registros&&S.treino.registros[atletaId]&&S.treino.registros[atletaId][itemId])||{};
+  const r=rd==null?rec:((rec.rd&&rec.rd[rd])||{});
+  return {tempos:(r.tempos||[]).slice(),parciais:(r.parciais||[]).slice()};
+}
+function abrirPorTiro(itemId,item,nrd){
+  const ats=atletasDoTreino(), rd=nrd>1?(S.rd||0):null, reps=item.reps||1;
+  const tem=(a,k)=>temposDoAtleta(itemId,a.id,rd).tempos[k]!=null;
+  const completo=k=>ats.every(a=>tem(a,k));
+  if(S.tiroSel==null||S.tiroSel<0||S.tiroSel>=reps){ const f=Array.from({length:reps},(_,k)=>k).find(k=>!completo(k)); S.tiroSel=f==null?0:f; }
+  const k=S.tiroSel;
+  sheet(`<h2>${reps>1?reps+'×':''}${item.dist} ${esc(item.estilo)}</h2>
+    <div class="opt" style="margin:8px 0 6px"><button type="button" class="on">Por tiro</button><button type="button" onclick="S.modoLanc='atleta';abrirLancamento('${itemId}','${esc((ats[0]||{}).id||'')}')">Por atleta</button></div>
+    ${nrd>1?`<div class="row wrap" style="gap:6px;margin:6px 0">${Array.from({length:nrd},(_,ri)=>`<button class="sm ${ri===rd?'sel':'ghost'}" onclick="S.rd=${ri};S.tiroSel=null;abrirLancamento('${itemId}','')">Rodada ${ri+1}</button>`).join('')}</div>`:''}
+    <div class="eyebrow" style="margin-top:6px">tiro</div>
+    <div class="row wrap" style="gap:6px;margin:6px 0 4px">${Array.from({length:reps},(_,j)=>`<button class="sm ${j===k?'sel':'ghost'}" style="min-width:44px;${(completo(j)&&j!==k)?'border-color:var(--ok)':''}" onclick="S.tiroSel=${j};abrirLancamento('${itemId}','')">${j+1}${completo(j)?' ✓':''}</button>`).join('')}</div>
+    <div class="xs muted" style="margin:2px 0 8px">Tiro <b>${k+1}</b>: digite o tempo de cada atleta e toque no ✓. Completo o tiro, a folha passa sozinha para o próximo.</div>
+    ${ats.map((a,idx)=>{ const v=temposDoAtleta(itemId,a.id,rd).tempos[k];
+      return`<div class="row" style="gap:8px;align-items:center;margin:6px 0">
+        <b class="grow" style="min-width:0">${esc(prim(a.nome))}${v!=null?' <span style="color:var(--ok)">✓</span>':''}</b>
+        <div style="flex:0 0 52%">${campoTempoCasas('pt'+idx,v!=null?v:null,item.dist,false)}</div>
+        <button class="sm" style="background:var(--ok);color:var(--sobre-acento);padding:6px 11px;font-weight:800" onclick="salvarTiroAtleta('${itemId}','${esc(a.id)}',${idx})">✓</button></div>`;}).join('')}
+    <div class="row" style="gap:8px;margin-top:10px">
+      ${k>0?`<button class="ghost grow" onclick="S.tiroSel=${k-1};abrirLancamento('${itemId}','')">‹ Tiro ${k}</button>`:''}
+      ${k<reps-1?`<button class="ghost grow" onclick="S.tiroSel=${k+1};abrirLancamento('${itemId}','')">Tiro ${k+2} ›</button>`:''}</div>
+    <button class="ghost full" style="margin-top:8px" onclick="fecharSheet();render()">Fechar</button>`);
+  setTimeout(()=>{ const vazio=ats.findIndex(a=>!tem(a,k)); const el=document.getElementById('pt'+(vazio<0?0:vazio)); if(el)try{el.focus();}catch(_){} },60);
+}
+async function salvarTiroAtleta(itemId,atletaId,idx){
+  const item=(S.treino.blocos.flatMap(b=>b.itens)).find(x=>x.id===itemId); if(!item)return;
+  const v=lerTempoCasas('pt'+idx,item.dist,false);
+  if(v==null)return toast('Digite o tempo antes do ✓');
+  const nrd=nRodadas(item,(S.treino.registros&&S.treino.registros[atletaId]&&S.treino.registros[atletaId][itemId])||null);
+  const rd=nrd>1?(S.rd||0):null, k=S.tiroSel||0;
+  const {tempos,parciais}=temposDoAtleta(itemId,atletaId,rd);
+  while(tempos.length<(item.reps||1))tempos.push(null);
+  tempos[k]=v;
+  await gravarReg(itemId,atletaId,rd,tempos,parciais);
+  const ats=atletasDoTreino();
+  if(ats.every(a=>temposDoAtleta(itemId,a.id,rd).tempos[k]!=null)&&k<(item.reps||1)-1){ S.tiroSel=k+1; toast('Tiro '+(k+1)+' completo'); }
+  abrirLancamento(itemId,'');
 }
 function abrirLancamento(itemId,atletaId){
   const t=S.treino,item=(t.blocos.flatMap(b=>b.itens)).find(i=>i.id===itemId);
@@ -5469,6 +5533,7 @@ function abrirLancamento(itemId,atletaId){
   const nrd=nRodadas(item,rec,bkAqui);
   if(bkAqui){ return abrirBroken(itemId,atletaId,item,at,rec,nrd); }
   if(splitElegivel(item,t.piscina)){ return abrirSplits(itemId,atletaId,item,at,rec); }
+  if(usaLancamentoPorTiro()){ return abrirPorTiro(itemId,item,nrd); }
   const btnAdd=`<button class="ghost full" style="margin-top:10px" onclick="addRodada('${itemId}','${atletaId}')">+ adicionar rodada${nrd>1?' ('+(nrd+1)+'ª)':''}</button>`;
   const rodInfo=`<div class="xs muted" style="margin-top:8px">Uma casa para cada unidade — <b>min</b>, <b>seg</b>, <b>cent</b> (a de <b>h</b> aparece em prova longa e em águas abertas). A casa pula sozinha ao completar dois dígitos, e o <b>ponto também pula</b>, para quem já digita 1.06.74 de hábito. Cada tempo é salvo ao tocar no ✓.</div>
     ${btnAdd}
@@ -8611,11 +8676,83 @@ teste('recuperação','componente ausente redistribui peso e a conta fecha',a=>{
   a.eq(Math.round(soma/pesoOk),85,'85 é 7215÷85, não média simples');
   a.eq(Math.round(soma/100),72,'se contasse como zero daria 72 — por isso não conta');
   a.eq(+(30/pesoOk*100).toFixed(1),35.3,'a forma vale 35,3% efetivos, não 30%');});
-teste('recuperação','sem forma específica não há score',a=>{
+teste('recuperação','sem natação há muito tempo não há score, e diz por quê',a=>{
   const pro=_atleta({pbs:{'50 peito SC25':parseTempo('30.00')},alvos:['50 peito']});
   const r=prontidaoCompetitiva(pro,[],null,50,'peito','SC25');
-  a.eq(r.score,null,'sem componentes não publica número');
-  a.ok(/forma específica|componentes/.test(r.motivo||''),'e diz por quê');});
+  a.eq(r.score,null,'sem nenhum treino não publica número');
+  a.ok(/nenhum treino de natação/.test(r.motivo||''),'e diz que é falta de natação');});
+teste('recuperação','preparação competitiva desce a escada: sem tiro vizinho, usa o estilo em outra distância',a=>{
+  const pro=_atleta({pbs:{'50 peito SC25':parseTempo('30.00'),'200 peito SC25':parseTempo('2:30.00')},alvos:['50 peito']});
+  const ex=[]; for(let k=0;k<4;k++)ex.push({..._tiro(60+k,200,'2:40.0'),pis:'SC25'});
+  const cp=_comPct(pro,ex);
+  const r=prontidaoCompetitiva(pro,cp,null,50,'peito','SC25');
+  const f=r.comps.find(c=>c.id==='forma');
+  a.ok(f.score!=null,'a forma é estimada em vez de faltar');
+  a.ok(f.estimada,'e marcada como estimada');
+  a.ok(/200m/.test(f.txt)&&/desconto/.test(f.txt),'dizendo de onde veio e que tem desconto');});
+teste('relatório','o cache de tiros montado antes da lista de treinos é refeito',a=>{
+  const bk=[S.u,S.tridx,ESF];
+  try{
+    _atleta({});
+    S.tridx=[];
+    const vazio=[]; Object.defineProperty(vazio,'_sig',{value:assinaturaEsf()}); Object.defineProperty(vazio,'_em',{value:Date.now()});
+    ESF=vazio; verificarEsf();
+    a.ok(ESF===vazio,'com a mesma lista, o cache fica');
+    S.tridx=[{id:'t1',data:hoje(),para:[S.u.id]}];
+    verificarEsf();
+    a.eq(ESF,null,'chegou a lista de treinos: o cache vazio é descartado');
+  } finally { [S.u,S.tridx,ESF]=bk; }});
+teste('treino','lançamento por tiro: um campo por atleta, e completo o tiro passa ao próximo',async a=>{
+  const bk=[S.u,S.treino,S.elenco,S.modoLanc,S.tiroSel,window.gravarReg,S.gestao,S.modoAtleta]; S.modoAtleta=false;
+  try{
+    S.u={id:'T1',nome:'Técnico',perfil:'tecnico',aprovado:true,email:'t@x.com'};
+    S.elenco=[{id:'A1',nome:'Ana Teste'},{id:'A2',nome:'Bia Teste'}];
+    S.treino={id:'tr',data:hoje(),piscina:'SC25',para:['A1','A2'],registros:{},blocos:[{titulo:'Principal',itens:[{id:'i1',reps:3,dist:100,estilo:'livre',vol:300}]}]};
+    S.modoLanc=null; S.tiroSel=null;
+    window.gravarReg=async(itemId,atletaId,rd,tempos)=>{ S.treino.registros[atletaId]=S.treino.registros[atletaId]||{}; S.treino.registros[atletaId][itemId]={tempos}; };
+    a.ok(usaLancamentoPorTiro(),'técnico com 2 atletas abre por tiro');
+    abrirLancamento('i1','A1');
+    const h=document.getElementById('sheetBody')?document.getElementById('sheetBody').innerHTML:document.body.innerHTML;
+    a.ok(/Ana/.test(h)&&/Bia/.test(h)&&document.getElementById('pt0')&&document.getElementById('pt1'),'os dois atletas, cada um com o seu campo');
+    document.getElementById('pt0').value='1:05.20'; await salvarTiroAtleta('i1','A1',0);
+    a.eq(S.treino.registros.A1.i1.tempos[0],parseTempo('1:05.20'),'grava no tiro 1 da Ana');
+    a.eq(S.tiroSel,0,'com a Bia faltando, continua no tiro 1');
+    document.getElementById('pt1').value='1:07.00'; await salvarTiroAtleta('i1','A2',1);
+    a.eq(S.tiroSel,1,'tiro completo: passa ao 2');
+    S.modoLanc='atleta';
+    a.ok(!usaLancamentoPorTiro(),'"Por atleta" continua disponível');
+  } finally { try{fecharSheet()}catch(_){} [S.u,S.treino,S.elenco,S.modoLanc,S.tiroSel,window.gravarReg,S.gestao,S.modoAtleta]=bk; }});
+teste('saúde','dose de ontem sem resposta aparece no check-in; uso contínuo e pedido feito',async a=>{
+  const bk=[S.pro,window.salvarSaude];
+  try{
+    window.salvarSaude=async()=>true;
+    const h=hoje(), o=maisDias(h,-1);
+    S.pro=Object.assign(proVazio('U1'),{consentimentos:[{id:'k',tipo:'cuidado',versao:VERSAO_CONSENT_CUIDADO}],
+      medicamentos:[{id:'n',nome:'Remédio da noite',horarios:['22:00'],porDose:1,inicio:maisDias(h,-10),estoque:3,estoqueEm:h},
+                    {id:'y',nome:'Outro em uso',horarios:['08:00'],porDose:1,inicio:maisDias(h,-10)},
+                    {id:'x',nome:'Encerrado sem querer',horarios:['07:00'],porDose:1,inicio:maisDias(h,-10),fim:o}]});
+    a.ok(/Ontem: tomou\?/.test(blocoTomadasHoje())&&/Remédio da noite/.test(blocoTomadasOntem()),'o check-in pergunta pela dose de ontem');
+    await setTomada('n',true,o);
+    a.ok(!/Remédio da noite/.test(blocoTomadasOntem()),'respondida, a pergunta some');
+    a.ok(medsAcabando().some(x=>x.m.id==='n'),'acabando: avisa');
+    await marcarPedido('n');
+    a.ok(!medsAcabando().some(x=>x.m.id==='n'),'pedido feito: o aviso sai');
+    a.ok(/Chegou/.test(botoesCompraMed(S.pro.medicamentos[0])),'e aparece "Chegou"');
+    a.ok(!medsAtivos().some(m=>m.id==='x'),'com fim ontem, está encerrado');
+    a.eq((cardMedicamentos().match(/Voltar a usar/g)||[]).length,1,'só o encerrado oferece "Voltar a usar", não os em uso');
+    await reativarMedicamento('x');
+    a.ok(medsAtivos().some(m=>m.id==='x'),'"Voltar a usar" devolve para em uso');
+  } finally { try{fecharSheet()}catch(_){} [S.pro,window.salvarSaude]=bk; }});
+teste('competição','Geral agrupa por atleta e a ficha volta a ter WhatsApp',a=>{
+  const c={id:'c',nome:'Teste',provas:[
+    {id:'p1',codigo:'1',dist:50,estilo:'livre',genero:'fem',inscritos:[{nome:'ANA TESTE',matr:'1',serie:1,raia:3,parciais:[30000],oficialTempo:30000},{nome:'BIA TESTE',matr:'2',serie:1,raia:4}]},
+    {id:'p2',codigo:'2',dist:100,estilo:'livre',genero:'fem',inscritos:[{nome:'ANA TESTE',matr:'1',serie:2,raia:3}]}]};
+  const h=vistaGeral(c);
+  a.eq((h.match(/<details class="ficha"/g)||[]).length,2,'uma linha por atleta, não por prova');
+  a.ok(/2 prova\(s\)/.test(h)&&/1 com tempo/.test(h),'com quantas provas e quantas têm tempo');
+  const at=atletasDaComp(c);
+  a.ok(/WhatsApp/.test(fichaResumo(at.find(x=>/ANA/.test(x.nome)))),'ficha com tempo tem WhatsApp');
+  a.ok(!/WhatsApp/.test(fichaResumo(at.find(x=>/BIA/.test(x.nome)))),'sem tempo, não');});
 
 
 /* ── ACWR PRECISA DE PASSADO (v177) ──────────────────────────────
@@ -13844,11 +13981,20 @@ function vistaFichas(c){
     ${grupo('fem','Feminino.')}${grupo('masc','Masculino.')}
     ${outros.length?`<h3 class="dia-comp">Outros.</h3>${outros.map(fichaResumo).join('')}`:''}`;
 }
+/* ⚠️ O WHATSAPP DA FICHA É PARA QUEM NÃO TEM O APP. Ele morava no antigo
+   "Elenco na competição" e não veio para as fichas quando a competição virou
+   vistas: o atleta sem cadastro ficou sem jeito de receber os tempos. */
+function chaveCompartilhar(a){ const it=(a.itens||[]).find(x=>!x.rev); return it?String(it.i.matr||it.i.nome||''):''; }
+function fichaTemTempo(a){ return (a.itens||[]).some(({i,rev})=>!rev&&(i.oficialTempo!=null||(i.parciais||[]).some(x=>x!=null))); }
 function fichaResumo(a){
-  return `<button class="lst full ficha-comp" style="text-align:left" onclick="abrirFichaAtleta(${JSON.stringify(a.k).replace(/"/g,'&quot;')})">
+  const ch=chaveCompartilhar(a);
+  return `<div class="row" style="gap:6px;align-items:stretch">
+    <button class="lst full ficha-comp grow" style="text-align:left;min-width:0" onclick="abrirFichaAtleta(${JSON.stringify(a.k).replace(/"/g,'&quot;')})">
     <span class="grow"><b>${esc(a.nome)}</b><span class="xs muted" style="display:block">${esc(a.faixa||'faixa não informada')}</span>
     <span class="xs" style="display:block;margin-top:2px">${a.itens.map(({p})=>`${p.codigo?'P'+esc(p.codigo)+' ':''}${esc(nomeProva(p))}`).join(' · ')}</span></span>
-    <span class="tag o">›</span></button>`;
+    <span class="tag o">›</span></button>
+    ${(ch&&fichaTemTempo(a))?`<button class="sm" title="mandar os tempos de ${esc(prim(a.nome))}" style="background:#25D366;color:#062B14;border-color:#25D366;font-weight:800;align-self:center"
+      onclick="compartilharAtletaComp(${JSON.stringify(ch).replace(/&/g,'&amp;').replace(/"/g,'&quot;')})">WhatsApp</button>`:''}</div>`;
 }
 function abrirFichaAtleta(k){
   const c=S.comp; if(!c)return;
@@ -13907,11 +14053,26 @@ function vistaGeral(c){
       <td>${sit==='dq'?'DQ':(sit==='nn'?'NN':(fin!=null?fmt(fin,true):''))}</td><td>${l?l+'º':''}</td><td>${pt!=null?pt:''}</td></tr>`;
   };
   if(!linhas.length&&!revs.length)return `<div class="empty"><div class="big">Sem inscrições</div><p class="small">A tabela sai do balizamento da equipe.</p></div>`;
+  /* ⚠️ UMA LINHA POR ATLETA, RECOLHIDA. A tabela única repetia o nome a cada
+     prova — 30 atletas com 6 provas eram 180 linhas numa coluna de celular. Agora
+     o nome aparece uma vez, com quantas provas e quantas já têm tempo, e abre só
+     aquele. */
+  const cab=`<thead><tr><th>Prova</th><th>Série</th><th>Baliza</th><th>Horário</th><th>Balizado</th><th>Feito</th><th>Lugar</th><th>Pontos</th></tr></thead>`;
+  const linhaP=(p,i)=>{ const h=hor[p.id], fin=tempoFinalComp(p,i), sit=situacaoProva(i), pt=pontosDe(p,i,c), l=lugarNum(i);
+    return `<tr><td>${p.codigo?'P'+esc(p.codigo)+' ':''}${esc(nomeProva(p))}</td><td>${i.serie||''}</td><td>${(i.raia!=null&&i.raia!=='')?i.raia:''}</td>
+      <td>${(h&&h.ini!=null)?hhmm(h.ini):''}</td><td>${i.inscricao!=null?fmt(i.inscricao,true):''}</td>
+      <td>${sit==='dq'?'DQ':(sit==='nn'?'NN':(fin!=null?fmt(fin,true):''))}</td><td>${l?l+'º':''}</td><td>${pt!=null?pt:''}</td></tr>`; };
+  const porAt=[]; const idx=new Map();
+  for(const x of linhas){ if(!idx.has(x.a.k)){ idx.set(x.a.k,porAt.length); porAt.push({a:x.a,ps:[]}); } porAt[idx.get(x.a.k)].ps.push(x); }
+  const bloco=(id,titulo,sub,corpo)=>`<details class="ficha" id="${esc(id)}" ${S.acc&&S.acc[id]?'open':''} ontoggle="lembraDetails(this)">
+    <summary><span class="ficha-linha"><span class="ficha-nome" style="min-width:0">${titulo}<span class="xs muted" style="display:block">${sub}</span></span><span class="ficha-seta">›</span></span></summary>
+    <div class="tab-geral" style="margin:6px 0 10px"><table>${cab}<tbody>${corpo}</tbody></table></div></details>`;
   return `<div class="eyebrow" style="margin-top:14px">geral${info('Geral',
-      `Todos os atletas e todas as provas numa tabela. Arraste para o lado para ver as colunas; toque no nome para abrir a ficha.`)}</div>
+      `Um atleta por linha: toque para abrir as provas dele. Arraste a tabela para o lado para ver as colunas.`)}</div>
     <button class="primary full" style="margin:8px 0 10px" onclick="relatorioCompeticao()">Relatório da competição (PDF)</button>
-    <div class="tab-geral"><table><thead><tr><th>Atleta</th><th>Prova</th><th>Série</th><th>Baliza</th><th>Horário</th><th>Balizado</th><th>Feito</th><th>Lugar</th><th>Pontos</th></tr></thead>
-    <tbody>${linhas.map(({a,p,i})=>tr(a,a.nome,a.faixa,p,i)).join('')}${revs.map(({p,i})=>tr(null,i.nome||'Revezamento','',p,i)).join('')}</tbody></table></div>`;
+    ${porAt.map(({a,ps})=>{ const feitas=ps.filter(({p,i})=>tempoFinalComp(p,i)!=null).length;
+      return bloco('gr-'+a.k,`<b>${esc(a.nome)}</b>`,`${esc(a.faixa||'faixa não informada')} · ${ps.length} prova(s)${feitas?` · <b style="color:var(--ok)">${feitas} com tempo</b>`:''}`,ps.map(({p,i})=>linhaP(p,i)).join(''));}).join('')}
+    ${revs.length?bloco('gr-rev','<b>Revezamentos</b>',`${revs.length} equipe(s)`,revs.map(({p,i})=>linhaP(p,i).replace('<tr><td>',`<tr><td><b>${esc(i.nome||'Revezamento')}</b> · `)).join('')):''}`;
 }
 
 function vistaPontos(c){
@@ -18498,7 +18659,7 @@ function fimDoEstoque(m){
   return maisDias(m.estoqueEm,Math.floor(m.estoque/c)-1);
 }
 function diasParaAcabar(m,d){ const f=fimDoEstoque(m); return f?difDias(d||hoje(),f):null; }
-function medsAcabando(){ return medsAtivos().map(m=>({m,d:diasParaAcabar(m)})).filter(x=>x.d!=null&&x.d<=AVISO_ESTOQUE_DIAS); }
+function medsAcabando(){ return medsAtivos().map(m=>({m,d:diasParaAcabar(m)})).filter(x=>x.d!=null&&x.d<=AVISO_ESTOQUE_DIAS&&!pedidoAtivo(x.m)); }
 function textoEstoque(m){
   const d=diasParaAcabar(m); if(d==null)return '';
   if(d<0)return 'estoque acabou';
@@ -18514,17 +18675,18 @@ function adesao(medId,dias){
 function cardMedicamentos(){
   const todos=[...((S.pro&&S.pro.medicamentos)||[])], at=medsAtivos(), ac=medsAcabando();
   const fora=todos.filter(m=>!at.includes(m));
-  const linha=m=>{ const a=adesao(m.id,30);
+  const linha=(m,encerrado)=>{ const a=adesao(m.id,30);
     return`<div class="lst" style="align-items:flex-start"><span class="grow"><b>${esc(m.nome)}</b>${m.dose?` <span class="muted">${esc(m.dose)}</span>`:''}${m.aut?' <span class="tag">AUT</span>':''}
       <span class="xs muted" style="display:block">${m.tipo==='suplemento'?'suplemento · ':''}${(m.horarios||[]).join(', ')||'sem horário'}${m.fim?' · até '+brCurta(m.fim):' · uso contínuo'}</span>
       ${textoEstoque(m)?`<span class="xs" style="display:block;${(diasParaAcabar(m)??99)<=AVISO_ESTOQUE_DIAS?'color:var(--clock)':''}">${textoEstoque(m)}</span>`:''}
       ${a.resp?`<span class="xs muted" style="display:block">tomou em ${a.ok} de ${a.resp} dia(s) respondido(s) nos últimos 30</span>`:''}
       ${m.loja?`<span class="xs muted" style="display:block">compra: ${esc(m.loja)}</span>`:''}
-      ${botoesCompraMed(m)}</span>
+      ${botoesCompraMed(m)}
+      ${encerrado?`<button class="sm" style="margin-top:6px" onclick="reativarMedicamento('${m.id}')">Voltar a usar</button>`:''}</span>
       <button class="sm ghost" onclick="abrirMedicamento('${m.id}')">editar</button></div>`; };
   return`${ac.length?`<div class="note warn" style="margin:0 0 10px">${ac.map(x=>`<b>${esc(x.m.nome)}</b>: ${textoEstoque(x.m)}.`).join('<br>')}</div>`:''}
-    ${at.length?at.map(linha).join(''):'<div class="small muted">Nenhum em uso.</div>'}
-    ${fora.length?`<details style="margin-top:10px"><summary class="small muted">Encerrados e suspensos (${fora.length})</summary>${fora.map(linha).join('')}</details>`:''}
+    ${at.length?at.map(m=>linha(m)).join(''):'<div class="small muted">Nenhum em uso.</div>'}
+    ${fora.length?`<details style="margin-top:10px"><summary class="small muted">Encerrados e suspensos (${fora.length})</summary>${fora.map(m=>linha(m,true)).join('')}</details>`:''}
     <button class="primary full" style="margin-top:10px" onclick="abrirMedicamento()">+ Medicamento ou suplemento</button>
     ${at.some(m=>(m.horarios||[]).length)?`<button class="full" style="margin-top:8px" onclick="baixarIcsMedicamentos()">Lembretes no calendário do celular</button>`:''}
     <div class="xs muted" style="margin-top:8px">A pergunta “tomou seus medicamentos hoje?” fica no check-in diário.</div>`;
@@ -18542,10 +18704,40 @@ function linkPedidoMed(m){
   return `https://wa.me/${telWa(m.lojaTel)}?text=${encodeURIComponent(msg)}`;
 }
 /* os botões de compra: no cartão do item e no aviso de estoque acabando */
+/* ⚠️ PEDIDO FEITO TIRA O AVISO, MAS NÃO PARA SEMPRE. Pedir não é ter: o aviso
+   volta se em 14 dias ninguém marcar que chegou. "Chegou" soma ao estoque e
+   recomeça a conta de hoje. */
+const PEDIDO_ESPERA_DIAS=14;
+function pedidoAtivo(m){ return !!(m&&m.pedidoEm&&difDias(m.pedidoEm,hoje())<=PEDIDO_ESPERA_DIAS); }
+async function marcarPedido(id){
+  const m=(S.pro.medicamentos||[]).find(x=>x.id===id); if(!m)return;
+  m.pedidoEm=hoje(); if(await salvarSaude()===false)return; toast('Pedido anotado. Quando chegar, toque em "Chegou".'); render();
+}
+function abrirChegada(id){
+  const m=(S.pro.medicamentos||[]).find(x=>x.id===id); if(!m)return;
+  sheet(`<h2>${esc(m.nome)} chegou</h2>
+    <div class="field"><label for="mdChegou">Quantas unidades chegaram?</label><input id="mdChegou" inputmode="numeric" placeholder="ex.: 60"></div>
+    <div class="xs muted">Soma ao que ainda há (${m.estoque!=null?estoqueAtual(m)+' unidade(s)':'estoque não informado'}).</div>
+    <button class="primary full" style="margin-top:10px" onclick="salvarChegada('${esc(id)}')">Salvar</button>`);
+}
+async function salvarChegada(id){
+  const m=(S.pro.medicamentos||[]).find(x=>x.id===id); if(!m)return;
+  const n=Number((val('mdChegou')||'').replace(',','.'));
+  if(!isFinite(n)||n<=0||n>100000)return toast('Informe quantas unidades chegaram.');
+  m.estoque=(m.estoque!=null?estoqueAtual(m):0)+n; m.estoqueEm=hoje(); m.pedidoEm=null;
+  if(await salvarSaude()===false)return; fecharSheet(); toast('Estoque atualizado'); render();
+}
+async function reativarMedicamento(id){
+  const m=(S.pro.medicamentos||[]).find(x=>x.id===id); if(!m)return;
+  m.fim=null; m.suspenso=false; if(await salvarSaude()===false)return; fecharSheet(); toast(m.nome+' voltou para "em uso"'); render();
+}
 function botoesCompraMed(m){
   const wa=linkPedidoMed(m), site=urlSegura(m&&m.lojaUrl);
-  if(!wa&&!site)return '';
-  return`<div class="row wrap" style="gap:6px;margin-top:6px">
+  const d=diasParaAcabar(m);
+  const pedido=(d!=null&&d<=AVISO_ESTOQUE_DIAS&&!pedidoAtivo(m))?`<button class="sm" onclick="marcarPedido('${esc(m.id)}')">Pedido feito</button>`:'';
+  const chegou=pedidoAtivo(m)?`<span class="xs muted">pedido feito em ${brCurta(m.pedidoEm)}</span><button class="sm" onclick="abrirChegada('${esc(m.id)}')">Chegou</button>`:'';
+  if(!wa&&!site&&!pedido&&!chegou)return '';
+  return`<div class="row wrap" style="gap:6px;margin-top:6px;align-items:center">${pedido}${chegou}
     ${wa?`<a class="sm btn-link" href="${esc(wa)}" target="_blank" rel="noopener">Pedir pelo WhatsApp</a>
       <a class="sm ghost btn-link" href="tel:${esc(soDig(m.lojaTel))}">Ligar</a>`:''}
     ${site?`<a class="sm ghost btn-link" href="${esc(site)}" target="_blank" rel="noopener">Comprar no site ↗</a>`:''}</div>`;
@@ -18561,7 +18753,9 @@ function abrirMedicamento(id){
     <div class="field"><label for="mdHor">Horários <span class="muted">(separados por vírgula)</span></label><input id="mdHor" value="${esc((m.horarios||[]).join(', '))}" placeholder="08:00, 20:00"></div>
     <div class="grid2">
       <div class="field"><label for="mdIni">Começa em</label><input id="mdIni" type="date" value="${esc(m.inicio||hoje())}"></div>
-      <div class="field"><label for="mdFim">Termina em <span class="muted">(vazio = contínuo)</span></label><input id="mdFim" type="date" value="${esc(m.fim||'')}"></div>
+      <div class="field"><label for="mdFim">Termina em</label>
+        <label class="row lbl-texto" style="gap:6px;margin:2px 0 6px"><input type="checkbox" id="mdCont" ${m.fim?'':'checked'} onchange="document.getElementById('mdFim').style.display=this.checked?'none':''"> <span class="small">Uso contínuo</span></label>
+        <input id="mdFim" type="date" value="${esc(m.fim||'')}" style="${m.fim?'':'display:none'}"></div>
     </div>
     <div class="grid2">
       <div class="field"><label for="mdEst">Estoque hoje <span class="muted">(unidades)</span></label><input id="mdEst" inputmode="numeric" value="${m.estoque!=null?estoqueAtual(m):''}" placeholder="ex.: 60"></div>
@@ -18592,7 +18786,11 @@ async function salvarMedicamento(id){
   if(est!=null&&(!isFinite(est)||est<0||est>100000))return toast('Estoque inválido.');
   const por=Number((val('mdPor')||'1').replace(',','.'));
   if(!isFinite(por)||por<=0||por>100)return toast('Unidades por dose inválidas.');
-  const ini=val('mdIni')||hoje(), fim=val('mdFim')||null;
+  /* ⚠️ "USO CONTÍNUO" É ESCOLHA EXPLÍCITA. O campo de data do iPhone não tem
+     botão de limpar: um toque sem querer nele já gravava a data do dia como
+     fim, e o item ia sozinho para "Encerrados" no dia seguinte, sem volta. */
+  const cont=(document.getElementById('mdCont')||{}).checked;
+  const ini=val('mdIni')||hoje(), fim=cont?null:(val('mdFim')||null);
   if(fim&&fim<ini)return toast('O fim é anterior ao começo.');
   const lojaTel=val('mdLojaTel'), lojaUrlTxt=val('mdLojaUrl'), lojaUrl=lojaUrlTxt?urlSegura(lojaUrlTxt):'';
   if(lojaTel&&!telValido(lojaTel))return toast('Confira o telefone da loja (DDD + número) ou deixe em branco.');
@@ -18635,18 +18833,30 @@ function baixarIcsMedicamentos(){
   toast('Abra o arquivo para pôr os lembretes no calendário');
 }
 /* “tomou hoje?”, dentro do check-in diário */
-async function setTomada(medId,ok){
-  const d=hoje(), id=medId+'|'+d;
+async function setTomada(medId,ok,dia){
+  const d=dia||hoje(), id=medId+'|'+d;
   S.pro.tomadas=S.pro.tomadas||[];
   const t=S.pro.tomadas.find(x=>x.id===id);
   if(t){ t.ok=ok; t.em=Date.now(); } else S.pro.tomadas.push({id,medId,data:d,ok,em:Date.now()});
   if(await salvarSaude()===false)return; render();
 }
+/* ⚠️ A DOSE DA NOITE É RESPONDIDA NA MANHÃ SEGUINTE. Ninguém abre o app para
+   marcar o remédio das 22h: o check-in da manhã pergunta pelas doses de ONTEM
+   que ficaram sem resposta, e elas somem assim que respondidas. */
+function blocoTomadasOntem(){
+  if(!consentiuCuidado())return '';
+  const o=maisDias(hoje(),-1);
+  const a=medsAtivos(o).filter(m=>(m.horarios||[]).length&&!((S.pro.tomadas)||[]).some(x=>x.id===m.id+'|'+o));
+  if(!a.length)return '';
+  return`<div class="field"><label>Ontem: tomou?</label>
+    ${a.map(m=>`<div class="row" style="gap:8px;align-items:center;margin-top:8px"><span class="grow small"><b>${esc(m.nome)}</b> <span class="muted">${(m.horarios||[]).join(', ')}</span></span>
+      <div class="opt" style="margin:0"><button type="button" onclick="setTomada('${m.id}',true,'${o}')">Sim</button><button type="button" onclick="setTomada('${m.id}',false,'${o}')">Não</button></div></div>`).join('')}</div>`;
+}
 function blocoTomadasHoje(){
   if(!consentiuCuidado())return '';
-  const a=medsAtivos().filter(m=>(m.horarios||[]).length); if(!a.length)return '';
+  const a=medsAtivos().filter(m=>(m.horarios||[]).length); if(!a.length)return blocoTomadasOntem();
   const d=hoje();
-  return`<div class="field"><label>Tomou seus medicamentos hoje?</label>
+  return`${blocoTomadasOntem()}<div class="field"><label>Tomou seus medicamentos hoje?</label>
     ${a.map(m=>{ const t=((S.pro.tomadas)||[]).find(x=>x.id===m.id+'|'+d);
       return`<div class="row" style="gap:8px;align-items:center;margin-top:8px"><span class="grow small"><b>${esc(m.nome)}</b> <span class="muted">${(m.horarios||[]).join(', ')}</span></span>
         <div class="opt" style="margin:0"><button type="button" class="${t&&t.ok?'on':''}" onclick="setTomada('${m.id}',true)">Sim</button><button type="button" class="${t&&!t.ok?'on':''}" onclick="setTomada('${m.id}',false)">Não</button></div></div>`;}).join('')}</div>`;
@@ -20605,7 +20815,29 @@ async function abrirPendencias(){
    dito a quem preencheu RPE e duração em todos os treinos: o app culpava o
    usuário por um dado que ele mesmo tinha jogado fora em outro ponto.
    `ESF_DIAG` guarda onde cada treino parou. Não muda nenhuma conta. */
+/* ⚠️ O CACHE DE TIROS SABE DE QUE LISTA DE TREINOS ELE SAIU. O calendário
+   pedia a consolidação no primeiro desenho da tela, 1 s antes de a lista de
+   treinos chegar do servidor: saía VAZIA, e lista vazia conta como "já
+   calculado" — o app passava a sessão inteira sem nenhum tiro (sem projeção
+   coerente, "sem forma específica", velocidade média "—"). Agora a lista
+   carrega a assinatura do que havia quando foi montada; se a lista de treinos
+   muda, ela é refeita. E a cada 5 min é renovada em segundo plano, para pegar
+   tempos lançados em outro aparelho. */
+function assinaturaEsf(){
+  try{ const id=_alvoId(); const tr=(S.tridx||[]).filter(t=>(t.para||[]).includes(id)||t._pessoal);
+    return id+'|'+tr.length+'|'+tr.map(t=>t.id+'@'+(t.data||'')).join(','); }catch(_){ return ''; }
+}
+let _esfRenovando=false;
+function verificarEsf(){
+  if(!ESF||ESF._sig===undefined)return;
+  if(ESF._sig!==assinaturaEsf()){ ESF=null; _volFalhou=false; return; }
+  if(Date.now()-(ESF._em||0)>5*60000&&!_esfRenovando){
+    _esfRenovando=true;
+    coletarEsforcos({dias:120}).then(e=>{ ESF=e; _esfRenovando=false; render(); }).catch(()=>{ _esfRenovando=false; });
+  }
+}
 async function coletarEsforcos(opts){
+  const _sig=assinaturaEsf();
   const out=[]; const ses=[]; const vol={};
   const diag={janela:(opts&&opts.dias)||null,noIndice:0,semData:0,naoFeitos:0,
     feitos:0,comSessao:0,semSessao:0,tiros:0,naoLidos:0,quandoM:0};
@@ -20680,7 +20912,9 @@ async function coletarEsforcos(opts){
   diag.naoLidos=falhas.length; diag.tiros=out.length; ESF_DIAG=diag;
   if(falhas.length)try{console.warn('[consolidação]',falhas.length,'treino(s) ignorado(s):',falhas)}catch(_){}
   ESF_FALHAS=falhas;
-  return out.sort((a,b)=>String(a.data||'').localeCompare(String(b.data||'')));
+  const res=out.sort((a,b)=>String(a.data||'').localeCompare(String(b.data||'')));
+  try{ Object.defineProperty(res,'_sig',{value:_sig}); Object.defineProperty(res,'_em',{value:Date.now()}); }catch(_){}
+  return res;
 }
 let ESF_FALHAS=[], ESF_DIAG=null;
 let ESF=null, ESF_ERRO=null, SESSOES=[];
@@ -23448,15 +23682,41 @@ function transfScore(t){
    específica, não há número: um "score" com metade das peças seria inventar.
    A confiabilidade é a fração do peso total que estava disponível. */
 const PESOS_PC={forma:30,espec:20,fisio:20,pressao:15,transf:15};
+/* ⚠️ "AINDA NÃO DÁ PARA CALCULAR" COM O ATLETA TREINANDO TIRA A CREDIBILIDADE
+   DO RESTO. Sem tiro do estilo em distância vizinha nos últimos 42 dias, a
+   forma específica descia a mesma escada da projeção, sempre com desconto:
+   o melhor tiro do estilo em qualquer distância (120 dias, −10 pontos), a
+   forma geral nos tiros (60 dias, −20), e, só nadando sem cronometrar, uma
+   forma conservadora (30). Some apenas sem natação há mais de
+   DIAS_SEM_NADO_PROJ dias. */
+function formaAmpla(pro,comPct,d,e){
+  const h0=new Date(hoje()+'T00:00:00');
+  const idade=x=>Math.floor((h0-new Date((x.data||'')+'T00:00:00'))/86400000);
+  const sc=p=>Math.max(0,Math.min(100,(p-80)*5));
+  let m=null;
+  for(const x of (comPct||[]))if(x&&!x.broken&&x.estilo===e&&x.pct){ const k=idade(x); if(k>=0&&k<120&&(!m||x.pct>m.pct))m={pct:x.pct,dist:x.dist,dias:k}; }
+  if(m)return{score:Math.max(0,Math.round(sc(m.pct)-10)),nivel:'estilo',
+    txt:`sem tiro de ${e} em distância próxima em 42 dias — estimada pelo melhor tiro de ${e} em ${m.dist}m (${m.pct.toFixed(0)}% do PB, há ${m.dias}d), com desconto`};
+  let g=null;
+  for(const x of (comPct||[]))if(x&&!x.broken&&x.pct){ const k=idade(x); if(k>=0&&k<60&&(!g||x.pct>g.pct))g={pct:x.pct,dias:k,estilo:x.estilo}; }
+  if(g)return{score:Math.max(0,Math.round(sc(g.pct)-20)),nivel:'geral',
+    txt:`sem tiro de ${e} recente — estimada pela sua forma geral (${g.pct.toFixed(0)}% do PB em ${g.estilo}), com desconto maior`};
+  const sn=diasSemNado(pro,comPct);
+  if(sn!=null&&sn<=DIAS_SEM_NADO_PROJ)return{score:30,nivel:'treino',
+    txt:`sem tiro cronometrado recente; você nadou ${sn===0?'hoje':sn===1?'ontem':'há '+sn+' dias'} — estimativa conservadora`};
+  return null;
+}
 function prontidaoCompetitiva(pro,comPct,motor,d,e,pis){
   if(!d||!e)return null;
   const comps=[];
   const fe=formaEspecifica(comPct,d,e,42);
+  const fa=fe?null:formaAmpla(pro,comPct,d,e);
   comps.push({id:'forma',rot:'Forma específica',
-    score: fe?Math.round(Math.max(0,Math.min(100,(fe.efetivo-80)*5))):null,
+    score: fe?Math.round(Math.max(0,Math.min(100,(fe.efetivo-80)*5))):(fa?fa.score:null),
+    estimada: !!fa,
     txt: fe?(fe.naProva?`melhor tiro a ${fe.pct.toFixed(0)}% do PB (há ${fe.dias}d)`
                        :`melhor tiro a ${fe.pct.toFixed(0)}% do PB em ${fe.dist}m (há ${fe.dias}d) — distância vizinha, entra descontada`)
-            :`sem tiro de ${e} em distância próxima nos últimos 42 dias`});
+            :(fa?fa.txt:`sem treino de natação nos últimos ${DIAS_SEM_NADO_PROJ} dias`)});
   const esp=especificidadeProva(comPct,d,e);
   comps.push({id:'espec',rot:'Especificidade recente',score:esp?esp.score:null,txt:esp?esp.txt:'—'});
   const pg=prontidaoGarmin(pro,null);
@@ -23476,9 +23736,9 @@ function prontidaoCompetitiva(pro,comPct,motor,d,e,pis){
   const pesoTot=Object.values(PESOS_PC).reduce((a,b)=>a+b,0);
   const pesoOk=ok.reduce((a,c)=>a+PESOS_PC[c.id],0);
   const temForma=ok.some(c=>c.id==='forma');
-  if(ok.length<3||!temForma)
+  if(ok.length<2||!temForma)
     return{score:null,comps,ok:ok.length,confiabilidade:Math.round(pesoOk/pesoTot*100),
-      motivo:!temForma?'sem forma específica — é o componente que não dá para suprir'
+      motivo:!temForma?`nenhum treino de natação registrado nos últimos ${DIAS_SEM_NADO_PROJ} dias`
                       :`só ${ok.length} de 5 componentes disponíveis`};
   const score=Math.round(ok.reduce((a,c)=>a+c.score*PESOS_PC[c.id],0)/pesoOk);
   const conf=Math.round(pesoOk/pesoTot*100);
