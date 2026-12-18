@@ -905,8 +905,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.10"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.10"></script>
+<script src="./persistencia-segura.js?v=v2.25.11"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.11"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -927,7 +927,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.10';
+const VER='v2.25.11';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -4859,6 +4859,9 @@ async function abrirTreino(id){
   push(); S.treino=await lerTreinoUsuario(id); S.sub='detalhe'; render(); window.scrollTo(0,0);
 }
 
+/* ⚠️ NOME ÚNICO NO ARQUIVO: uma segunda `temposDoAtleta` (a do lançamento
+   por tiro, v2.25.9) substituiu esta e fez treinoFeito devolver um objeto —
+   todo treino virou "feito" e a faixa da semana deixou de marcar os dias. */
 function temposDoAtleta(t,atId){const r=t&&t.registros&&t.registros[atId]; if(!r)return false;
   return Object.values(r).some(x=>(x.tempos&&x.tempos.some(v=>v!=null))||(x.rd&&x.rd.some(rr=>(rr.tempos||[]).some(v=>v!=null)))||x.ritmo100!=null);}
 /* treino "feito": marcado explicitamente, ou tem tempos lançados (e não foi desmarcado) */
@@ -5473,14 +5476,14 @@ function trocarAtletaLancamento(itemId,atletaId){
    abertas, que têm folha própria). */
 function atletasDoTreino(){ const t=S.treino; return t?(S.elenco||[]).filter(a=>a&&(t.para||[]).includes(a.id)):[]; }
 function usaLancamentoPorTiro(){ return ehGestor()&&atletasDoTreino().length>=2&&S.modoLanc!=='atleta'; }
-function temposDoAtleta(itemId,atletaId,rd){
+function temposTiroAtleta(itemId,atletaId,rd){
   const rec=(S.treino&&S.treino.registros&&S.treino.registros[atletaId]&&S.treino.registros[atletaId][itemId])||{};
   const r=rd==null?rec:((rec.rd&&rec.rd[rd])||{});
   return {tempos:(r.tempos||[]).slice(),parciais:(r.parciais||[]).slice()};
 }
 function abrirPorTiro(itemId,item,nrd){
   const ats=atletasDoTreino(), rd=nrd>1?(S.rd||0):null, reps=item.reps||1;
-  const tem=(a,k)=>temposDoAtleta(itemId,a.id,rd).tempos[k]!=null;
+  const tem=(a,k)=>temposTiroAtleta(itemId,a.id,rd).tempos[k]!=null;
   const completo=k=>ats.every(a=>tem(a,k));
   if(S.tiroSel==null||S.tiroSel<0||S.tiroSel>=reps){ const f=Array.from({length:reps},(_,k)=>k).find(k=>!completo(k)); S.tiroSel=f==null?0:f; }
   const k=S.tiroSel;
@@ -5490,7 +5493,7 @@ function abrirPorTiro(itemId,item,nrd){
     <div class="eyebrow" style="margin-top:6px">tiro</div>
     <div class="row wrap" style="gap:6px;margin:6px 0 4px">${Array.from({length:reps},(_,j)=>`<button class="sm ${j===k?'sel':'ghost'}" style="min-width:44px;${(completo(j)&&j!==k)?'border-color:var(--ok)':''}" onclick="S.tiroSel=${j};abrirLancamento('${itemId}','')">${j+1}${completo(j)?' ✓':''}</button>`).join('')}</div>
     <div class="xs muted" style="margin:2px 0 8px">Tiro <b>${k+1}</b>: digite o tempo de cada atleta e toque no ✓. Completo o tiro, a folha passa sozinha para o próximo.</div>
-    ${ats.map((a,idx)=>{ const v=temposDoAtleta(itemId,a.id,rd).tempos[k];
+    ${ats.map((a,idx)=>{ const v=temposTiroAtleta(itemId,a.id,rd).tempos[k];
       return`<div class="row" style="gap:8px;align-items:center;margin:6px 0">
         <b class="grow" style="min-width:0">${esc(prim(a.nome))}${v!=null?' <span style="color:var(--ok)">✓</span>':''}</b>
         <div style="flex:0 0 52%">${campoTempoCasas('pt'+idx,v!=null?v:null,item.dist,false)}</div>
@@ -5507,12 +5510,12 @@ async function salvarTiroAtleta(itemId,atletaId,idx){
   if(v==null)return toast('Digite o tempo antes do ✓');
   const nrd=nRodadas(item,(S.treino.registros&&S.treino.registros[atletaId]&&S.treino.registros[atletaId][itemId])||null);
   const rd=nrd>1?(S.rd||0):null, k=S.tiroSel||0;
-  const {tempos,parciais}=temposDoAtleta(itemId,atletaId,rd);
+  const {tempos,parciais}=temposTiroAtleta(itemId,atletaId,rd);
   while(tempos.length<(item.reps||1))tempos.push(null);
   tempos[k]=v;
   await gravarReg(itemId,atletaId,rd,tempos,parciais);
   const ats=atletasDoTreino();
-  if(ats.every(a=>temposDoAtleta(itemId,a.id,rd).tempos[k]!=null)&&k<(item.reps||1)-1){ S.tiroSel=k+1; toast('Tiro '+(k+1)+' completo'); }
+  if(ats.every(a=>temposTiroAtleta(itemId,a.id,rd).tempos[k]!=null)&&k<(item.reps||1)-1){ S.tiroSel=k+1; toast('Tiro '+(k+1)+' completo'); }
   abrirLancamento(itemId,'');
 }
 function abrirLancamento(itemId,atletaId){
@@ -7508,10 +7511,10 @@ teste('saúde','onde comprar: WhatsApp, ligar e site seguro',a=>{
   a.ok(/https:\/\/wa\.me\/5567999990000\?text=/.test(b)&&/Vitamina%20D/.test(b),'pedido pelo WhatsApp da loja, com o item');
   a.ok(/href="tel:67999990000"/.test(b),'botão de ligar');
   a.ok(/href="https:\/\/loja\.exemplo\.com\.br\/vitd"/.test(b),'e o site');
-  a.eq(urlSegura('www.loja.com.br/x'),'https://www.loja.com.br/x','sem https, o app completa');
-  a.eq(urlSegura('javascript:alert(1)'),null,'javascript: nunca vira link');
-  a.eq(urlSegura('data:text/html,oi'),null,'nem data:');
-  a.eq(urlSegura('farmacia'),null,'texto sem domínio não é site');
+  a.eq(urlSiteLoja('www.loja.com.br/x'),'https://www.loja.com.br/x','sem https, o app completa');
+  a.eq(urlSiteLoja('javascript:alert(1)'),null,'javascript: nunca vira link');
+  a.eq(urlSiteLoja('data:text/html,oi'),null,'nem data:');
+  a.eq(urlSiteLoja('farmacia'),null,'texto sem domínio não é site');
   a.eq(botoesCompraMed({nome:'X'}),'','sem loja cadastrada, sem botões');
 });
 teste('saúde','compartilhar o contato de um profissional pelo WhatsApp',a=>{
@@ -8743,6 +8746,20 @@ teste('saúde','dose de ontem sem resposta aparece no check-in; uso contínuo e 
     await reativarMedicamento('x');
     a.ok(medsAtivos().some(m=>m.id==='x'),'"Voltar a usar" devolve para em uso');
   } finally { try{fecharSheet()}catch(_){} [S.pro,window.salvarSaude]=bk; }});
+teste('cadastro','nenhuma função declarada duas vezes (a segunda substitui a primeira em silêncio)',a=>{
+  const fonte=[...document.scripts].filter(x=>!x.src).map(x=>x.textContent).join('\n');
+  const nomes=[...fonte.matchAll(/^(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/gm)].map(m=>m[1]);
+  const vistos=new Set(), rep=new Set();
+  for(const n of nomes){ if(vistos.has(n))rep.add(n); vistos.add(n); }
+  a.eq([...rep].join(', '),'','nomes repetidos');});
+teste('treino','treinoFeito é sim ou não: com tempo, marcado ou nada',a=>{
+  const t={feito:{},registros:{A1:{i1:{tempos:[null,null]}}}};
+  a.eq(treinoFeito(t,'A1'),false,'sem tempo e sem marcação: não feito');
+  t.registros.A1.i1.tempos=[30000,null];
+  a.eq(treinoFeito(t,'A1'),true,'com tempo: feito');
+  t.feito.A1=false;
+  a.eq(treinoFeito(t,'A1'),false,'desmarcado vale mais que o tempo');
+  a.eq(urlSegura('data:application/pdf;base64,AAA').startsWith('data:application/pdf'),true,'o PDF antigo do treino volta a abrir');});
 teste('competição','pontos da equipe ligam e desligam por competição',a=>{
   const bk=[S.comp,S.u,S.modoAtleta];
   try{
@@ -18724,8 +18741,12 @@ function cardMedicamentos(){
     <div class="xs muted" style="margin-top:8px">A pergunta “tomou seus medicamentos hoje?” fica no check-in diário.</div>`;
 }
 /* ⚠️ LINK DIGITADO PELO ATLETA VIRA href: só http(s), nunca javascript: ou
-   data:. Sem esquema, assume https. */
-function urlSegura(u){
+   data:. Sem esquema, assume https.
+   ⚠️ NÃO SE CHAMA urlSegura. Já existe uma urlSegura (anexos: PDF e foto em
+   data:/blob:/https), e uma segunda função com o mesmo nome SUBSTITUI a
+   primeira em silêncio no arquivo inteiro — foi o que aconteceu do PR #182 à
+   v2.25.10, bloqueando PDF e foto antigos. */
+function urlSiteLoja(u){
   u=String(u||'').trim(); if(!u)return null;
   if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;
   try{ const x=new URL(u); if(!/^https?:$/.test(x.protocol)||!/\./.test(x.hostname))return null; return x.href; }catch(_){ return null; }
@@ -18764,7 +18785,7 @@ async function reativarMedicamento(id){
   m.fim=null; m.suspenso=false; if(await salvarSaude()===false)return; fecharSheet(); toast(m.nome+' voltou para "em uso"'); render();
 }
 function botoesCompraMed(m){
-  const wa=linkPedidoMed(m), site=urlSegura(m&&m.lojaUrl);
+  const wa=linkPedidoMed(m), site=urlSiteLoja(m&&m.lojaUrl);
   const d=diasParaAcabar(m);
   const pedido=(d!=null&&d<=AVISO_ESTOQUE_DIAS&&!pedidoAtivo(m))?`<button class="sm" onclick="marcarPedido('${esc(m.id)}')">Pedido feito</button>`:'';
   const chegou=pedidoAtivo(m)?`<span class="xs muted">pedido feito em ${brCurta(m.pedidoEm)}</span><button class="sm" onclick="abrirChegada('${esc(m.id)}')">Chegou</button>`:'';
@@ -18824,7 +18845,7 @@ async function salvarMedicamento(id){
   const cont=(document.getElementById('mdCont')||{}).checked;
   const ini=val('mdIni')||hoje(), fim=cont?null:(val('mdFim')||null);
   if(fim&&fim<ini)return toast('O fim é anterior ao começo.');
-  const lojaTel=val('mdLojaTel'), lojaUrlTxt=val('mdLojaUrl'), lojaUrl=lojaUrlTxt?urlSegura(lojaUrlTxt):'';
+  const lojaTel=val('mdLojaTel'), lojaUrlTxt=val('mdLojaUrl'), lojaUrl=lojaUrlTxt?urlSiteLoja(lojaUrlTxt):'';
   if(lojaTel&&!telValido(lojaTel))return toast('Confira o telefone da loja (DDD + número) ou deixe em branco.');
   if(lojaUrlTxt&&!lojaUrl)return toast('Confira o endereço do site, ex.: www.loja.com.br');
   const tipo=(document.getElementById('mdTipoSup')||{}).classList&&document.getElementById('mdTipoSup').classList.contains('on')?'suplemento':'medicamento';
