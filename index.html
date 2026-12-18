@@ -50,7 +50,7 @@
 <link rel="apple-touch-icon" sizes="152x152" href="./icone-m360-152.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <script>
 /* Tema ANTES da primeira pintura. Se isto rodasse junto com o resto do app, o
    aparelho desenharia a tela clara e só depois trocaria para a escura — o
@@ -159,8 +159,11 @@
   --lh:1.42;
   --pad-card:15px; --gap-card:11px; --gap-campo:10px; --pad-td:6.5px 5px;
   --disp:'Barlow Condensed',ui-sans-serif,system-ui,sans-serif;
-  --body:'Barlow',ui-sans-serif,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
-  --mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;
+  /* ⚠️ FONTES DO LAYOUT NOVO (v2.25.13), as das telas de referência: Space
+     Grotesk no texto e Space Mono nos números (o zero cortado é dela). Os
+     títulos seguem na Barlow Condensed. */
+  --body:'Space Grotesk',ui-sans-serif,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  --mono:'Space Mono',ui-monospace,'SF Mono',Menlo,monospace;
 }
 :root[data-tema="escuro"]{
   color-scheme:dark;
@@ -489,7 +492,7 @@ button.primary .marca-garmin,.btnlink .marca-garmin{color:var(--sobre-acao)}
 .empty .big{font-family:var(--disp);font-size:22px;text-transform:uppercase;color:var(--ink);margin-bottom:6px}
 .bar{height:9px;background:var(--line);border-radius:5px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--water)}
-.kpi .v{font-family:var(--mono);font-weight:700;font-size:var(--t-num);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--num)}
+.kpi .v{font-family:var(--mono);font-weight:400;font-size:var(--t-num);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--num)}
 .kpi .l{font-family:var(--disp);font-size:var(--t-num-rot);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-top:3px}
 /* ── Cartão do treino da vez ───────────────────────────────────────────────
    O fundo é feito em CSS, não com foto: o app é um arquivo só, e uma imagem
@@ -521,7 +524,7 @@ button.primary .marca-garmin,.btnlink .marca-garmin{color:var(--sobre-acao)}
 .kpi-t{display:block;padding:14px 6px;text-align:center;background:var(--card);border:1px solid var(--line);
   border-radius:var(--r-sm);min-height:0;font-family:var(--body);text-transform:none;letter-spacing:0}
 .kpi-t:disabled{opacity:1;cursor:default}
-.kpi-t .v{font-family:var(--mono);font-weight:700;font-size:21px;line-height:1.1;color:var(--num)}
+.kpi-t .v{font-family:var(--mono);font-weight:400;font-size:21px;line-height:1.1;color:var(--num)}
 .kpi-t .v.mini{font-size:16px;line-height:1.3}   /* cabe a faixa inteira, nas duas linhas */
 .kpi-t .l{font-family:var(--disp);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-top:5px}
 /* ── O RELATÓRIO COMO DOCUMENTO ────────────────────────────────────────────
@@ -672,12 +675,26 @@ button.lnk{background:none;border:0;padding:0;margin:0;min-height:0;color:inheri
 .sup-brilho{background:
   radial-gradient(120% 100% at 0% 0%,var(--card-2) 0%,transparent 60%),var(--card)}
 /* a marca em destaque: o tempo é o herói da tela de Marcas */
-.pb-tile{flex:1 1 150px;min-width:142px;border-radius:14px;padding:12px 13px;
-  background:radial-gradient(130% 120% at 0% 0%,var(--card-2) 0%,transparent 65%),var(--card);
-  border:1px solid var(--line);transition:border-color .12s}
-.pb-tile.alvo{border-color:var(--rope);box-shadow:inset 3px 0 0 var(--rope)}
-.pb-tile .t-num{font-family:var(--mono);font-size:26px;font-weight:800;letter-spacing:-.6px;
-  margin:2px 0;font-variant-numeric:tabular-nums;line-height:1}
+.pb-tile{flex:1 1 140px;min-width:132px;border-radius:12px;padding:11px 12px;
+  background:var(--card-2);border:1px solid var(--line);transition:border-color .12s}
+.pb-tile .rot-k{font-size:12px}
+.pb-tile .t-num{font-family:var(--mono);font-size:25px;font-weight:400;letter-spacing:-.5px;color:var(--ink);
+  margin:6px 0 3px;font-variant-numeric:tabular-nums;line-height:1}
+/* ⚠️ PEÇAS DO LAYOUT NOVO (telas de referência, v2.25.13).
+   rot-k: rótulo de número (MELHOR MARCA, PROJEÇÃO ATUAL, CARGA SEMANAL).
+   num-g: o número grande, em Space Mono REGULAR — negrito não, é o que deixa
+   a tela leve. */
+.rot-k{font-family:var(--disp);font-weight:600;font-size:13.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--rotulo)}
+.num-g{font-family:var(--mono);font-weight:400;font-size:38px;line-height:1.08;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;margin-top:4px;color:var(--ink)}
+.num-g.longo{font-size:29px}
+.par-num{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:12px}
+.par-num>:last-child{text-align:right}
+.eyebrow .pt-sep{opacity:.7;margin:0 .35em}
+.exames-cons>summary{cursor:pointer;color:var(--acao);font-weight:600;margin-top:6px;list-style:none}
+.exames-cons>summary::-webkit-details-marker{display:none}
+.exames-cons>summary::after{content:' ▾'}
+.exames-cons[open]>summary::after{content:' ▴'}
 .faixa-eq{display:flex;align-items:center;gap:7px;margin:11px 0 0;font-family:var(--disp);
   font-size:12.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
 .faixa-eq .pt{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
@@ -926,8 +943,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.12"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.12"></script>
+<script src="./persistencia-segura.js?v=v2.25.13"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.13"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -948,7 +965,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.12';
+const VER='v2.25.13';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -8767,6 +8784,34 @@ teste('saúde','dose de ontem sem resposta aparece no check-in; uso contínuo e 
     await reativarMedicamento('x');
     a.ok(medsAtivos().some(m=>m.id==='x'),'"Voltar a usar" devolve para em uso');
   } finally { try{fecharSheet()}catch(_){} [S.pro,window.salvarSaude]=bk; }});
+teste('saúde','exames da consulta recolhem, em ordem, com prazo no resumo',a=>{
+  const bk=[S.pro,S.acc];
+  try{
+    S.acc={};
+    S.pro={profissionais:[],consultas:[{id:'cq',data:'2027-04-02',hora:'09:00',motivo:'Check Up',sit:'agendada',
+      exames:[{id:'e4',txt:'4. Triglicérides',prazo:'2027-03-01'},{id:'e1',txt:'1. Colesterol total',prazo:'2027-03-01'},{id:'e9',txt:'9. TSH',prazo:'2027-03-01',ok:true}]}]};
+    const h=linhaConsulta(S.pro.consultas[0]);
+    a.ok(/<details class="exames-cons/.test(h)&&!/<details[^>]*open/.test(h),'começa recolhida');
+    a.ok(/2 exames a fazer · até 01\/03/.test(h),'resumo com contagem e prazo');
+    a.ok(h.indexOf('1. Colesterol')<h.indexOf('4. Triglicérides'),'em ordem pelo número');
+    a.ok(!/9\. TSH/.test(h),'feito não aparece');
+    S.acc['excons-cq']=true;
+    a.ok(/<details[^>]*open/.test(linhaConsulta(S.pro.consultas[0])),'lembra se foi aberta');
+  } finally { [S.pro,S.acc]=bk; }});
+teste('marcas','prova-alvo no topo: melhor marca e projeção, sem borda amarela',a=>{
+  const bk=[S.pro,ESF];
+  try{
+    ESF=null;
+    const pro={pbs:{'50 peito SC25':31350,'100 peito SC25':67100},alvos:['50 peito'],resultados:[]};
+    S.pro=pro;
+    const h=cardsProvaAlvo(pro);
+    a.ok(/prova-alvo/.test(h)&&/melhor marca/.test(h)&&/projeção atual/.test(h),'card com os dois números');
+    a.ok(/31\.35/.test(h),'melhor marca da prova-alvo');
+    a.ok(/calculando/.test(h),'sem tiros consolidados, diz que está calculando');
+    a.ok(!/class="pb-tile alvo"/.test(destaquesMarcas(pro)),'os tiles perderam o destaque amarelo');
+    const g=graficoLinha([{rot:'2023',v:31000},{rot:'2026',v:29800}]);
+    a.ok(/2023/.test(g)&&/2026/.test(g)&&/var\(--ok\)/.test(g),'gráfico: datas das pontas e último ponto em verde');
+  } finally { [S.pro,ESF]=bk; }});
 teste('cadastro','nenhuma função declarada duas vezes (a segunda substitui a primeira em silêncio)',a=>{
   const fonte=[...document.scripts].filter(x=>!x.src).map(x=>x.textContent).join('\n');
   const nomes=[...fonte.matchAll(/^(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/gm)].map(m=>m[1]);
@@ -17280,6 +17325,70 @@ async function removerAlvo(k){
   S.pro=S.pro||{pbs:{}}; const set=new Set((S.pro.alvos&&S.pro.alvos.length)?S.pro.alvos:provasAlvo(S.pro).map(a=>a.d+' '+a.e));
   set.delete(k); S.pro.alvos=[...set]; await salvarPro(); render();
 }
+/* ── PROVA-ALVO NO TOPO DO MARCAS (layout das referências, v2.25.13) ──────
+   Melhor marca e projeção lado a lado, e a carga da semana embaixo (só no
+   primeiro card, para não repetir a mesma barra em cada prova).
+   A projeção é a MESMA do relatório (predicao), sobre os tiros consolidados
+   em ESF. Sem ESF ainda, diz "calculando" em vez de inventar. */
+function projecoesMarcas(pro){
+  if(!ESF||typeof predicao!=='function')return null;
+  try{
+    const int=ESF.filter(e=>!['pernada','técnica','braçada','filipina'].some(t=>(e.tags||[]).includes(t)));
+    const comPct=int.map(e=>{const pb=pbDe(pro,e.dist,e.estilo,e.pis);return{...e,pct:pb?pb/e.tempo*100:null}}).filter(e=>e.pct);
+    const est=estadoPerformance(pro,comPct,volumePorSemana());
+    return predicao(pro,comPct,est)||[];
+  }catch(e){ console.warn('projeção no Marcas',e); return null; }
+}
+function cargaDoDia(d){
+  let c=0;
+  for(const s of (SESSOES||[]))if(s.data===d)c+=(s.load||0);
+  for(const s of ((S.pro&&S.pro.seco)||[]))if(s.data===d&&s.rpe!=null&&s.dur)c+=s.rpe*s.dur;
+  return c;
+}
+const COR_BARRA_SEM=['#1D6390','#1B7196','#1A809C','#1990A0','#1CA3A6','#20B8AA','#22D3AE'];
+function barrasCargaSemana(){
+  const dias=semanaDe(hoje()), v=dias.map(cargaDoDia), mx=Math.max(...v,1);
+  if(!v.some(x=>x>0))return`<div class="xs muted" style="margin-top:6px">Sem carga registrada nesta semana.</div>`;
+  const W=600,H=150,P=8,bw=(W-2*P)/7, base=H-26;
+  const barras=v.map((c,i)=>{
+    const xx=(P+i*bw+bw*.13).toFixed(1), w=(bw*.74).toFixed(1);
+    if(!c)return`<rect x="${xx}" y="${base-6}" width="${w}" height="6" rx="3" fill="var(--line)"/>`;
+    const h=14+(c/mx)*(base-14-6);
+    return`<rect x="${xx}" y="${(base-h).toFixed(1)}" width="${w}" height="${h.toFixed(1)}" rx="6" fill="${COR_BARRA_SEM[i]}"><title>${DIA_CURTO[i]}: ${Math.round(c)} UA</title></rect>`;}).join('');
+  return`<svg class="chart" role="img" aria-label="Carga da semana, de segunda a domingo: ${v.map((c,i)=>DIA_CURTO[i]+' '+Math.round(c)).join(', ')}" viewBox="0 0 ${W} ${H}" style="margin-top:10px">
+    ${barras}
+    <text x="${(P+bw*.13).toFixed(1)}" y="${H-4}" font-size="19" fill="var(--ink-2)" font-family="Space Grotesk,sans-serif">S</text>
+    <text x="${(P+6*bw+bw*.87).toFixed(1)}" y="${H-4}" font-size="19" fill="var(--ink-2)" text-anchor="end" font-family="Space Grotesk,sans-serif">D</text></svg>`;
+}
+function cardsProvaAlvo(pro){
+  const pbs=pro.pbs||{}, alvos=(typeof provasAlvo==='function')?provasAlvo(pro):[];
+  if(!alvos.length)return'';
+  const pr=projecoesMarcas(pro), res=pro.resultados||[];
+  let primeiro=true;
+  return alvos.slice(0,3).map(a=>{
+    const pools=['SC25','LC50'].filter(p=>pbs[`${a.d} ${a.e} ${p}`]);
+    if(!pools.length)return'';
+    const rec=res.filter(r=>r.dist===a.d&&r.estilo===a.e).sort((x,y)=>(y.data||'').localeCompare(x.data||''))[0];
+    const pis=(rec&&pools.includes(rec.piscina||'SC25'))?(rec.piscina||'SC25'):pools[0];
+    const pb=pbs[`${a.d} ${a.e} ${pis}`];
+    const p=pr&&pr.find(x=>x.d===a.d&&x.es===a.e&&x.pis===pis);
+    const k=pbKey(a.d,a.e,pis), accId='mk_h_'+k.replace(/\W+/g,'_');
+    const temHist=res.some(r=>pbKey(r.dist,r.estilo,r.piscina)===k);
+    const semProj=pr==null?'calculando…':(typeof motivoSemProjecao==='function'?motivoSemProjecao(pro,{d:a.d,e:a.e,pis}):'sem dados suficientes');
+    /* número com minuto (1:07.10) não cabe dois lado a lado no celular a 38px */
+    const lg=fmt(pb,true).length>5?' longo':'';
+    const carga=primeiro?`<div class="sep"></div><div class="rot-k">carga semanal</div>${barrasCargaSemana()}`:'';
+    primeiro=false;
+    return`<div class="card" ${temHist?`onclick="abrirHistProva('${accId}')" style="cursor:pointer" title="ver evolução desta prova"`:''}>
+      <div class="eyebrow">prova-alvo<span class="pt-sep">•</span>${a.d} m ${esc(a.e)}<span class="pt-sep">·</span>${pis==='LC50'?'longa':'curta'}</div>
+      <div class="par-num">
+        <div><div class="rot-k">melhor marca</div><div class="num-g${lg}">${fmt(pb,true)}</div></div>
+        <div><div class="rot-k" style="color:var(--ok)">projeção atual</div>
+          <div class="num-g${lg}" style="color:var(--num)">${p?fmt(p.central,true):'—'}</div>
+          ${p?'':`<div class="xs muted" style="max-width:170px;margin-left:auto">${esc(String(semProj).replace(/<[^>]*>/g,''))}</div>`}</div>
+      </div>${carga}</div>`;
+  }).join('');
+}
 /* Faixa de destaques do Marcas: como tudo ali vive dentro de sanfonas, a tela
    abria "vazia". Aqui os melhores tempos aparecem de cara, em cartões grandes,
    com as provas-alvo destacadas. Quebra em várias linhas no celular. */
@@ -17307,15 +17416,15 @@ function destaquesMarcas(pro){
     /* faixa etária a que esse tempo pertence — num master, o tempo da faixa
        atual é o que importa; o da juventude não se repete. */
     const fx=usaVida?` · ${av.faixa}`:(r&&r.faixa?` · ${r.faixa}+`:'');
-    return`<div class="pb-tile ${alvo?'alvo':''}" ${hist?`onclick="abrirHistProva('${accId}')" style="cursor:pointer"`:''}${hist?' title="ver evolução desta prova"':''}>
-      <div class="xs muted" style="display:flex;justify-content:space-between;gap:6px;align-items:baseline">
-        <span>${d}m ${esc(e)}</span><b style="opacity:.75">${pool}</b></div>
+    return`<div class="pb-tile" ${hist?`onclick="abrirHistProva('${accId}')" style="cursor:pointer"`:''}${hist?' title="ver evolução desta prova"':''}>
+      <div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline">
+        <span class="rot-k">${d} m ${esc(e)}</span><span class="rot-k" style="opacity:.8">${pool}</span></div>
       <div class="t-num">${fmt(t,true)}</div>
-      <div class="xs muted">${usaVida?(av.data?brData(av.data):'melhor da vida'):(r?brData(r.data):'melhor tempo')}${fx}${alvo?' · <b style="color:var(--rope)">alvo</b>':''}${hist?' <span style="opacity:.6">›</span>':''}</div>
+      <div class="xs muted">${usaVida?(av.data?brData(av.data):'melhor da vida'):(r?brData(r.data):'melhor tempo')}${fx}${hist?' <span style="opacity:.6">›</span>':''}</div>
     </div>`;}).join('');
   return`<div class="card"><div class="eyebrow">melhores tempos${info('Melhores tempos',
       `Toque num tempo para ver a <b>evolução</b> daquela prova.`
-      +`<br><br>Borda destacada = prova-alvo. <b>SC25m</b> = piscina curta · <b>LC50m</b> = piscina longa.`)}</div>
+      +`<br><br><b>SC25</b> = piscina curta · <b>LC50</b> = piscina longa.`)}</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${tiles}</div>
     </div>`;
 }
@@ -17338,15 +17447,19 @@ function telaMarcas(){
       return`<div style="padding:10px 0;border-top:1px solid var(--line)">
         <div class="row"><div class="grow"><b>${esc(r.comp||'—')}</b><div class="xs muted">${brData(r.data)}</div></div>
           <div class="kpi" style="text-align:right"><div class="v" style="font-size:19px">${fmt(r.tempo,true)}</div>
-            ${r.tempo<=melhor?'<div class="l" style="color:var(--rope)">melhor</div>':''}</div>
+            ${r.tempo<=melhor?'<div class="l" style="color:var(--ok)">melhor</div>':''}</div>
           <button class="sm ghost" style="margin-left:6px" onclick="apagarResultado('${r.chave}')">✕</button></div>
         ${tr.length>1?`<div class="chips">${tr.map((t,i)=>`<span class="chip">${i+1}º trecho · ${fmt(t,true)}</span>`).join('')}</div>`:''}
       </div>`;}).join('');
     const pts=[...arr].sort((a,b)=>a.data.localeCompare(b.data)).map(r=>({rot:r.data.slice(8,10)+'/'+r.data.slice(5,7)+'/'+r.data.slice(2,4),v:r.tempo}));
-    const grafico=pts.length>=2?`<div class="eyebrow" style="margin-top:14px">evolução${info('Evolução da prova',
-      `Cada ponto é uma competição, em ordem cronológica. <b>Linha para baixo = tempo menor = melhorando.</b>`)}</div>${graficoLinha(pts)}
-      `:'';
-    return acc('mk_h_'+k.replace(/\W+/g,'_'),`${dist}m ${estilo}`,`${poolL} · ${arr.length} resultado(s) · melhor ${fmt(melhor,true)}`,linhas+grafico);
+    const rMelhor=arr.find(r=>r.tempo===melhor);
+    const topo=`<div class="par-num" style="margin-top:2px">
+        <div class="num-g" style="color:var(--num);font-size:44px">${fmt(melhor,true)}</div>
+        <div><div class="rot-k" style="color:var(--ok)">melhor${rMelhor&&rMelhor.faixa?' '+esc(rMelhor.faixa)+'+':''}</div>
+          <div class="small muted" style="margin-top:3px">${pool==='LC50'?'Piscina longa (50 m)':'Piscina curta (25 m)'}${info('Evolução da prova',
+      `Cada ponto é uma competição, em ordem cronológica. <b>Linha para baixo = tempo menor = melhorando.</b> O ponto verde é a mais recente; toque num ponto para ver o tempo.`)}</div></div></div>`;
+    const grafico=pts.length>=2?graficoLinha(pts):'';
+    return acc('mk_h_'+k.replace(/\W+/g,'_'),`${dist}m ${estilo}`,`${poolL} · ${arr.length} resultado(s) · melhor ${fmt(melhor,true)}`,topo+grafico+`<div style="margin-top:8px">${linhas}</div>`);
   }).join('');
   /* modo espelho: o técnico vendo as marcas do atleta (só leitura) */
   const espelho=!!S.laudoAtleta;
@@ -17358,6 +17471,7 @@ function telaMarcas(){
     `Esta é a tela do atleta, como ele a vê. Você não edita as marcas dele daqui.`
     +`<br><br>Para enviar o currículo da ABMN, use o card na ficha dele, na Equipe.`)}</div>`:''}
   ${switchPbVida(pro)}
+  ${cardsProvaAlvo(pro)}
   ${destaquesMarcas(pro)}
   ${espelho?'':acc('mk_abmn','Importar Histórico e Resultados','currículo On-Line em PDF',`
     <p class="small muted" style="margin:2px 0 8px">Melhores tempos e histórico, de uma vez${info('Importar Histórico e Resultados',
@@ -18133,22 +18247,27 @@ function evolucaoProvas(pro){
 /* mini gráfico de linha: menor tempo (melhor) fica em cima; verde melhora, vermelho piora */
 function graficoLinha(pts){
   if(!pts||pts.length<2)return'';
-  const W=600,H=150,P=30,n=pts.length;
+  /* ⚠️ ESTILO DAS TELAS DE REFERÊNCIA (v2.25.13): linha ciano, pontos pequenos,
+     o último maior em verde-água, quatro linhas de grade e só a primeira e a
+     última data embaixo. O valor de cada ponto não é escrito em cima dele —
+     amontoava — e fica no toque (title) e na lista da própria prova.
+     EIXO DO TEMPO: o maior tempo fica no topo e o menor embaixo — melhorar é
+     descer, como diz a legenda dos cards. */
+  const W=600,H=210,PX=22,PT=16,PB=46,n=pts.length;
   const vs=pts.map(p=>p.v),mx=Math.max(...vs),mn=Math.min(...vs),rg=(mx-mn)||1;
-  const x=i=>P+(i*(W-2*P)/(n-1));
-  /* EIXO DO TEMPO. Em SVG o y cresce para baixo, então `P + (v-mn)/rg*alt`
-     colocava o MENOR tempo no topo: o atleta melhorava e a linha subia — o
-     contrário do que a própria legenda do card dizia ("linha para baixo =
-     tempo menor = melhorando") e do ▼ do rótulo "melhorou".
-     Aqui o maior tempo fica no topo e o menor embaixo: melhorar é descer. */
-  const y=v=>P+((mx-v)/rg)*(H-2*P);
-  const cor=pts[n-1].v<pts[0].v?'var(--ok)':'var(--clock)';
+  const x=i=>PX+(i*(W-2*PX)/(n-1));
+  const y=v=>PT+((mx-v)/rg)*(H-PT-PB);
+  const grade=[0,1,2,3].map(k=>{const yy=(PT+k*(H-PT-PB)/3).toFixed(1);
+    return`<line x1="${PX}" y1="${yy}" x2="${W-PX}" y2="${yy}" stroke="var(--line)" stroke-width="1.5"/>`;}).join('');
   const linha=pts.map((p,i)=>`${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  return`<svg class="chart" viewBox="0 0 ${W} ${H}" style="overflow:visible">
-    <polyline points="${linha}" fill="none" stroke="${cor}" stroke-width="2.5"/>
-    ${pts.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3.5" fill="${cor}"/>
-      <text x="${x(i).toFixed(1)}" y="${(y(p.v)-8).toFixed(1)}" font-size="10" fill="var(--ink)" text-anchor="middle" font-family="JetBrains Mono,monospace">${fmt(p.v,true)}</text>
-      <text x="${x(i).toFixed(1)}" y="${H-P+14}" font-size="9" fill="var(--ink-2)" text-anchor="middle" font-family="Barlow,sans-serif">${p.rot}</text>`).join('')}
+  const resumo=pts.map(p=>`${p.rot}: ${fmt(p.v,true)}`).join(', ');
+  return`<svg class="chart" role="img" aria-label="Evolução. ${esc(resumo)}" viewBox="0 0 ${W} ${H}" style="overflow:visible;margin-top:10px">
+    ${grade}
+    <polyline points="${linha}" fill="none" stroke="var(--water)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map((p,i)=>{const ult=i===n-1;
+      return`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${ult?10:6.5}" fill="${ult?'var(--ok)':'var(--water)'}"><title>${esc(p.rot)}: ${fmt(p.v,true)}</title></circle>`;}).join('')}
+    <text x="${PX}" y="${H-10}" font-size="21" fill="var(--ink-2)" text-anchor="start" font-family="Space Mono,monospace">${esc(pts[0].rot)}</text>
+    <text x="${W-PX}" y="${H-10}" font-size="21" fill="var(--ink-2)" text-anchor="end" font-family="Space Mono,monospace">${esc(pts[n-1].rot)}</text>
   </svg>`;
 }
 function cardEvolucao(pro,eyebrow){
@@ -18588,11 +18707,21 @@ async function removerProfissional(id){
 const SIT_CONSULTA={agendada:'agendada',remarcar:'a remarcar',feita:'feita',cancelada:'cancelada'};
 function consultasOrdenadas(){ return [...((S.pro&&S.pro.consultas)||[])].sort((a,b)=>((a.data||'')+(a.hora||'')).localeCompare((b.data||'')+(b.hora||''))); }
 function proximaConsulta(){ const h=hoje(); return consultasOrdenadas().find(c=>c.data>=h&&c.sit!=='cancelada'&&c.sit!=='feita')||null; }
+/* ⚠️ A LISTA DE EXAMES DA CONSULTA RECOLHE. Um check-up traz vinte e tantos
+   pedidos, e aberta ela empurrava o resto da Saúde para longe. Fica fechada,
+   com a contagem e o prazo no resumo; lembra se o atleta abriu. E vai em
+   ordem pelo número do pedido ("1. Colesterol" antes de "4. Triglicérides"). */
+function ordemExame(t){ const m=/^\s*(\d+)/.exec(t||''); return m?+m[1]:1e9; }
 function linhaConsulta(c){
-  const p=profPorId(c.profId), pend=(c.exames||[]).filter(e=>!e.ok);
+  const p=profPorId(c.profId), pend=(c.exames||[]).filter(e=>!e.ok)
+    .sort((a,b)=>ordemExame(a.txt)-ordemExame(b.txt)||String(a.txt||'').localeCompare(String(b.txt||'')));
+  const prazos=[...new Set(pend.map(e=>e.prazo||''))], prazoUnico=prazos.length===1&&prazos[0]?prazos[0]:null;
+  const idEx='excons-'+c.id;
   return`<div class="lst" style="align-items:flex-start"><span class="grow"><b>${brData(c.data)}${c.hora?' · '+esc(c.hora):''}</b>
       <span class="xs muted" style="display:block">${[p?esc(p.nome):'',esc(c.motivo||''),SIT_CONSULTA[c.sit]||''].filter(Boolean).join(' · ')}</span>
-      ${pend.length?`<span class="xs" style="display:block;margin-top:4px">${pend.map(e=>`<label class="row lbl-texto" style="gap:6px;margin-top:3px"><input type="checkbox" style="width:auto" onchange="toggleExameConsulta('${c.id}','${e.id}')"> ${esc(e.txt)}${e.prazo?` <span class="muted">até ${brCurta(e.prazo)}</span>`:''}</label>`).join('')}</span>`:''}</span>
+      ${pend.length?`<details class="exames-cons xs" id="${idEx}" ${detAberto(idEx)} ontoggle="lembraDetails(this)">
+        <summary>${pend.length===1?'1 exame a fazer':pend.length+' exames a fazer'}${prazoUnico?` · até ${brCurta(prazoUnico)}`:''}</summary>
+        ${pend.map(e=>`<label class="row lbl-texto" style="gap:6px;margin-top:3px"><input type="checkbox" style="width:auto" onchange="toggleExameConsulta('${c.id}','${e.id}')"> ${esc(e.txt)}${e.prazo&&!prazoUnico?` <span class="muted">até ${brCurta(e.prazo)}</span>`:''}</label>`).join('')}</details>`:''}</span>
     <button class="sm ghost" onclick="abrirConsulta('${c.id}')">abrir</button></div>`;
 }
 /* ⚠️ CONSULTA E PROFISSIONAL MORAM JUNTOS. Eram duas seções, e a consulta
@@ -21837,8 +21966,8 @@ function graficoSerie(pts,faixa){
     ${faixaSvg}
     <polyline points="${pts.map((p,i)=>`${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--water)" stroke-width="2.5"/>
     ${pts.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3.2" fill="var(--water)"/>
-      <text x="${x(i).toFixed(1)}" y="${(y(p.v)-7).toFixed(1)}" font-size="10" fill="var(--ink)" text-anchor="middle" font-family="JetBrains Mono,monospace">${p.v}</text>
-      <text x="${x(i).toFixed(1)}" y="${H-P+13}" font-size="9" fill="var(--ink-2)" text-anchor="middle" font-family="Barlow,sans-serif">${p.d}</text>`).join('')}
+      <text x="${x(i).toFixed(1)}" y="${(y(p.v)-7).toFixed(1)}" font-size="10" fill="var(--ink)" text-anchor="middle" font-family="Space Mono,monospace">${p.v}</text>
+      <text x="${x(i).toFixed(1)}" y="${H-P+13}" font-size="9" fill="var(--ink-2)" text-anchor="middle" font-family="Space Grotesk,sans-serif">${p.d}</text>`).join('')}
   </svg>`;
 }
 /* histórico dos marcadores, com gráfico, para análise antes do relatório */
@@ -23869,7 +23998,7 @@ function cardFingerprint(m){
   const labels=dims.map((d,i)=>{const[x,y]=pt(i,R+9);const dx=x-cx,dy=y-cy;
     const an=Math.abs(dx)<8?'middle':dx>0?'start':'end';
     const yy=y+(Math.abs(dy)<8?(dy<0?-6:12):dy<0?-4:11);
-    return`<text x="${x.toFixed(1)}" y="${yy.toFixed(1)}" text-anchor="${an}" font-size="9.5" font-family="Barlow,sans-serif" fill="var(--ink-2)">${d.eixo}</text>`;}).join('');
+    return`<text x="${x.toFixed(1)}" y="${yy.toFixed(1)}" text-anchor="${an}" font-size="9.5" font-family="Space Grotesk,sans-serif" fill="var(--ink-2)">${d.eixo}</text>`;}).join('');
   const legenda=dims.map(d=>`<tr><td>${d.eixo}</td><td class="n" style="font-weight:700">${d.score!=null?d.score:'—'}</td><td class="xs muted" style="padding-left:8px">${d.txt}</td></tr>`).join('');
   /* ⚠️ GLOSSÁRIO NÃO MORA NA TELA. As sete definições dos eixos são as MESMAS
      todo dia, para todo atleta, e ocupavam mais altura do que o próprio gráfico
@@ -24604,9 +24733,9 @@ function graficoBarras(arr,crescerBom){
   return`<svg class="chart" role="img" aria-label="Gráfico de barras. ${esc(resumo)}" viewBox="0 0 ${W} ${H}">
     ${arr.map((a,i)=>{const h=20+((a.v-mn)/rg)*(H-2*P-20);
       return`<rect x="${(P+i*bw+bw*.16).toFixed(1)}" y="${(H-P-h).toFixed(1)}" width="${(bw*.68).toFixed(1)}" height="${h.toFixed(1)}"
-        fill="${a.v===bom?'#1B7F5A':'#0E6E8C'}" rx="3"/>
-      <text x="${(P+i*bw+bw*.5).toFixed(1)}" y="${H-P+14}" font-size="10" fill="var(--ink-2)" text-anchor="middle" font-family="Barlow,sans-serif">${a.rot}</text>
-      <text x="${(P+i*bw+bw*.5).toFixed(1)}" y="${(H-P-h-5).toFixed(1)}" font-size="11" fill="var(--ink)" text-anchor="middle" font-family="JetBrains Mono,monospace">${crescerBom?(a.v/1000).toFixed(1)+'k':fmt(a.v,true)}</text>`}).join('')}
+        fill="${a.v===bom?'var(--ok)':'var(--water)'}" opacity="${a.v===bom?1:.75}" rx="5"/>
+      <text x="${(P+i*bw+bw*.5).toFixed(1)}" y="${H-P+14}" font-size="10" fill="var(--ink-2)" text-anchor="middle" font-family="Space Grotesk,sans-serif">${a.rot}</text>
+      <text x="${(P+i*bw+bw*.5).toFixed(1)}" y="${(H-P-h-5).toFixed(1)}" font-size="11" fill="var(--ink)" text-anchor="middle" font-family="Space Mono,monospace">${crescerBom?(a.v/1000).toFixed(1)+'k':fmt(a.v,true)}</text>`}).join('')}
     <line x1="${P}" y1="${H-P}" x2="${W-P}" y2="${H-P}" stroke="var(--line-forte)"/></svg>`;
 }
 /* PDF/impressão que funciona no CELULAR: monta uma página isolada só com o
