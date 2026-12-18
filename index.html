@@ -905,8 +905,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.9"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.9"></script>
+<script src="./persistencia-segura.js?v=v2.25.10"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.10"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -927,7 +927,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.9';
+const VER='v2.25.10';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -8743,6 +8743,20 @@ teste('saúde','dose de ontem sem resposta aparece no check-in; uso contínuo e 
     await reativarMedicamento('x');
     a.ok(medsAtivos().some(m=>m.id==='x'),'"Voltar a usar" devolve para em uso');
   } finally { try{fecharSheet()}catch(_){} [S.pro,window.salvarSaude]=bk; }});
+teste('competição','pontos da equipe ligam e desligam por competição',a=>{
+  const bk=[S.comp,S.u,S.modoAtleta];
+  try{
+    S.u={id:'T1',nome:'Técnico',perfil:'tecnico',aprovado:true,email:'t@x.com'}; S.modoAtleta=false;
+    const c={id:'c',nome:'Teste',provas:[{id:'p1',codigo:'1',dist:50,estilo:'livre',genero:'fem',inscritos:[{nome:'ANA TESTE',matr:'1',colocacao:'1º',oficialTempo:30000}]}]};
+    S.comp=c;
+    a.ok(pontosLigados(),'começa ligado');
+    a.ok(/Pontos/.test(vistaGeral(c))&&/Desligar/.test(vistaPontos(c)),'ligado: coluna na Geral e botão Desligar');
+    c.pontosOff=true;
+    a.ok(!/<th>Pontos<\/th>/.test(vistaGeral(c)),'desligado: sai a coluna da Geral');
+    a.ok(/Ligar/.test(vistaPontos(c))&&!/Total geral/.test(vistaPontos(c)),'o técnico vê só o botão para religar');
+    a.ok(/Pontos da equipe/.test(abasVistaComp(true,'geral')),'o técnico continua com a aba');
+    a.ok(!/Pontos da equipe/.test(abasVistaComp(false,'geral')),'o atleta não vê a aba desligada');
+  } finally { [S.comp,S.u,S.modoAtleta]=bk; }});
 teste('competição','Geral agrupa por atleta e a ficha volta a ter WhatsApp',a=>{
   const c={id:'c',nome:'Teste',provas:[
     {id:'p1',codigo:'1',dist:50,estilo:'livre',genero:'fem',inscritos:[{nome:'ANA TESTE',matr:'1',serie:1,raia:3,parciais:[30000],oficialTempo:30000},{nome:'BIA TESTE',matr:'2',serie:1,raia:4}]},
@@ -13820,6 +13834,19 @@ function situacaoProva(i){
   if(/^(N\/?C|DNS|NN|AUS)/i.test(t))return 'nn';
   return null;
 }
+/* ⚠️ PONTOS DA EQUIPE LIGA E DESLIGA POR COMPETIÇÃO, E É ESCOLHA DA EQUIPE.
+   Há competição em que contar ponto não faz sentido (festival, master sem
+   classificação por equipe). A chave mora no documento da competição da
+   equipe — não no meet compartilhado: uma equipe desligar não desliga a
+   pontuação das outras. Desligado, os pontos somem da aba, da Geral, das
+   fichas e do PDF; o técnico continua vendo a aba, só para religar. */
+function pontosLigados(){ return !(S.comp&&S.comp.pontosOff); }
+async function alternarPontosComp(){
+  if(!(ehGestor()||ehDev()))return;
+  const off=pontosLigados();
+  await mutarComp(c=>{ if(off)c.pontosOff=true; else delete c.pontosOff; });
+  toast(off?'Pontos da equipe desligados nesta competição':'Pontos da equipe ligados');
+}
 function pontosDe(p,i,c){
   if(!i)return null;
   if(situacaoProva(i))return 0;
@@ -13879,13 +13906,13 @@ function compNoDia(c){ const h=hoje(); return !!(c&&c.data&&h>=c.data&&h<=(fimCo
 const VISTAS_TEC=['programa','fichas','dia','geral','pontos','tempos'];
 const VISTAS_ATL=['minhas','programa','fichas','dia','geral','pontos'];
 function vistaCompAtual(c,tec){
-  const ok=tec?VISTAS_TEC:VISTAS_ATL;
+  const ok=(tec||pontosLigados())?(tec?VISTAS_TEC:VISTAS_ATL):VISTAS_ATL.filter(v=>v!=='pontos');
   if(S.compVista&&ok.includes(S.compVista))return S.compVista;
   return compNoDia(c)?'dia':'programa';
 }
 function abasVistaComp(tec,ativa){
   const it=[...(tec?[]:[['minhas','Minhas provas']]),['programa','Programação'],['fichas','Fichas'],
-    ['dia','Dia da prova'],['geral','Geral'],['pontos','Pontos da equipe'],...(tec?[['tempos','Lançar tempos']]:[])];
+    ['dia','Dia da prova'],['geral','Geral'],...((tec||pontosLigados())?[['pontos','Pontos da equipe']]:[]),...(tec?[['tempos','Lançar tempos']]:[])];
   return `<div class="row wrap noprint vistas-comp" role="tablist">${it.map(([k,r])=>
     `<button role="tab" aria-selected="${k===ativa}" class="sm ${k===ativa?'sel':'ghost'}" onclick="S.compVista='${k}';render();window.scrollTo(0,0)">${r}</button>`).join('')}</div>`;
 }
@@ -13914,7 +13941,7 @@ function linhaResultado(p,i,c){
   const sit=situacaoProva(i);
   if(sit==='dq')return '<span class="tag w">desclassificado</span>';
   if(sit==='nn')return '<span class="tag">não nadou</span>';
-  const fin=tempoFinalComp(p,i), l=lugarNum(i), pt=pontosDe(p,i,c);
+  const fin=tempoFinalComp(p,i), l=lugarNum(i), pt=pontosLigados()?pontosDe(p,i,c):null;
   if(fin==null&&l==null)return '';
   return `<span class="res-comp">${fin!=null?'<b>'+fmt(fin,true)+'</b>':''}${l?' · '+l+'º':''}${pt!=null?' · '+pt+' pt'+(pt===1?'':'s'):''}${i.oficial?' <span class="tag">oficial</span>':''}</span>`;
 }
@@ -14057,11 +14084,12 @@ function vistaGeral(c){
      prova — 30 atletas com 6 provas eram 180 linhas numa coluna de celular. Agora
      o nome aparece uma vez, com quantas provas e quantas já têm tempo, e abre só
      aquele. */
-  const cab=`<thead><tr><th>Prova</th><th>Série</th><th>Baliza</th><th>Horário</th><th>Balizado</th><th>Feito</th><th>Lugar</th><th>Pontos</th></tr></thead>`;
+  const comPts=pontosLigados();
+  const cab=`<thead><tr><th>Prova</th><th>Série</th><th>Baliza</th><th>Horário</th><th>Balizado</th><th>Feito</th><th>Lugar</th>${comPts?'<th>Pontos</th>':''}</tr></thead>`;
   const linhaP=(p,i)=>{ const h=hor[p.id], fin=tempoFinalComp(p,i), sit=situacaoProva(i), pt=pontosDe(p,i,c), l=lugarNum(i);
     return `<tr><td>${p.codigo?'P'+esc(p.codigo)+' ':''}${esc(nomeProva(p))}</td><td>${i.serie||''}</td><td>${(i.raia!=null&&i.raia!=='')?i.raia:''}</td>
       <td>${(h&&h.ini!=null)?hhmm(h.ini):''}</td><td>${i.inscricao!=null?fmt(i.inscricao,true):''}</td>
-      <td>${sit==='dq'?'DQ':(sit==='nn'?'NN':(fin!=null?fmt(fin,true):''))}</td><td>${l?l+'º':''}</td><td>${pt!=null?pt:''}</td></tr>`; };
+      <td>${sit==='dq'?'DQ':(sit==='nn'?'NN':(fin!=null?fmt(fin,true):''))}</td><td>${l?l+'º':''}</td>${comPts?`<td>${pt!=null?pt:''}</td>`:''}</tr>`; };
   const porAt=[]; const idx=new Map();
   for(const x of linhas){ if(!idx.has(x.a.k)){ idx.set(x.a.k,porAt.length); porAt.push({a:x.a,ps:[]}); } porAt[idx.get(x.a.k)].ps.push(x); }
   const bloco=(id,titulo,sub,corpo)=>`<details class="ficha" id="${esc(id)}" ${S.acc&&S.acc[id]?'open':''} ontoggle="lembraDetails(this)">
@@ -14076,8 +14104,12 @@ function vistaGeral(c){
 }
 
 function vistaPontos(c){
-  const t=pontuacaoDe(c), r=pontosEquipe(c);
   const tec=ehGestor()||ehDev();
+  const chave=tec?`<div class="card tight row" style="align-items:center;gap:10px;margin-top:12px">
+      <span class="grow small"><b>Pontos da equipe ${pontosLigados()?'ligados':'desligados'}</b><span class="xs muted" style="display:block">${pontosLigados()?'Aparecem para a equipe na aba, na Geral, nas fichas e no PDF.':'Ninguém da equipe vê pontos nesta competição.'}</span></span>
+      <button class="sm ${pontosLigados()?'ghost':'primary'}" onclick="alternarPontosComp()">${pontosLigados()?'Desligar':'Ligar'}</button></div>`:'';
+  if(!pontosLigados())return chave;
+  const t=pontuacaoDe(c), r=pontosEquipe(c);
   const ats=Object.values(r.porAtleta).sort((a,b)=>(b.pts-a.pts)||a.nome.localeCompare(b.nome,'pt-BR'));
   const lista=g=>{
     const l=ats.filter(a=>a.genero===g);
@@ -14088,7 +14120,7 @@ function vistaPontos(c){
   const regra=`${t.nome?esc(t.nome)+': ':''}${t.tabela.join(', ')} pontos do 1º ao ${t.tabela.length}º lugar da faixa etária`
     +`${n?` e ${n} ponto${n===1?'':'s'} do ${t.tabela.length+1}º em diante`:''}.`
     +`${rv!==1?` Os revezamentos valem ${rv===2?'o dobro':(rv===3?'o triplo':rv+' vezes')}.`:''}`;
-  return `<div class="eyebrow" style="margin-top:14px">pontos da equipe</div>
+  return `${chave}<div class="eyebrow" style="margin-top:14px">pontos da equipe</div>
     <p class="small muted" style="margin:4px 0 10px">${regra}${tec?` <button class="sm ghost" onclick="abrirPontuacaoComp()">mudar</button>`:''}</p>
     <div class="card tight"><div class="xs muted">Total geral</div><div class="big-pts">${r.geral} ponto${r.geral===1?'':'s'}</div></div>
     <div class="grid2"><div class="card tight"><div class="xs muted">Feminino</div><div class="big-pts sm">${r.fem}</div></div>
@@ -14293,13 +14325,13 @@ function relatorioCompeticao(){
   }
   melhoras.sort((x,y)=>y.pct-x.pct); podios.sort((x,y)=>x.l-y.l);
   const blocoAt=a=>`<section><h3>${esc(a.nome)}${a.faixa?` <small>${esc(a.faixa)}</small>`:''}</h3>
-    <table><thead><tr><th>Prova</th><th>Balizado</th><th>Feito</th><th>Diferença</th><th>Lugar</th><th>Pontos</th></tr></thead><tbody>
+    <table><thead><tr><th>Prova</th><th>Balizado</th><th>Feito</th><th>Diferença</th><th>Lugar</th>${pontosLigados()?'<th>Pontos</th>':''}</tr></thead><tbody>
     ${a.itens.map(({p,i,rev})=>{
       const sit=situacaoProva(i), fin=tempoFinalComp(p,i), pt=pontosDe(p,i,c), l=lugarNum(i);
       const d=(fin!=null&&i.inscricao!=null&&!sit)?fin-i.inscricao:null;
       return `<tr><td>${esc(tituloProva(p))}${rev?' · '+esc(i.nome||''):''}</td><td>${i.inscricao!=null?fmt(i.inscricao,true):'—'}</td>
         <td>${sit==='dq'?'desclassificado':(sit==='nn'?'não nadou':(fin!=null?fmt(fin,true):'—'))}</td>
-        <td>${d!=null?(d<0?'−':'+')+fmt(Math.abs(d),true):'—'}</td><td>${l?l+'º':'—'}</td><td>${pt!=null?pt:'—'}</td></tr>
+        <td>${d!=null?(d<0?'−':'+')+fmt(Math.abs(d),true):'—'}</td><td>${l?l+'º':'—'}</td>${pontosLigados()?`<td>${pt!=null?pt:'—'}</td>`:''}</tr>
         ${i.obs?`<tr class="obs"><td colspan="6">${esc(i.obs)}</td></tr>`:''}`;
     }).join('')}</tbody></table></section>`;
   const corpo=`<div class="rel-comp"><h1>${esc(c.nome)}</h1>
@@ -14310,7 +14342,7 @@ function relatorioCompeticao(){
       <div><b>${nadadas}</b><span>provas nadadas</span></div>
       <div><b>${comBal?Math.round(baixaram/comBal*100)+'%':'—'}</b><span>baixaram o balizado</span></div>
       <div><b>${podios.length}</b><span>pódios</span></div>
-      <div><b>${r.geral}</b><span>pontos (${esc(pontuacaoDe(c).nome||'')})</span></div>
+      ${pontosLigados()?`<div><b>${r.geral}</b><span>pontos (${esc(pontuacaoDe(c).nome||'')})</span></div>`:''}
     </div>
     ${(podios.length||melhoras.length)?`<h2>Destaques</h2><ul>
       ${podios.slice(0,10).map(x=>`<li>${x.l}º lugar — ${esc(x.a.nome)}, ${esc(tituloProva(x.p))}</li>`).join('')}
