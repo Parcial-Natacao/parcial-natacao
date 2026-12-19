@@ -942,8 +942,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.14"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.14"></script>
+<script src="./persistencia-segura.js?v=v2.25.15"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.15"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -964,7 +964,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.14';
+const VER='v2.25.15';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -8815,6 +8815,7 @@ teste('marcas','projeção vai no histórico da prova-alvo, não no topo',a=>{
     a.ok(!/class="pb-tile alvo"/.test(destaquesMarcas(pro)),'tiles sem destaque amarelo');
     const g=graficoLinha([{rot:'2023',v:31000},{rot:'2026',v:29800}]);
     a.ok(/2023/.test(g)&&/2026/.test(g)&&/var\(--ok\)/.test(g),'gráfico: datas das pontas e último ponto em verde');
+    a.ok(/>31\.00</.test(g)&&/>29\.80</.test(g),'cada tempo escrito no gráfico');
   } finally { [S.pro,ESF]=bk; }});
 teste('marcas','predicao com todas não corta a projeção do 100 com 3 provas-alvo',a=>{
   const out=[1,2,3,4,5,6].map(i=>({prova:'p'+i,qual:10-i,d:50}));
@@ -18221,11 +18222,14 @@ function graficoLinha(pts){
   if(!pts||pts.length<2)return'';
   /* ⚠️ ESTILO DAS TELAS DE REFERÊNCIA (v2.25.13): linha ciano, pontos pequenos,
      o último maior em verde-água, quatro linhas de grade e só a primeira e a
-     última data embaixo. O valor de cada ponto não é escrito em cima dele —
-     amontoava — e fica no toque (title) e na lista da própria prova.
+     última data embaixo.
+     ⚠️ CADA TEMPO VAI ESCRITO NO PONTO (pedido do Bruno, v2.25.15). Quando
+     os pontos ficam perto demais para caber o rótulo em cima de todos, eles
+     alternam: um em cima, o seguinte embaixo.
      EIXO DO TEMPO: o maior tempo fica no topo e o menor embaixo — melhorar é
      descer, como diz a legenda dos cards. */
-  const W=600,H=210,PX=22,PT=16,PB=46,n=pts.length;
+  const W=600,H=250,PX=30,PT=40,PB=64,n=pts.length;
+  const alterna=(W-2*PX)/(n-1)<90;
   const vs=pts.map(p=>p.v),mx=Math.max(...vs),mn=Math.min(...vs),rg=(mx-mn)||1;
   const x=i=>PX+(i*(W-2*PX)/(n-1));
   const y=v=>PT+((mx-v)/rg)*(H-PT-PB);
@@ -18237,7 +18241,9 @@ function graficoLinha(pts){
     ${grade}
     <polyline points="${linha}" fill="none" stroke="var(--water)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
     ${pts.map((p,i)=>{const ult=i===n-1;
-      return`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${ult?10:6.5}" fill="${ult?'var(--ok)':'var(--water)'}"><title>${esc(p.rot)}: ${fmt(p.v,true)}</title></circle>`;}).join('')}
+      const baixo=alterna&&i%2===1, ty=baixo?y(p.v)+32:y(p.v)-17;
+      return`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${ult?10:6.5}" fill="${ult?'var(--ok)':'var(--water)'}"><title>${esc(p.rot)}: ${fmt(p.v,true)}</title></circle>
+      <text x="${x(i).toFixed(1)}" y="${ty.toFixed(1)}" font-size="19" fill="${ult?'var(--ok)':'var(--ink)'}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}" font-family="Space Mono,monospace">${fmt(p.v,true)}</text>`;}).join('')}
     <text x="${PX}" y="${H-10}" font-size="18" fill="var(--ink-2)" text-anchor="start" font-family="Space Mono,monospace">${esc(pts[0].rot)}</text>
     <text x="${W-PX}" y="${H-10}" font-size="18" fill="var(--ink-2)" text-anchor="end" font-family="Space Mono,monospace">${esc(pts[n-1].rot)}</text>
   </svg>`;
