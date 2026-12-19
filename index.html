@@ -942,8 +942,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.15"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.15"></script>
+<script src="./persistencia-segura.js?v=v2.25.16"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.16"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -964,7 +964,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.15';
+const VER='v2.25.16';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -8821,6 +8821,26 @@ teste('marcas','predicao com todas não corta a projeção do 100 com 3 provas-a
   const out=[1,2,3,4,5,6].map(i=>({prova:'p'+i,qual:10-i,d:50}));
   a.eq(out.slice(0,4).length,4,'o corte padrão continua em 4 para o relatório');
   a.ok(/opts\.todas/.test(String(predicao)),'o Marcas pede todas');});
+teste('marcas','rótulos do gráfico nunca cruzam a linha, os pontos nem uns aos outros',a=>{
+  /* séries de formato variado: vale fundo, pico, zigue-zague, escada, plana, a do 100 peito do Bruno */
+  const series=[[70610,69510,67280,68960,67900],[32800,31900,32150,31300,31300,30950,30950,31300,31350],
+    [30000,33000,30000,33000,30000,33000],[35000,34000,33000,32000,31000,30000,29000],[30000,30000,30000],
+    [31000,29800],[67280,70610],[30060,30890,30210,31500,30500,31200,30400,30060,29900,30100,30300,29950]];
+  let falhas=0, total=0;
+  for(const vs of series){
+    const W=600,H=290,PX=34,PT=58,PB=92,n=vs.length, mx=Math.max(...vs),mn=Math.min(...vs),rg=(mx-mn)||1;
+    const P=vs.map((v,i)=>({x:PX+(i*(W-2*PX)/(n-1)),y:PT+((mx-v)/rg)*(H-PT-PB),txt:fmt(v,true),r:i===n-1?10:6.5}));
+    const rot=posicionarRotulos(P,W,2,H-2,[]);
+    rot.forEach((r,i)=>{ total++;
+      if(!r){falhas++;return;}
+      for(let k=1;k<P.length;k++)if(_segCruzaRet(P[k-1].x,P[k-1].y,P[k].x,P[k].y,r.ret))falhas++;
+      for(const q of P)if(_retSobrepoe({x0:q.x-q.r,x1:q.x+q.r,y0:q.y-q.r,y1:q.y+q.r},r.ret))falhas++;
+      rot.forEach((o,j)=>{ if(j!==i&&o&&_retSobrepoe(o.ret,r.ret))falhas++; });
+    });
+  }
+  a.eq(falhas,0,`rótulos em conflito (de ${total})`);
+  const g=graficoLinha([{rot:'27/06/25',v:70610},{rot:'x',v:69510},{rot:'y',v:67280},{rot:'z',v:68960},{rot:'03/12/26',v:67900}]);
+  a.eq((g.match(/<text[^>]*font-family="Space Mono[^>]*>1:/g)||[]).length,5,'os cinco tempos estão escritos');});
 teste('cadastro','nenhuma função declarada duas vezes (a segunda substitui a primeira em silêncio)',a=>{
   const fonte=[...document.scripts].filter(x=>!x.src).map(x=>x.textContent).join('\n');
   const nomes=[...fonte.matchAll(/^(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/gm)].map(m=>m[1]);
@@ -18218,18 +18238,73 @@ function evolucaoProvas(pro){
   return out.sort((a,b)=>a.key.localeCompare(b.key));
 }
 /* mini gráfico de linha: menor tempo (melhor) fica em cima; verde melhora, vermelho piora */
+/* ── RÓTULOS QUE NUNCA ENCOSTAM NA LINHA (v2.25.16) ──────────────────────
+   ⚠️ REGRA DURA: o número escrito no gráfico NUNCA pode encostar na linha,
+   num ponto, em outro número ou nas datas. A v2.25.15 alternava "em cima,
+   embaixo" às cegas, e o tempo caía em cima da linha sempre que ela subia ou
+   descia forte perto do ponto — erro primário, o Bruno viu no 100 peito.
+   Agora cada rótulo testa posições candidatas (em cima, embaixo, nas
+   diagonais, mais longe) e fica na primeira em que a caixa dele não cruza
+   nenhum segmento, nenhum ponto, nenhum rótulo já posto e cabe na área. Se
+   nenhuma serve, tenta com a fonte menor. A caixa usa a largura real da
+   Space Mono (0,62 em por caractere) com folga para a espessura da linha.
+   O teste "rótulos do gráfico nunca cruzam a linha" confere em séries
+   variadas: quem mexer aqui, roda ele. */
+function _segCruzaRet(x1,y1,x2,y2,r){
+  const dentro=(x,y)=>x>=r.x0&&x<=r.x1&&y>=r.y0&&y<=r.y1;
+  if(dentro(x1,y1)||dentro(x2,y2))return true;
+  const cruza=(ax,ay,bx,by,cx,cy,dx,dy)=>{
+    const d=(bx-ax)*(dy-cy)-(by-ay)*(dx-cx); if(d===0)return false;
+    const t=((cx-ax)*(dy-cy)-(cy-ay)*(dx-cx))/d, u=((cx-ax)*(by-ay)-(cy-ay)*(bx-ax))/d;
+    return t>=0&&t<=1&&u>=0&&u<=1;};
+  return cruza(x1,y1,x2,y2,r.x0,r.y0,r.x1,r.y0)||cruza(x1,y1,x2,y2,r.x1,r.y0,r.x1,r.y1)
+    ||cruza(x1,y1,x2,y2,r.x1,r.y1,r.x0,r.y1)||cruza(x1,y1,x2,y2,r.x0,r.y1,r.x0,r.y0);
+}
+const _retSobrepoe=(a,b)=>a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0;
+/* pts: [{x,y,txt,r}] já em coordenadas do SVG. Devolve [{cx,cy,fs,ret}] ou null num rótulo que não coube. */
+function posicionarRotulos(pts,W,yMin,yMax,obst,folga){
+  folga=folga==null?5:folga;
+  const segs=[]; for(let i=1;i<pts.length;i++)segs.push([pts[i-1].x,pts[i-1].y,pts[i].x,pts[i].y]);
+  const fixos=(obst||[]).slice();
+  for(const p of pts)fixos.push({x0:p.x-p.r-2,y0:p.y-p.r-2,x1:p.x+p.r+2,y1:p.y+p.r+2});
+  const out=[];
+  pts.forEach((p,i)=>{
+    const ant=pts[i-1], pos=pts[i+1];
+    /* preferência: no vale, embaixo; no pico, em cima; no resto, do lado de fora da curva */
+    const vizY=[ant&&ant.y,pos&&pos.y].filter(v=>v!=null), media=vizY.length?vizY.reduce((t,v)=>t+v,0)/vizY.length:p.y;
+    const prefBaixo=media<p.y;
+    let achou=null;
+    for(const fs of [19,17,15]){
+      const w=p.txt.length*fs*0.62, h=fs*1.05, g=p.r+6;
+      const cand=[[0,-(g+h/2)],[0,g+h/2],[-(w/2+g),-(g+h/2)],[w/2+g,-(g+h/2)],[-(w/2+g),g+h/2],[w/2+g,g+h/2],
+        [-(w/2+g+4),0],[w/2+g+4,0],[0,-(g+h/2+22)],[0,g+h/2+22],[-(w/2+g),-(g+h/2+20)],[w/2+g,-(g+h/2+20)],
+        [-(w/2+g),g+h/2+20],[w/2+g,g+h/2+20]];
+      if(prefBaixo)for(let k=0;k<cand.length;k+=2)if(cand[k+1]&&cand[k][0]===cand[k+1][0])[cand[k],cand[k+1]]=[cand[k+1],cand[k]];
+      for(const [dx,dy] of cand){
+        let cx=p.x+dx; cx=Math.max(w/2+2,Math.min(W-w/2-2,cx));
+        const cy=p.y+dy;
+        const r={x0:cx-w/2-folga,x1:cx+w/2+folga,y0:cy-h/2-folga,y1:cy+h/2+folga};
+        if(r.y0<yMin||r.y1>yMax)continue;
+        if(segs.some(sg=>_segCruzaRet(sg[0],sg[1],sg[2],sg[3],r)))continue;
+        if(fixos.some(o=>_retSobrepoe(o,r)))continue;
+        if(out.some(o=>o&&_retSobrepoe(o.ret,r)))continue;
+        achou={cx,cy,fs,ret:r}; break;
+      }
+      if(achou)break;
+    }
+    out.push(achou);
+  });
+  return out;
+}
 function graficoLinha(pts){
   if(!pts||pts.length<2)return'';
   /* ⚠️ ESTILO DAS TELAS DE REFERÊNCIA (v2.25.13): linha ciano, pontos pequenos,
      o último maior em verde-água, quatro linhas de grade e só a primeira e a
-     última data embaixo.
-     ⚠️ CADA TEMPO VAI ESCRITO NO PONTO (pedido do Bruno, v2.25.15). Quando
-     os pontos ficam perto demais para caber o rótulo em cima de todos, eles
-     alternam: um em cima, o seguinte embaixo.
+     última data embaixo. Cada tempo vai escrito junto do seu ponto, posto por
+     posicionarRotulos — nunca em cima da linha.
      EIXO DO TEMPO: o maior tempo fica no topo e o menor embaixo — melhorar é
      descer, como diz a legenda dos cards. */
-  const W=600,H=250,PX=30,PT=40,PB=64,n=pts.length;
-  const alterna=(W-2*PX)/(n-1)<90;
+  const W=600,H=290,PX=34,PT=58,PB=92,n=pts.length;
   const vs=pts.map(p=>p.v),mx=Math.max(...vs),mn=Math.min(...vs),rg=(mx-mn)||1;
   const x=i=>PX+(i*(W-2*PX)/(n-1));
   const y=v=>PT+((mx-v)/rg)*(H-PT-PB);
@@ -18237,15 +18312,19 @@ function graficoLinha(pts){
     return`<line x1="${PX}" y1="${yy}" x2="${W-PX}" y2="${yy}" stroke="var(--line)" stroke-width="1.5"/>`;}).join('');
   const linha=pts.map((p,i)=>`${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
   const resumo=pts.map(p=>`${p.rot}: ${fmt(p.v,true)}`).join(', ');
-  return`<svg class="chart" role="img" aria-label="Evolução. ${esc(resumo)}" viewBox="0 0 ${W} ${H}" style="overflow:visible;margin-top:10px">
+  const yData=H-10, fsData=18;
+  const datas=[{x0:PX-2,x1:PX+pts[0].rot.length*fsData*0.62+2,y0:yData-fsData,y1:yData+4},
+               {x0:W-PX-pts[n-1].rot.length*fsData*0.62-2,x1:W-PX+2,y0:yData-fsData,y1:yData+4}];
+  const P=pts.map((p,i)=>({x:x(i),y:y(p.v),txt:fmt(p.v,true),r:i===n-1?10:6.5}));
+  const rot=posicionarRotulos(P,W,2,H-2,datas);
+  return`<svg class="chart" role="img" aria-label="Evolução. ${esc(resumo)}" viewBox="0 0 ${W} ${H}" style="overflow:visible;margin-top:6px">
     ${grade}
     <polyline points="${linha}" fill="none" stroke="var(--water)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-    ${pts.map((p,i)=>{const ult=i===n-1;
-      const baixo=alterna&&i%2===1, ty=baixo?y(p.v)+32:y(p.v)-17;
-      return`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${ult?10:6.5}" fill="${ult?'var(--ok)':'var(--water)'}"><title>${esc(p.rot)}: ${fmt(p.v,true)}</title></circle>
-      <text x="${x(i).toFixed(1)}" y="${ty.toFixed(1)}" font-size="19" fill="${ult?'var(--ok)':'var(--ink)'}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}" font-family="Space Mono,monospace">${fmt(p.v,true)}</text>`;}).join('')}
-    <text x="${PX}" y="${H-10}" font-size="18" fill="var(--ink-2)" text-anchor="start" font-family="Space Mono,monospace">${esc(pts[0].rot)}</text>
-    <text x="${W-PX}" y="${H-10}" font-size="18" fill="var(--ink-2)" text-anchor="end" font-family="Space Mono,monospace">${esc(pts[n-1].rot)}</text>
+    ${P.map((q,i)=>{const ult=i===n-1, r=rot[i];
+      return`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${q.r}" fill="${ult?'var(--ok)':'var(--water)'}"><title>${esc(pts[i].rot)}: ${q.txt}</title></circle>
+      ${r?`<text x="${r.cx.toFixed(1)}" y="${(r.cy+r.fs*0.36).toFixed(1)}" font-size="${r.fs}" fill="${ult?'var(--ok)':'var(--ink)'}" text-anchor="middle" font-family="Space Mono,monospace">${q.txt}</text>`:''}`;}).join('')}
+    <text x="${PX}" y="${yData}" font-size="${fsData}" fill="var(--ink-2)" text-anchor="start" font-family="Space Mono,monospace">${esc(pts[0].rot)}</text>
+    <text x="${W-PX}" y="${yData}" font-size="${fsData}" fill="var(--ink-2)" text-anchor="end" font-family="Space Mono,monospace">${esc(pts[n-1].rot)}</text>
   </svg>`;
 }
 function cardEvolucao(pro,eyebrow){
