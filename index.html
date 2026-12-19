@@ -964,8 +964,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.17"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.17"></script>
+<script src="./persistencia-segura.js?v=v2.25.18"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.18"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -986,7 +986,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.17';
+const VER='v2.25.18';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -2468,7 +2468,7 @@ async function carregarDados(){
       para o app seguir servindo offline. Se for de outra, sai. */
    if(eqDoc||!S.eq||S.eq.slug!==eq)S.eq=eqDoc;}
   await carregarLogoEquipe();
-  S.tridx=[...((await DB.get(kTrIdx(eq)))||[]),...pessoais].sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  S.tridx=[...(treinosFechadosAoAdmin()?[]:((await DB.get(kTrIdx(eq)))||[])),...pessoais].sort((a,b)=>(b.data||'').localeCompare(a.data||''));
   /* ⚠️ OS DADOS DO PRÓPRIO ATLETA VÊM LOGO DEPOIS DOS TREINOS, NÃO NO FIM DA
      FILA. Eles eram lidos depois de equipe, logo, competições, liberações, do
      cadastro de cada colega UM POR UM, do treino aberto, da semana e das
@@ -4629,6 +4629,9 @@ const cardTreinoAtleta=t=>(equipeTrancada()&&treinoDaEquipe(t))
 function telaTreinosTec(){
   if(S.sub==='novo')return telaNovoTreino();
   if(S.treino&&S.sub==='detalhe')return telaTreinoDetalhe();
+  if(treinosFechadosAoAdmin())return`<div class="empty"><div class="big">Treinos privados</div>
+    <p class="small">O técnico de ${esc(S.u.equipeNome||'esta equipe')} não liberou os treinos para a administração do app.</p>
+    <p class="xs muted">Quando ele liberar em Equipe › Privacidade dos treinos, eles aparecem aqui.</p></div>`;
   const lista=S.tridx.filter(t=>S.filtroNivel==='todos'||t.nivel===S.filtroNivel);
   return`
   <div class="row" style="margin:16px 0 6px"><h2>Treinos</h2><div class="grow"></div>
@@ -6188,6 +6191,7 @@ function telaElenco(){
     <div id="incSug"></div>
     <button class="primary full" onclick="incluirNaEquipe()">Incluir na equipe</button>`)}
   ${blocoLogoEquipe()}
+  ${cardPrivacidadeTreinos()}
   ${blocoResumosEquipe()}
   ${S.erroPendentes?'<div class="note warn"><b>Não consegui carregar os pedidos pendentes.</b> Atualize a tela; se continuar, confira se as regras do Firestore publicadas são as mais recentes.</div>':''}
   ${pend.length?`<div class="blk"><h3>Aguardando aprovação</h3><div class="ln"></div><span class="xs muted">${pend.length}</span></div>
@@ -6320,6 +6324,48 @@ async function scanEquipes(){
 }
 /* DEV: assume qualquer equipe (reaponta a própria conta) — recupera treinos que
    estavam sob a equipe original. Os dados nunca foram apagados: só de-referenciados. */
+/* ── PRIVACIDADE DOS TREINOS DA EQUIPE (v2.25.18) ─────────────────────────
+   ⚠️ O TÉCNICO DECIDE SE O ADMINISTRADOR DO APP VÊ OS TREINOS DA EQUIPE.
+   Pedido do Bruno: técnico que entra no app precisa saber que o trabalho
+   dele não fica aberto para quem administra a plataforma. Equipe com técnico
+   começa FECHADA; abre só quando ele liga. Equipe sem técnico (gerida pelo
+   próprio administrador) fica como sempre.
+   A chave mora no documento da equipe (eq_<slug>.adminVeTreinos), que o
+   técnico já edita.
+   Limite, dito às claras no card do técnico: isto vale para o app. O dono do
+   projeto no Firebase sempre consegue ler o banco pelo console, por cima de
+   qualquer regra — então a promessa é de USO, não de criptografia. Se um dia
+   houver outro administrador além do dono, o próximo passo é a regra do
+   Firestore barrar a leitura de eq_*_tr_* e eq_*_tridx (testar com
+   firebase/regras.test.mjs antes de publicar). */
+function treinosFechadosAoAdmin(eqDoc){
+  const e=eqDoc||S.eq;
+  if(!ehAdmin()||!e||!e.tecnicoEmail)return false;
+  if(String(e.tecnicoEmail).toLowerCase()===String((S.u&&S.u.email)||'').toLowerCase())return false;
+  return e.adminVeTreinos!==true;
+}
+async function alternarPrivacidadeTreinos(){
+  if(!(S.u&&S.u.perfil==='tecnico'&&ehGestor()))return;
+  const eqDoc=await DB.get(kEq(S.u.equipe)); if(!eqDoc)return toast('Não consegui ler a equipe. Tente de novo.');
+  const abrir=eqDoc.adminVeTreinos!==true;
+  if(abrir)eqDoc.adminVeTreinos=true; else delete eqDoc.adminVeTreinos;
+  eqDoc.adminVeTreinosEm=Date.now();
+  if(!await DB.set(kEq(S.u.equipe),eqDoc))return toast('Não consegui salvar agora. Tente novamente.');
+  S.eq=eqDoc;
+  toast(abrir?'Treinos liberados para a administração do app':'Treinos fechados para a administração do app'); render();
+}
+function cardPrivacidadeTreinos(){
+  if(!(S.u&&S.u.perfil==='tecnico'&&ehGestor()&&!ehAdmin()))return'';
+  const aberto=!!(S.eq&&S.eq.adminVeTreinos===true);
+  return acc('eq_priv','Privacidade dos treinos',aberto?'administração do app vê os treinos':'só a sua equipe vê os treinos',`
+    <p class="small" style="margin:0 0 8px">${aberto
+      ?'<b>Liberado.</b> A administração do app consegue abrir os treinos da equipe, por exemplo para ajudar num problema.'
+      :'<b>Fechado.</b> A administração do app não abre os treinos da sua equipe pelo app.'}</p>
+    <button class="${aberto?'ghost':'primary'} full" onclick="alternarPrivacidadeTreinos()">${aberto?'Fechar os treinos':'Liberar os treinos'}</button>
+    <div class="xs muted" style="margin-top:8px">Vale para o uso do app${info('O que isto garante',
+      `Fechado, o app não mostra os treinos da equipe para a administração da plataforma.`
+      +`<br><br>Para ser transparente: como em qualquer serviço na nuvem, quem mantém o banco de dados tem acesso técnico a ele. O compromisso aqui é de <b>não usar</b> esse acesso para abrir os seus treinos sem você liberar.`)}</div>`);
+}
 async function assumirEquipe(sg,nome){
   if(!ehDev())return;
   if(!S.adminOrig)S.adminOrig={equipe:S.u.equipe,equipeNome:S.u.equipeNome,aprovado:S.u.aprovado};
@@ -6327,7 +6373,7 @@ async function assumirEquipe(sg,nome){
   S.gestao=true;
   await carregarDados();
   S.equipesDevList=null; S.equipesDisp=null; S.aba='treinos';
-  toast('Visualizando '+nome+' como administrador'); render();
+  toast(treinosFechadosAoAdmin()?'Visualizando '+nome+' — treinos privados pelo técnico':'Visualizando '+nome+' como administrador'); render();
 }
 async function sairContextoAdmin(){if(!S.adminOrig)return;_limparLaudo();Object.assign(S.u,S.adminOrig);S.adminOrig=null;S.gestao=false;await carregarDados();S.aba='equipes';render();toast('Contexto administrativo encerrado')}
 /* DEV: varre TODO o banco e mostra onde estão os treinos (por equipe), inclusive os
@@ -8892,6 +8938,21 @@ teste('saúde','remédio num formato só, com o secundário recolhido',a=>{
     a.ok(/class="med"/.test(h),'usa o layout padrão');
     a.ok(/<details><summary>detalhes/.test(h)&&h.indexOf('1 cápsula')>h.indexOf('<details>'),'dose e loja ficam no recolhido');
   } finally { S.pro=bk; }});
+teste('equipe','treinos da equipe com técnico ficam fechados ao administrador até ele liberar',a=>{
+  const bk=[S.u,S.eq];
+  try{
+    const adm=window.ehAdmin; window.ehAdmin=()=>true;
+    try{
+      S.u={...(S.u||{}),email:'adm@x.com',perfil:'pro'};
+      a.ok(treinosFechadosAoAdmin({tecnicoEmail:'tec@x.com'}),'com técnico e sem liberar: fechado');
+      a.ok(!treinosFechadosAoAdmin({tecnicoEmail:'tec@x.com',adminVeTreinos:true}),'liberado: abre');
+      a.ok(!treinosFechadosAoAdmin({tecnicoEmail:null}),'sem técnico: como sempre');
+      a.ok(!treinosFechadosAoAdmin({tecnicoEmail:'ADM@x.com'}),'o administrador que é o técnico vê');
+      S.eq={tecnicoEmail:'tec@x.com'}; S.sub=null; S.treino=null;
+      a.ok(/Treinos privados/.test(telaTreinosTec()),'a tela diz que é privado');
+    } finally { window.ehAdmin=adm; }
+    a.ok(!treinosFechadosAoAdmin({tecnicoEmail:'tec@x.com'}),'quem não é administrador nunca é barrado');
+  } finally { [S.u,S.eq]=bk; }});
 teste('cadastro','nenhuma função declarada duas vezes (a segunda substitui a primeira em silêncio)',a=>{
   const fonte=[...document.scripts].filter(x=>!x.src).map(x=>x.textContent).join('\n');
   const nomes=[...fonte.matchAll(/^(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/gm)].map(m=>m[1]);
@@ -12667,8 +12728,10 @@ async function carregarEquipesDisp(){
 async function carregarEquipesDevList(){
   const base=await scanEquipes(); const out=[];
   for(const t of base){
-    const us=await DB.get(kEqUsers(t.slug))||[]; const idx=await DB.get(kTrIdx(t.slug))||[];
-    out.push({slug:t.slug,nome:t.nome,tecnicoEmail:t.tecnicoEmail,logoEm:t.logoEm||null,membros:us.length,treinos:idx.length});
+    /* equipe com treinos fechados pelo técnico: nem o índice é lido */
+    const eqd=await DB.get(kEq(t.slug))||{}, priv=treinosFechadosAoAdmin({...eqd,tecnicoEmail:t.tecnicoEmail});
+    const us=await DB.get(kEqUsers(t.slug))||[]; const idx=priv?[]:(await DB.get(kTrIdx(t.slug))||[]);
+    out.push({slug:t.slug,nome:t.nome,tecnicoEmail:t.tecnicoEmail,logoEm:t.logoEm||null,membros:us.length,treinos:idx.length,privado:priv});
   }
   S.equipesDevList=out;
 }
@@ -12867,7 +12930,7 @@ function telaEquipes(){
          espremia o nome numa coluna de uma palavra por linha. */''}
     ${lst.length?lst.map(e=>`<div style="padding:11px 0;border-top:1px solid var(--line)">
       <div class="row" style="align-items:baseline;gap:8px"><b class="grow" style="overflow-wrap:anywhere">${esc(e.nome)}</b>${e.slug===S.u.equipe?'<span class="tag">atual</span>':''}</div>
-      <div class="xs muted" style="margin-top:2px">${e.treinos} treino(s) · ${e.membros} membro(s) · ${e.tecnicoEmail?('téc: '+esc(e.tecnicoEmail)):'sem técnico'}</div>
+      <div class="xs muted" style="margin-top:2px">${e.privado?'treinos privados pelo técnico':e.treinos+' treino(s)'} · ${e.membros} membro(s) · ${e.tecnicoEmail?('téc: '+esc(e.tecnicoEmail)):'sem técnico'}</div>
       <div class="med-acoes" style="grid-template-columns:repeat(4,1fr)">
         ${e.slug===S.u.equipe?'<span></span>':`<button class="sm primary" onclick="assumirEquipe('${e.slug}',${JSON.stringify(e.nome).replace(/"/g,'&quot;')})">assumir</button>`}
         <button class="sm ghost" onclick="escolherLogoEquipe('${e.slug}')">${e.logoEm?'trocar logo':'pôr logo'}</button>
