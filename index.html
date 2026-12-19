@@ -412,7 +412,7 @@ input[aria-invalid="true"],select[aria-invalid="true"]{border-color:var(--clock)
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .opt{display:flex;gap:8px;flex-wrap:wrap}
-.opt button{flex:1;min-width:96px;font-size:14px;padding:11px 8px}
+.opt button{flex:1 1 auto;min-width:96px;font-size:14px;padding:11px 10px;overflow-wrap:anywhere}
 /* ── SELECIONADO NÃO É AÇÃO ───────────────────────────────────────────
    Preenchimento cheio é de UMA coisa por tela: o botão principal. Um
    filtro, uma vista, uma rodada ou um atleta escolhido não disputam com
@@ -601,7 +601,11 @@ button.primary .marca-garmin,.btnlink .marca-garmin{color:var(--sobre-acao)}
 /* o campo de tempo da competição e do lançamento: uma caixa, fonte de número */
 .tempo-uno{text-align:center;font-family:var(--mono)}
 /* ── competição em vistas (v2.22) ── */
-.vistas-comp{gap:6px;margin:12px 0 4px}
+/* ⚠️ ABAS DA COMPETIÇÃO: grade de três colunas iguais, mesma altura. Com
+   `row wrap` cada botão tinha a largura do próprio texto e a tela parecia
+   um amontoado (pedido do Bruno, v2.25.17). */
+.vistas-comp{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 4px}
+.vistas-comp>button{width:100%;min-height:42px;padding:7px 4px;font-size:13px;line-height:1.15;white-space:normal;margin:0}
 .dia-comp{margin:16px 0 6px;font-size:17px}
 .prog-comp{display:flex;gap:10px;align-items:flex-start;padding:10px 2px;border-bottom:1px solid var(--line)}
 .prog-comp.vazio{opacity:.6}
@@ -690,6 +694,22 @@ button.lnk{background:none;border:0;padding:0;margin:0;min-height:0;color:inheri
 .par-num{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:12px}
 .par-num>:last-child{text-align:right}
 .eyebrow .pt-sep{opacity:.7;margin:0 .35em}
+/* recolhível padrão (details) do app: o resumo é o título, a seta à direita */
+details.recolhe{margin:var(--gap-card) 0}
+details.recolhe>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+details.recolhe>summary::-webkit-details-marker{display:none}
+details.recolhe>summary::after{content:'›';margin-left:auto;color:var(--ink-2);font-size:18px;transition:transform .15s}
+details.recolhe[open]>summary::after{transform:rotate(90deg)}
+/* remédio: um formato só para todos */
+.med{padding:11px 0;border-top:1px solid var(--line)}
+.med:first-child{border-top:0}
+.med-top{display:flex;align-items:flex-start;gap:8px}
+.med-nome{font-weight:600;font-size:15px;line-height:1.25}
+.med-info{font-size:12.5px;color:var(--ink-2);margin-top:2px}
+.med-acoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:6px;margin-top:8px}
+.med-acoes>*{width:100%;text-align:center;margin:0;min-height:36px;display:flex;align-items:center;justify-content:center}
+.med details>summary{cursor:pointer;font-size:12.5px;color:var(--acao);margin-top:6px;list-style:none}
+.med details>summary::-webkit-details-marker{display:none}
 .exames-cons>summary{cursor:pointer;color:var(--acao);font-weight:600;margin-top:6px;list-style:none}
 .exames-cons>summary::-webkit-details-marker{display:none}
 .exames-cons>summary::after{content:' ▾'}
@@ -711,9 +731,11 @@ button.lnk{background:none;border:0;padding:0;margin:0;min-height:0;color:inheri
 .dia.hj{box-shadow:0 0 0 2px var(--deck),0 0 0 4px var(--clock)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .chip{font-family:var(--mono);font-size:13.5px;border:1px solid var(--line);border-radius:8px;padding:4px 9px;background:var(--card-2)}
-.chip.best{border-color:var(--rope);background:var(--rope-bg);font-weight:700}
+.chip.best{border-color:var(--ok);background:var(--ok-bg);font-weight:700}
 .item{border-left:3px solid var(--line);padding:9px 0 9px 12px;margin:10px 0}
-.item.sel{border-left-color:var(--clock);background:var(--clock-bg)}
+/* série com tempo lançado: só a faixa da esquerda em verde. O fundo
+   vermelho de antes lia como erro (pedido do Bruno, v2.25.17). */
+.item.sel{border-left-color:var(--ok);background:transparent}
 .item .d{font-family:var(--disp);font-weight:700;font-size:19px;text-transform:uppercase}
 .item .i{font-family:var(--mono);font-size:13px;color:var(--water);font-weight:700}
 .blk{margin:17px 0 4px;display:flex;align-items:center;gap:9px}
@@ -942,8 +964,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.16"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.16"></script>
+<script src="./persistencia-segura.js?v=v2.25.17"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.17"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -964,7 +986,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.16';
+const VER='v2.25.17';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -4975,7 +4997,7 @@ function telaTreinoDetalhe(){
       `RPE × duração vira a <b>carga da sessão</b>, em UA. É o que põe natação e musculação na mesma escala no relatório.`)}</div>
   </div>`})():''}
   ${alvo.length>1?`<div class="card tight" style="overflow-x:auto"><div class="row" style="min-width:max-content">
-    ${alvo.map(a=>`<button class="sm ${at&&at.id===a.id?'sel':'ghost'}" onclick="S.atletaSel='${a.id}';render()">${esc(prim(a.nome))}</button>`).join('')}
+    ${alvo.map(a=>`<button class="sm ${at&&at.id===a.id?'sel':'ghost'}" onclick="S.atletaSel='${a.id}';render()">${esc(nomeEq(a))}</button>`).join('')}
   </div></div>`:''}
   ${at?(t.blocos||[]).map(b=>{
     const blocoSolto=/aquec|soltur|volta[\s-]*[àa]?\s*calma|desaquec|calma|solto|recupera|regenerat|trote/i.test(b.titulo||'');
@@ -5492,7 +5514,7 @@ function faixaAtletasLancamento(itemId,atletaId){
   return`${alterna}<div class="row wrap noprint" style="gap:6px;margin:10px 0 2px">${alvo.map(a=>{
     const eu=a.id===atletaId, ok=temTempo(a.id);
     return`<button class="sm ${eu?'sel':'ghost'}" onclick="trocarAtletaLancamento('${itemId}','${esc(a.id)}')"
-      style="${(ok&&!eu)?'border-color:var(--ok)':''}">${esc(prim(a.nome))}${ok?' ✓':''}</button>`;}).join('')}</div>
+      style="${(ok&&!eu)?'border-color:var(--ok)':''}">${esc(nomeEq(a))}${ok?' ✓':''}</button>`;}).join('')}</div>
     <div class="xs muted" style="margin:2px 0 6px">${faltam
       ?`Falta${faltam>1?'m':''} <b>${faltam}</b> ${faltam>1?'atletas':'atleta'} neste tiro.`
       :'Todos com tempo neste tiro.'}</div>`;
@@ -5532,7 +5554,7 @@ function abrirPorTiro(itemId,item,nrd){
     <div class="xs muted" style="margin:2px 0 8px">Tiro <b>${k+1}</b>: digite o tempo de cada atleta e toque no ✓. Completo o tiro, a folha passa sozinha para o próximo.</div>
     ${ats.map((a,idx)=>{ const v=temposTiroAtleta(itemId,a.id,rd).tempos[k];
       return`<div class="row" style="gap:8px;align-items:center;margin:6px 0">
-        <b class="grow" style="min-width:0">${esc(prim(a.nome))}${v!=null?' <span style="color:var(--ok)">✓</span>':''}</b>
+        <b class="grow" style="min-width:0">${esc(nomeEq(a))}${v!=null?' <span style="color:var(--ok)">✓</span>':''}</b>
         <div style="flex:0 0 52%">${campoTempoCasas('pt'+idx,v!=null?v:null,item.dist,false)}</div>
         <button class="sm" style="background:var(--ok);color:var(--sobre-acento);padding:6px 11px;font-weight:800" onclick="salvarTiroAtleta('${itemId}','${esc(a.id)}',${idx})">✓</button></div>`;}).join('')}
     <div class="row" style="gap:8px;margin-top:10px">
@@ -6104,9 +6126,8 @@ async function removerLogoEquipe(alvo){
 }
 function blocoLogoEquipe(){
   const tem=S.eqLogo&&logoValida(S.eqLogo.d);
-  return`<div class="card">
-    <div class="eyebrow">logo da equipe</div>
-    <p class="xs muted" style="margin:4px 0 8px">Aparece na faixa colorida, no topo das telas de todo mundo da equipe${info('Sobre a logo',
+  return acc('eq_logo','Logo da equipe',tem?'definida · toque para trocar':'sem logo',`<div>
+    <p class="xs muted" style="margin:0 0 8px">Aparece na faixa colorida, no topo das telas de todo mundo da equipe${info('Sobre a logo',
       `A imagem é <b>reduzida para 160px</b> antes de ser guardada — o arquivo original não sobe.`
       +`<br><br>Fundo transparente é preservado (PNG ou WebP). Se a sua logo for quadrada, melhor ainda: a faixa é baixa e corta pouco.`
       +`<br><br>Depois da primeira vez ela fica guardada no aparelho de cada atleta e aparece mesmo sem internet.`)}</p>
@@ -6118,7 +6139,7 @@ function blocoLogoEquipe(){
         ${tem?`<button class="ghost full" style="margin-top:6px;color:var(--clock)" onclick="removerLogoEquipe()">Remover</button>`:''}
       </div>
     </div>
-  </div>`;
+  </div>`);
 }
 function blocoResumosEquipe(){
   const carregado=Array.isArray(S.extEquipe);
@@ -6157,14 +6178,15 @@ function telaElenco(){
   return`
   <div class="row" style="margin:16px 0 6px"><h2>Equipe</h2><div class="grow"></div>
     <span class="tag o">${esc(S.u.equipeNome||'')}</span></div>
-  <div class="card">
-    <div class="eyebrow">incluir atleta existente</div>
-    <p class="xs muted" style="margin:4px 0 8px">Pelo e-mail com que ele se cadastrou${info('Incluir atleta já cadastrado',
+  ${acc('eq_incluir','Incluir atleta existente',ehDev()?'pelo nome ou e-mail':'pelo e-mail do cadastro',`
+    <p class="xs muted" style="margin:0 0 8px">${ehDev()?'Digite o nome e toque no atleta':'O e-mail com que ele se cadastrou'}${info('Incluir atleta já cadastrado',
       `Coloca na sua equipe um atleta que <b>já tem conta</b> no app.`
-      +`<br><br>Se ele estava em outra equipe, é transferido — ninguém fica em duas ao mesmo tempo.`)}</p>
-    <div class="field"><label>E-mail do atleta</label><input id="incEmail" inputmode="email" autocapitalize="off" autocorrect="off" placeholder="atleta@email.com"></div>
-    <button class="primary full" onclick="incluirNaEquipe()">Incluir na equipe</button>
-  </div>
+      +`<br><br>Se ele estava em outra equipe, é transferido — ninguém fica em duas ao mesmo tempo.`
+      +(ehDev()?'':`<br><br>Pode colar a mensagem inteira em que o e-mail veio: o app acha o e-mail no meio do texto.`))}</p>
+    <div class="field"><label for="incEmail">${ehDev()?'Nome ou e-mail do atleta':'E-mail do atleta'}</label><input id="incEmail" autocapitalize="off" autocorrect="off"
+      placeholder="${ehDev()?'ex.: Silva ou atleta@email.com':'atleta@email.com'}" ${ehDev()?'oninput="sugerirInclusao(this.value)"':''}></div>
+    <div id="incSug"></div>
+    <button class="primary full" onclick="incluirNaEquipe()">Incluir na equipe</button>`)}
   ${blocoLogoEquipe()}
   ${blocoResumosEquipe()}
   ${S.erroPendentes?'<div class="note warn"><b>Não consegui carregar os pedidos pendentes.</b> Atualize a tela; se continuar, confira se as regras do Firestore publicadas são as mais recentes.</div>':''}
@@ -6175,13 +6197,18 @@ function telaElenco(){
       <button class="sm primary" onclick="aprovarAtleta('${a.id}')">Aprovar</button>
       <button class="sm ghost" style="color:var(--clock)" onclick="apagarAtleta('${a.id}')">✕</button></div>`).join('')}</div>`:''}
   ${NIVEIS.map(n=>{
-    const g=S.elenco.filter(a=>a.nivel===n&&a.ativo!==false&&a.aprovado!==false);
+    const g=S.elenco.filter(a=>a.nivel===n&&a.ativo!==false&&a.aprovado!==false)
+      .sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt-BR'));
     if(!g.length)return'';
-    return`<div class="blk"><h3>${n}</h3><div class="ln"></div><span class="xs muted">${g.length}</span></div>
+    /* ⚠️ CADA NÍVEL RECOLHE (v2.25.17): com o elenco aberto, o técnico
+       rolava a lista inteira para chegar em qualquer coisa abaixo dela. */
+    const idN='eqniv-'+slug(n);
+    return`<details class="recolhe" id="${idN}" ${S.acc&&S.acc[idN]===false?'':'open'} ontoggle="lembraDetails(this)">
+      <summary class="blk" style="margin:0"><h3>${n}</h3><div class="ln"></div><span class="xs muted">${g.length}</span></summary>
       <div class="card tight">${g.map(a=>`<button class="lst" onclick="push();S.atletaSel='${a.id}';render()">
         <span class="av">${iniciais(a.nome)}</span>
-        <span class="grow"><b>${esc(a.nome)}</b><span class="xs muted" style="display:block">${anos(a)} anos · ${a.tipo==='aguas'?'águas abertas':'piscina'}${a.perfil==='pro'?' · PRO':''}</span></span>
-        <span class="tag o">›</span></button>`).join('')}</div>`}).join('')}
+        <span class="grow"><b>${esc(a.nome)}</b>${a.apelido?` <span class="small" style="color:var(--acao)">“${esc(a.apelido)}”</span>`:''}<span class="xs muted" style="display:block">${anos(a)} anos · ${a.tipo==='aguas'?'águas abertas':'piscina'}${a.perfil==='pro'?' · PRO':''}</span></span>
+        <span class="tag o">›</span></button>`).join('')}</div></details>`}).join('')}
   ${S.elenco.filter(a=>a.ativo===false).length?`<div class="blk"><h3>Desativados</h3><div class="ln"></div></div>
     <div class="card tight">${S.elenco.filter(a=>a.ativo===false).map(a=>`<button class="lst" onclick="push();S.atletaSel='${a.id}';render()">
       <span class="av" style="opacity:.5">${iniciais(a.nome)}</span><span class="grow muted">${esc(a.nome)}</span><span class="tag o">›</span></button>`).join('')}</div>`:''}
@@ -8841,6 +8868,30 @@ teste('marcas','rótulos do gráfico nunca cruzam a linha, os pontos nem uns aos
   a.eq(falhas,0,`rótulos em conflito (de ${total})`);
   const g=graficoLinha([{rot:'27/06/25',v:70610},{rot:'x',v:69510},{rot:'y',v:67280},{rot:'z',v:68960},{rot:'03/12/26',v:67900}]);
   a.eq((g.match(/<text[^>]*font-family="Space Mono[^>]*>1:/g)||[]).length,5,'os cinco tempos estão escritos');});
+teste('equipe','apelido, e-mail no meio do texto e elenco recolhível',a=>{
+  a.eq(emailDoTexto('manda pra Fulano: Fulano.Teste@Email.com obrigado'),'fulano.teste@email.com','acha o e-mail no meio do texto');
+  a.eq(emailDoTexto('Silva'),'','nome sozinho não vira e-mail');
+  a.eq(nomeEq({nome:'João Teste Silva',apelido:'Silva'}),'Silva','o apelido manda');
+  a.eq(nomeEq({nome:'João Teste'}),'João','sem apelido, primeiro nome');
+  a.eq(sobrenome('João Teste Silva'),'Silva','sobrenome é o último');
+  const bk=[S.elenco,S.u,S.acc];
+  try{
+    S.u={...(S.u||{}),id:'T1',perfil:'tecnico',equipe:'eq',equipeNome:'Eq',aprovado:true}; S.acc={};
+    S.elenco=[{id:'b',nome:'Zeca Teste',nivel:'Master',email:'z@x.com'},{id:'c',nome:'Ana Teste',nivel:'Master',email:'a@x.com',apelido:'Aninha'}];
+    const h=telaElenco();
+    a.ok(/<details class="recolhe" id="eqniv-master"/.test(h),'nível recolhível');
+    a.ok(h.indexOf('Ana Teste')<h.indexOf('Zeca Teste'),'em ordem alfabética');
+    a.ok(/Aninha/.test(h),'mostra o apelido');
+    a.ok(/acc-eq_incluir/.test(h)&&/acc-eq_logo/.test(h),'incluir e logo recolhem');
+  } finally { [S.elenco,S.u,S.acc]=bk; }});
+teste('saúde','remédio num formato só, com o secundário recolhido',a=>{
+  const bk=S.pro;
+  try{
+    S.pro={medicamentos:[{id:'m1',nome:'Teste A',dose:'1 cápsula de 5 mg',horarios:['07:00'],inicio:'2026-01-01',loja:'Farmácia X',lojaTel:'67999990000'}],checkinMed:{}};
+    const h=cardMedicamentos();
+    a.ok(/class="med"/.test(h),'usa o layout padrão');
+    a.ok(/<details><summary>detalhes/.test(h)&&h.indexOf('1 cápsula')>h.indexOf('<details>'),'dose e loja ficam no recolhido');
+  } finally { S.pro=bk; }});
 teste('cadastro','nenhuma função declarada duas vezes (a segunda substitui a primeira em silêncio)',a=>{
   const fonte=[...document.scripts].filter(x=>!x.src).map(x=>x.textContent).join('\n');
   const nomes=[...fonte.matchAll(/^(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/gm)].map(m=>m[1]);
@@ -12649,7 +12700,7 @@ function linhasCadastros(){
   const busca=(S.adminBusca||'').trim().toLowerCase();
   const visiveis=(S.adminUsuarios||[]).filter(u=>!busca||[u.nome,u.email,nomeAfiliacao(u),u.equipeNome,u.perfil].some(x=>String(x||'').toLowerCase().includes(busca)));
   if(!visiveis.length)return `<p class="small muted">${busca?'Nenhum cadastro encontrado para esta busca.':'Nenhum cadastro encontrado.'}</p>`;
-  const linhas=visiveis.slice(0,50).map(u=>{
+  const linhaU=u=>{
     const perfil={atleta:'Atleta',pro:'Atleta PRO',tecnico:'Técnico'}[u.perfil]||'Usuário';
     const confirmacao={confirmado:'E-mail confirmado',enviado:'Aguardando confirmação do e-mail',falhou:'Falha no envio do e-mail'}[u.confirmacaoEmail?.status]||'Confirmação sem registro';
     const data=Number.isFinite(u.criadoEm)?new Date(u.criadoEm):null;
@@ -12658,10 +12709,22 @@ function linhasCadastros(){
     return `<button class="lst full" style="text-align:left" data-email="${esc(u.email)}" onclick="abrirAdminUsuario(this.dataset.email)">
       <span class="grow" style="overflow-wrap:anywhere"><b>${esc(u.nome||u.email)}</b>
         <span class="xs muted" style="display:block">${esc(u.email)} · ${perfil}${dia?' · '+dia:''}</span>
-        <span class="xs" style="display:block">${confirmacao} · ${status}${nomeAfiliacao(u)?' · '+esc(nomeAfiliacao(u)):''}</span>
+        <span class="xs" style="display:block">${confirmacao} · ${status}</span>
       </span></button>`;
+  };
+  /* ⚠️ POR EQUIPE, EM ORDEM ALFABÉTICA, CADA EQUIPE RECOLHE (v2.25.17).
+     Antes era uma lista só, por data de cadastro, cortada em 50. Buscando,
+     os grupos abrem sozinhos. */
+  const grupos={};
+  for(const u of visiveis){ const g=nomeAfiliacao(u)||(u.perfil==='tecnico'?'Técnicos sem equipe':'Sem equipe'); (grupos[g]=grupos[g]||[]).push(u); }
+  const nomes=Object.keys(grupos).sort((a,b)=>(/^(Sem equipe|Técnicos sem equipe)$/.test(a)?1:0)-(/^(Sem equipe|Técnicos sem equipe)$/.test(b)?1:0)||a.localeCompare(b,'pt-BR'));
+  return nomes.map(g=>{
+    const us=grupos[g].sort((a,b)=>String(a.nome||a.email).localeCompare(String(b.nome||b.email),'pt-BR'));
+    const id='cad-'+slug(g), aberto=busca||(S.acc&&S.acc[id]);
+    return`<details class="recolhe" id="${id}" ${aberto?'open':''} ontoggle="lembraDetails(this)">
+      <summary class="blk" style="margin:0"><h3 style="overflow-wrap:anywhere">${esc(g)}</h3><div class="ln"></div><span class="xs muted">${us.length}</span></summary>
+      ${us.map(linhaU).join('')}</details>`;
   }).join('');
-  return linhas+(visiveis.length>50?'<p class="xs muted">Mostrando os 50 mais recentes. Use a busca para encontrar outros cadastros.</p>':'');
 }
 function buscarCadastros(campo){
   S.adminBusca=campo.value;
@@ -12800,12 +12863,17 @@ function telaEquipes(){
          botão e o onchange do seletor de arquivo. */''}
     <input type="file" id="fLogoDev" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="salvarLogoEquipe(this,S.logoAlvo)">
     <p class="xs muted" style="margin:0 0 8px">A logo aparece na faixa colorida no topo das telas de quem é da equipe. É reduzida para 160px antes de ser guardada.</p>
-    ${lst.length?lst.map(e=>`<div class="lst" style="${e.slug===S.u.equipe?'background:var(--deck)':''}"><span class="av">▤</span>
-      <span class="grow"><b>${esc(e.nome)}</b><span class="xs muted" style="display:block">${e.treinos} treino(s) · ${e.membros} membro(s) · ${e.tecnicoEmail?('téc: '+esc(e.tecnicoEmail)):'sem técnico'}</span></span>
-      <button class="sm ghost" style="margin-left:4px" onclick="escolherLogoEquipe('${e.slug}')" title="logo da equipe">${e.logoEm?'logo ✓':'logo'}</button>
-      ${e.logoEm?`<button class="sm ghost" style="color:var(--clock);margin-left:4px" onclick="removerLogoEquipe('${e.slug}')" title="remover a logo">⌫</button>`:''}
-      ${e.slug===S.u.equipe?'<span class="tag">atual</span>':`<button class="sm primary" onclick="assumirEquipe('${e.slug}',${JSON.stringify(e.nome).replace(/"/g,'&quot;')})">assumir</button>`}
-      <button class="sm ghost" style="color:var(--clock);margin-left:4px" onclick="apagarEquipeDevTela('${e.slug}')">✕</button></div>`).join(''):'<div class="small muted" style="margin-top:6px">Nenhuma equipe no banco.</div>'}
+    ${/* ⚠️ NOME EM CIMA, BOTÕES EMBAIXO (v2.25.17). Tudo numa linha só
+         espremia o nome numa coluna de uma palavra por linha. */''}
+    ${lst.length?lst.map(e=>`<div style="padding:11px 0;border-top:1px solid var(--line)">
+      <div class="row" style="align-items:baseline;gap:8px"><b class="grow" style="overflow-wrap:anywhere">${esc(e.nome)}</b>${e.slug===S.u.equipe?'<span class="tag">atual</span>':''}</div>
+      <div class="xs muted" style="margin-top:2px">${e.treinos} treino(s) · ${e.membros} membro(s) · ${e.tecnicoEmail?('téc: '+esc(e.tecnicoEmail)):'sem técnico'}</div>
+      <div class="med-acoes" style="grid-template-columns:repeat(4,1fr)">
+        ${e.slug===S.u.equipe?'<span></span>':`<button class="sm primary" onclick="assumirEquipe('${e.slug}',${JSON.stringify(e.nome).replace(/"/g,'&quot;')})">assumir</button>`}
+        <button class="sm ghost" onclick="escolherLogoEquipe('${e.slug}')">${e.logoEm?'trocar logo':'pôr logo'}</button>
+        ${e.logoEm?`<button class="sm ghost" style="color:var(--clock)" onclick="removerLogoEquipe('${e.slug}')">tirar logo</button>`:'<span></span>'}
+        <button class="sm ghost" style="color:var(--clock)" onclick="apagarEquipeDevTela('${e.slug}')">apagar</button></div>
+      </div>`).join(''):'<div class="small muted" style="margin-top:6px">Nenhuma equipe no banco.</div>'}
   </div>
   ${lst.length>1?`<div class="card">
     <div class="eyebrow">fundir equipes${info('Fundir equipes',
@@ -12956,6 +13024,15 @@ function telaAtletaDetalhe(){
     +`<br><br>A aba <b>Saúde</b> — VFC, sono, exames, bioimpedância — é privada do atleta e <b>não aparece aqui</b>. O que chega até você é o índice de recuperação, nunca o dado bruto.`)}</div>
   ${a.telefone?`<a class="btnlink zap" href="https://wa.me/${telWa(a.telefone)}" target="_blank" rel="noopener">Conversar no WhatsApp</a>`:''}
   <div class="card">
+    <div class="eyebrow">apelido na equipe${info('Apelido',
+      `Como a equipe chama o atleta. Aparece no lugar do primeiro nome onde o técnico anota tempo — lançamento por tiro, escolha de atleta no treino.`
+      +`<br><br>Serve para quem tem vários do mesmo nome: três Joões viram <b>Silva</b>, <b>Costa</b> e <b>Joãozinho</b>.`)}</div>
+    <div class="row" style="gap:8px;margin-top:8px">
+      <input id="apelidoAt" value="${esc(a.apelido||'')}" maxlength="24" autocapitalize="words" placeholder="${esc(sobrenome(a.nome)||'ex.: Silva')}" style="flex:1">
+      <button class="sm primary" onclick="salvarApelido('${a.id}')">Salvar</button></div>
+    ${!a.apelido&&sobrenome(a.nome)?`<button class="sm ghost" style="margin-top:6px" onclick="document.getElementById('apelidoAt').value='${esc(sobrenome(a.nome))}';salvarApelido('${a.id}')">Usar o sobrenome (${esc(sobrenome(a.nome))})</button>`:''}
+  </div>
+  <div class="card">
     <div class="eyebrow">nível</div>
     <div class="opt" style="margin-top:8px">${NIVEIS.map(n=>`<button class="${a.nivel===n?'on':''}" onclick="mudarNivel('${a.id}','${n}')">${n}</button>`).join('')}</div>
   </div>
@@ -13015,10 +13092,29 @@ async function removerDaEquipe(atId){
   S.atletaSel=null; await carregarDados(); toast(prim(a.nome)+' removido(a) da equipe'); render();
 }
 /* técnico inclui na SUA equipe um atleta já cadastrado (por e-mail) */
+/* ⚠️ E-MAIL É A CHAVE DO CADASTRO, MAS NINGUÉM PRECISA DIGITÁ-LO.
+   O administrador busca pelo nome (ele já tem a lista de cadastros); o
+   técnico pode colar qualquer texto que contenha o e-mail — o app acha o
+   e-mail no meio. Pedido do Bruno: copiar o e-mail de um cantinho do
+   cadastro para colar aqui era o que travava. */
+function emailDoTexto(t){ const m=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.exec(String(t||'')); return m?m[0].toLowerCase():''; }
+function sugerirInclusao(t){
+  const el=document.getElementById('incSug'); if(!el)return;
+  const q=String(t||'').trim().toLowerCase();
+  if(!ehDev()||q.length<2||emailDoTexto(q)){ el.innerHTML=''; return; }
+  if(S.adminUsuarios==null){ el.innerHTML='<div class="xs muted">Carregando cadastros…</div>'; carregarAdminUsuarios().then(()=>sugerirInclusao(t)); return; }
+  const sem=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const qq=sem(q);
+  const ach=(S.adminUsuarios||[]).filter(u=>u.perfil!=='tecnico'&&u.equipe!==S.u.equipe&&(sem(u.nome).includes(qq)||sem(u.email).includes(qq))).slice(0,6);
+  el.innerHTML=ach.length?ach.map(u=>`<button class="lst" data-email="${esc(u.email)}" onclick="document.getElementById('incEmail').value=this.dataset.email;incluirNaEquipe()">
+      <span class="grow"><b>${esc(u.nome||u.email)}</b><span class="xs muted" style="display:block">${esc(nomeAfiliacao(u)||'sem equipe')}</span></span>
+      <span class="tag o">incluir</span></button>`).join('')
+    :'<div class="xs muted">Ninguém com esse nome fora da sua equipe.</div>';
+}
 async function incluirNaEquipe(){
   if(!ehGestor())return;
-  const email=(val('incEmail')||'').toLowerCase().trim();
-  if(!email)return toast('Informe o e-mail do atleta');
+  const email=emailDoTexto(val('incEmail'));
+  if(!email)return toast(ehDev()?'Digite o nome e toque no atleta, ou informe o e-mail':'Informe o e-mail do atleta');
   const u=await DB.get(kUser(email)); if(!u)return toast('Não achei uma conta com esse e-mail');
   if(u.perfil==='tecnico')return toast('Esse cadastro é de técnico');
   if(u.equipe===S.u.equipe)return toast(prim(u.nome)+' já está na sua equipe');
@@ -13197,6 +13293,20 @@ async function pedirTecnico(sg){
   const atualizado={...S.u,afiliacao:af||null,afiliacaoNome:afNome||null,equipe:sg,equipeNome:eq.nome,aprovado:false};
   if(!await DB.set(kUser(S.u.email),atualizado))return toast('Não consegui enviar o pedido. Confira a conexão e tente novamente.');
   S.u=atualizado;S.eq=eq;await carregarDados();fecharSheet();toast('Pedido enviado. Você pode continuar usando o app enquanto aguarda.');render();
+}
+/* ⚠️ APELIDO É DA EQUIPE, MORA NO CADASTRO DO ATLETA (v2.25.17).
+   nomeEq(a) é o nome curto onde o técnico anota tempo: apelido, ou o
+   primeiro nome. O nome completo continua em tudo que é documento. */
+function sobrenome(n){ const p=String(n||'').trim().split(/\s+/); return p.length>1?p[p.length-1]:''; }
+function nomeEq(a){ return (a&&String(a.apelido||'').trim())||prim((a&&a.nome)||''); }
+async function salvarApelido(id){
+  if(!ehGestor())return;
+  const a=S.elenco.find(x=>x.id===id); if(!a)return;
+  const v=String(val('apelidoAt')||'').trim().slice(0,24);
+  const ant=a.apelido;
+  if(v)a.apelido=v; else delete a.apelido;
+  if(!await DB.set(kUser(a.email),a)){ if(ant)a.apelido=ant; else delete a.apelido; return toast('Não consegui salvar agora. Tente novamente.'); }
+  toast(v?'Apelido salvo: '+v:'Apelido removido'); render();
 }
 async function mudarNivel(id,n){
   const a=S.elenco.find(x=>x.id===id); if(!a)return;
@@ -16571,10 +16681,10 @@ function compartilharTreino(){
           const ms=rr.map(x=>{const v=tempoBroken(x,bk.n); if(v==null)return null;
             const tv=(x.tempos||[]).slice(0,bk.n).filter(y=>y!=null);
             return fmt(v,true)+(tv.length?` (${tv.map(y=>fmt(y,true)).join('+')})`:'')}).filter(Boolean);
-          return ms.length?`${alvo.length>1?prim(a.nome)+': ':''}${ms.join(' / ')}`:null;
+          return ms.length?`${alvo.length>1?nomeEq(a)+': ':''}${ms.join(' / ')}`:null;
         }
         const ts=temposItem(r,i);
-        return ts.length?`${alvo.length>1?prim(a.nome)+': ':''}${ts.map(y=>fmt(y,true)).join(' / ')}`:null}).filter(Boolean);
+        return ts.length?`${alvo.length>1?nomeEq(a)+': ':''}${ts.map(y=>fmt(y,true)).join(' / ')}`:null}).filter(Boolean);
       ls.push(`${i.rodadas>1?i.rodadas+'x ':''}${i.reps>1?i.reps+'x':''}${i.dist} ${i.estilo}${i.intervalo?` saída ${fmtInt(i.intervalo)}`:''}${i.pausa?` desc ${fmtPausa(i.pausa)}`:''}${i.obs?` (${i.obs})`:''}${partes.length?'\n  '+partes.join('\n  '):''}`);
     }
     if(ls.length)x+=`\n_${b.titulo}_\n${ls.join('\n')}\n`;
@@ -18575,7 +18685,11 @@ function detalhesDoDia(ds,opt){
     Se forem a mesma, abra uma delas e marque como <b>fora da conta</b> — o app não decide isso por você.</div></div>`:'';
   if(!tabela&&!cards)return soExtra?'':`<div class="small muted" style="margin:10px 0;text-align:center">Nada registrado nesse dia.</div>`;
   return soExtra
-    ? `<div class="card" style="margin-top:10px"><div class="eyebrow">detalhes diários</div>${tabela}${cards}${aviso}</div>`
+    ? `<div class="card" style="margin-top:10px"><div class="eyebrow">detalhes diários</div>${tabela}${cards}${aviso}${(()=>{
+        /* ⚠️ O HISTÓRICO DAS MEDIÇÕES MORA AQUI, RECOLHIDO (v2.25.17). Ficava
+           aberto embaixo do contexto do dia, na Saúde, e enchia a tela. */
+        const h=cardHistoricoMedicoes(S.pro||{},true); if(!h)return'';
+        return`<details class="exames-cons" id="dd-hist" ${detAberto('dd-hist')} ontoggle="lembraDetails(this)" style="margin-top:8px"><summary class="small">Histórico de peso e medições</summary>${h}</details>`;})()}</div>`
     : tabela+cards+aviso;
 }
 function acharAtividade(ds,k){
@@ -18931,15 +19045,27 @@ function adesao(medId,dias){
 function cardMedicamentos(){
   const todos=[...((S.pro&&S.pro.medicamentos)||[])], at=medsAtivos(), ac=medsAcabando();
   const fora=todos.filter(m=>!at.includes(m));
-  const linha=(m,encerrado)=>{ const a=adesao(m.id,30);
-    return`<div class="lst" style="align-items:flex-start"><span class="grow"><b>${esc(m.nome)}</b>${m.dose?` <span class="muted">${esc(m.dose)}</span>`:''}${m.aut?' <span class="tag">AUT</span>':''}
-      <span class="xs muted" style="display:block">${m.tipo==='suplemento'?'suplemento · ':''}${(m.horarios||[]).join(', ')||'sem horário'}${m.fim?' · até '+brCurta(m.fim):' · uso contínuo'}</span>
-      ${textoEstoque(m)?`<span class="xs" style="display:block;${(diasParaAcabar(m)??99)<=AVISO_ESTOQUE_DIAS?'color:var(--clock)':''}">${textoEstoque(m)}</span>`:''}
-      ${a.resp?`<span class="xs muted" style="display:block">tomou em ${a.ok} de ${a.resp} dia(s) respondido(s) nos últimos 30</span>`:''}
-      ${m.loja?`<span class="xs muted" style="display:block">compra: ${esc(m.loja)}</span>`:''}
-      ${botoesCompraMed(m)}
-      ${encerrado?`<button class="sm" style="margin-top:6px" onclick="reativarMedicamento('${m.id}')">Voltar a usar</button>`:''}</span>
-      <button class="sm ghost" onclick="abrirMedicamento('${m.id}')">editar</button></div>`; };
+  /* ⚠️ UM FORMATO PARA TODOS OS REMÉDIOS (v2.25.17). Antes cada item tinha
+     a altura do que estava preenchido nele — dose longa, loja, adesão,
+     botões empilhados — e a lista virava uma colcha. Agora: nome, uma linha
+     de horário, uma de estoque; o resto (dose, adesão, onde comprar) fica
+     em "detalhes". Os botões de compra só saem do recolhido quando o
+     remédio está acabando, que é quando eles servem. */
+  const linha=(m,encerrado)=>{ const a=adesao(m.id,30), d=diasParaAcabar(m), acabando=d!=null&&d<=AVISO_ESTOQUE_DIAS;
+    const est=textoEstoque(m), compra=botoesCompraMed(m);
+    const det=[m.dose?`<div><span class="muted">dose:</span> ${esc(m.dose)}</div>`:'',
+      a.resp?`<div><span class="muted">adesão:</span> ${a.ok} de ${a.resp} dia(s) respondido(s) nos últimos 30</div>`:'',
+      m.loja?`<div><span class="muted">compra:</span> ${esc(m.loja)}</div>`:'',
+      (!acabando&&!pedidoAtivo(m))?compra:''].filter(Boolean).join('');
+    return`<div class="med">
+      <div class="med-top"><div class="grow"><div class="med-nome">${esc(m.nome)}${m.aut?' <span class="tag">AUT</span>':''}</div>
+        <div class="med-info">${m.tipo==='suplemento'?'suplemento · ':''}${(m.horarios||[]).join(', ')||'sem horário'}${m.fim?' · até '+brCurta(m.fim):' · uso contínuo'}</div>
+        ${est?`<div class="med-info" style="${acabando?'color:var(--clock);font-weight:600':''}">${est}</div>`:''}</div>
+        <button class="sm ghost" aria-label="editar ${esc(m.nome)}" onclick="abrirMedicamento('${m.id}')">editar</button></div>
+      ${(acabando||pedidoAtivo(m))?compra:''}
+      ${encerrado?`<div class="med-acoes"><button class="sm" onclick="reativarMedicamento('${m.id}')">Voltar a usar</button></div>`:''}
+      ${det?`<details><summary>detalhes ▾</summary><div class="med-info" style="line-height:1.5">${det}</div></details>`:''}
+    </div>`; };
   return`${ac.length?`<div class="note warn" style="margin:0 0 10px">${ac.map(x=>`<b>${esc(x.m.nome)}</b>: ${textoEstoque(x.m)}.`).join('<br>')}</div>`:''}
     ${at.length?at.map(m=>linha(m)).join(''):'<div class="small muted">Nenhum em uso.</div>'}
     ${fora.length?`<details style="margin-top:10px"><summary class="small muted">Encerrados e suspensos (${fora.length})</summary>${fora.map(m=>linha(m,true)).join('')}</details>`:''}
@@ -18997,10 +19123,11 @@ function botoesCompraMed(m){
   const pedido=(d!=null&&d<=AVISO_ESTOQUE_DIAS&&!pedidoAtivo(m))?`<button class="sm" onclick="marcarPedido('${esc(m.id)}')">Pedido feito</button>`:'';
   const chegou=pedidoAtivo(m)?`<span class="xs muted">pedido feito em ${brCurta(m.pedidoEm)}</span><button class="sm" onclick="abrirChegada('${esc(m.id)}')">Chegou</button>`:'';
   if(!wa&&!site&&!pedido&&!chegou)return '';
-  return`<div class="row wrap" style="gap:6px;margin-top:6px;align-items:center">${pedido}${chegou}
-    ${wa?`<a class="sm btn-link" href="${esc(wa)}" target="_blank" rel="noopener">Pedir pelo WhatsApp</a>
+  return`${chegou?`<div class="med-info" style="margin-top:6px">pedido feito em ${brCurta(m.pedidoEm)}</div>`:''}
+    <div class="med-acoes">${pedido}${pedidoAtivo(m)?`<button class="sm" onclick="abrirChegada('${esc(m.id)}')">Chegou</button>`:''}
+    ${wa?`<a class="sm btn-link" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>
       <a class="sm ghost btn-link" href="tel:${esc(soDig(m.lojaTel))}">Ligar</a>`:''}
-    ${site?`<a class="sm ghost btn-link" href="${esc(site)}" target="_blank" rel="noopener">Comprar no site ↗</a>`:''}</div>`;
+    ${site?`<a class="sm ghost btn-link" href="${esc(site)}" target="_blank" rel="noopener">Site ↗</a>`:''}</div>`;
 }
 function abrirMedicamento(id){
   const m=(id&&((S.pro.medicamentos||[]).find(x=>x.id===id)))||{tipo:'medicamento',horarios:['08:00'],porDose:1,inicio:hoje()};
@@ -20166,8 +20293,7 @@ function cardMedicoes(){
         <span class="grow">${esc(x.txt||'')}</span>
         <button class="sm ghost" onclick="apagarSintoma(${i})">✕</button></div>`).join('')}
     <button class="sm full" style="margin-top:8px" onclick="abrirSintoma()">+ Registrar sintoma</button>
-    ${cardContexto()}
-    ${cardHistoricoMedicoes(S.pro||{})}`;
+    ${cardContexto()}`;
 }
 function mediaHidratacao(){
   const g=(S.pro?.garmin||[]).filter(x=>x.hid!=null).sort((a,b)=>b.data.localeCompare(a.data)).slice(0,7);
@@ -20344,7 +20470,7 @@ async function apagarMedicao(tipo,i){
   render();
 }
 /* série dos últimos dias, no mesmo formato dos exames e da bioimpedância */
-function cardHistoricoMedicoes(pro){
+function cardHistoricoMedicoes(pro,semCab){
   const g=[...(pro.garmin||[])].sort((a,b)=>a.data.localeCompare(b.data));
   const series=[
     ['peso','kg',g.filter(x=>x.peso!=null).map(x=>({d:x.data,v:x.peso}))],
@@ -20354,7 +20480,7 @@ function cardHistoricoMedicoes(pro){
     ['lactato pico','mmol/L',g.map(x=>{const l=lactatoResumo(x);return l?{d:x.data,v:l.pico}:null}).filter(Boolean)]
   ].filter(([,,s])=>s.length);
   if(!series.length)return'';
-  return`<div class="sep"></div><div class="eyebrow">histórico</div>
+  return`${semCab?'':'<div class="sep"></div><div class="eyebrow">histórico</div>'}
     ${series.map(([nome,un,s])=>{
       const ult=s.slice(-8), tr=s.length>1?(s[s.length-1].v>s[0].v?'▲':(s[s.length-1].v<s[0].v?'▼':'→')):'';
       return`<div class="xs" style="padding:7px 0;border-top:1px solid var(--line)">
@@ -21530,9 +21656,12 @@ function cardFadigaAtleta(a){
       <div class="kpi"><div class="v" style="${f.acwr!=null&&f.acwr>1.5?'color:var(--clock)':''}">${f.acwr!=null?f.acwr.toFixed(2):'—'}</div><div class="l">fadiga / fitness</div></div>
     </div>`:''}
     <div class="note" style="margin-top:10px;border-color:${v.cor}"><b>${v.nivel[0].toUpperCase()+v.nivel.slice(1)}:</b> ${v.txt}</div>
-    ${pr&&pr.media!=null?`<div class="row" style="margin-top:10px;align-items:center;gap:10px">
-      <div class="kpi" style="text-align:left"><div class="v" style="color:${pv.cor}">${pr.media}</div><div class="l">recuperação (0-100)</div></div>
-      <div class="grow small"><b style="color:${pv.cor}">${pv.nivel}</b> — ${pv.txt}</div></div>
+    ${pr&&pr.media!=null?`<div style="margin-top:12px">
+      <div class="row" style="align-items:baseline;gap:10px">
+        <span class="num-g" style="color:${pv.cor};margin:0">${pr.media}</span>
+        <span class="rot-k">recuperação (0–100)</span>
+        <span class="tag" style="margin-left:auto;background:transparent;border:1px solid ${pv.cor};color:${pv.cor}">${pv.nivel}</span></div>
+      <div class="small" style="margin-top:4px">${pv.txt}</div></div>
       <div class="xs muted" style="margin-top:4px">Origem: <b>${esc(f&&f.fontePront||'check-in')}</b>. Você vê só o <b>placar</b> — VFC, sono, exames e as respostas do check-in ficam privados do atleta.</div>`
       :`<div class="note warn" style="margin-top:10px"><b>Recuperação indisponível.</b> Sem ela você não tem como saber se dá para subir a carga. Peça a ${esc(prim(a.nome))} para fazer o <b>check-in diário</b> na aba Saúde (leva 20 segundos) ou importar os dados do relógio.</div>`}
     ${f&&f.nNat?`<div class="xs muted" style="margin-top:6px"><b>Cobertura da carga:</b> ${f.nNatCom} de ${f.nNat} treino(s) de natação com RPE e duração preenchidos.${f.nNatCom<f.nNat?` Os outros ${f.nNat-f.nNatCom} entram como <b>zero</b> — a carga está subestimada e a comparação com o fora d'água fica distorcida.`:''}</div>`:''}
