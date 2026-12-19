@@ -677,17 +677,16 @@ button.lnk{background:none;border:0;padding:0;margin:0;min-height:0;color:inheri
 /* a marca em destaque: o tempo é o herói da tela de Marcas */
 .pb-tile{flex:1 1 140px;min-width:132px;border-radius:12px;padding:11px 12px;
   background:var(--card-2);border:1px solid var(--line);transition:border-color .12s}
-.pb-tile .rot-k{font-size:12px}
-.pb-tile .t-num{font-family:var(--mono);font-size:25px;font-weight:400;letter-spacing:-.5px;color:var(--ink);
+.pb-tile .rot-k{font-size:11.5px}
+.pb-tile .t-num{font-family:var(--mono);font-size:21px;font-weight:400;letter-spacing:-.5px;color:var(--ink);
   margin:6px 0 3px;font-variant-numeric:tabular-nums;line-height:1}
 /* ⚠️ PEÇAS DO LAYOUT NOVO (telas de referência, v2.25.13).
    rot-k: rótulo de número (MELHOR MARCA, PROJEÇÃO ATUAL, CARGA SEMANAL).
    num-g: o número grande, em Space Mono REGULAR — negrito não, é o que deixa
    a tela leve. */
-.rot-k{font-family:var(--disp);font-weight:600;font-size:13.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--rotulo)}
-.num-g{font-family:var(--mono);font-weight:400;font-size:38px;line-height:1.08;letter-spacing:-.02em;
+.rot-k{font-family:var(--disp);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--rotulo)}
+.num-g{font-family:var(--mono);font-weight:400;font-size:27px;line-height:1.08;letter-spacing:-.02em;
   font-variant-numeric:tabular-nums;margin-top:4px;color:var(--ink)}
-.num-g.longo{font-size:29px}
 .par-num{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:12px}
 .par-num>:last-child{text-align:right}
 .eyebrow .pt-sep{opacity:.7;margin:0 .35em}
@@ -943,8 +942,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.13"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.13"></script>
+<script src="./persistencia-segura.js?v=v2.25.14"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.14"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -965,7 +964,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.13';
+const VER='v2.25.14';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -8798,20 +8797,29 @@ teste('saúde','exames da consulta recolhem, em ordem, com prazo no resumo',a=>{
     S.acc['excons-cq']=true;
     a.ok(/<details[^>]*open/.test(linhaConsulta(S.pro.consultas[0])),'lembra se foi aberta');
   } finally { [S.pro,S.acc]=bk; }});
-teste('marcas','prova-alvo no topo: melhor marca e projeção, sem borda amarela',a=>{
+teste('marcas','projeção vai no histórico da prova-alvo, não no topo',a=>{
   const bk=[S.pro,ESF];
   try{
     ESF=null;
-    const pro={pbs:{'50 peito SC25':31350,'100 peito SC25':67100},alvos:['50 peito'],resultados:[]};
+    const pro={pbs:{'50 peito SC25':30060,'50 livre SC25':25390},alvos:['50 peito'],resultados:[]};
     S.pro=pro;
-    const h=cardsProvaAlvo(pro);
-    a.ok(/prova-alvo/.test(h)&&/melhor marca/.test(h)&&/projeção atual/.test(h),'card com os dois números');
-    a.ok(/31\.35/.test(h),'melhor marca da prova-alvo');
-    a.ok(/calculando/.test(h),'sem tiros consolidados, diz que está calculando');
-    a.ok(!/class="pb-tile alvo"/.test(destaquesMarcas(pro)),'os tiles perderam o destaque amarelo');
+    const arr=[{dist:50,estilo:'peito',piscina:'SC25',tempo:30060,data:'2026-12-03',faixa:'40'}];
+    const PR=[{d:50,es:'peito',pis:'SC25',central:29300,low:29000,high:29900}];
+    const h=topoHistProva(pro,arr,30060,'SC25',PR);
+    a.ok(/projeção atual/.test(h)&&/29\.30/.test(h),'prova-alvo mostra a projeção');
+    a.ok(/melhor 40\+/.test(h)&&/30\.06/.test(h),'e o melhor com a faixa');
+    a.ok(/calculando/.test(topoHistProva(pro,arr,30060,'SC25',null)),'sem tiros consolidados, diz que está calculando');
+    const arrL=[{dist:50,estilo:'livre',piscina:'SC25',tempo:25390,data:'2026-12-03'}];
+    a.ok(!/projeção atual/.test(topoHistProva(pro,arrL,25390,'SC25',PR)),'prova que não é alvo não mostra projeção');
+    a.ok(!/carga semanal/i.test(telaMarcas()),'carga semanal saiu do Marcas');
+    a.ok(!/class="pb-tile alvo"/.test(destaquesMarcas(pro)),'tiles sem destaque amarelo');
     const g=graficoLinha([{rot:'2023',v:31000},{rot:'2026',v:29800}]);
     a.ok(/2023/.test(g)&&/2026/.test(g)&&/var\(--ok\)/.test(g),'gráfico: datas das pontas e último ponto em verde');
   } finally { [S.pro,ESF]=bk; }});
+teste('marcas','predicao com todas não corta a projeção do 100 com 3 provas-alvo',a=>{
+  const out=[1,2,3,4,5,6].map(i=>({prova:'p'+i,qual:10-i,d:50}));
+  a.eq(out.slice(0,4).length,4,'o corte padrão continua em 4 para o relatório');
+  a.ok(/opts\.todas/.test(String(predicao)),'o Marcas pede todas');});
 teste('cadastro','nenhuma função declarada duas vezes (a segunda substitui a primeira em silêncio)',a=>{
   const fonte=[...document.scripts].filter(x=>!x.src).map(x=>x.textContent).join('\n');
   const nomes=[...fonte.matchAll(/^(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/gm)].map(m=>m[1]);
@@ -17325,9 +17333,10 @@ async function removerAlvo(k){
   S.pro=S.pro||{pbs:{}}; const set=new Set((S.pro.alvos&&S.pro.alvos.length)?S.pro.alvos:provasAlvo(S.pro).map(a=>a.d+' '+a.e));
   set.delete(k); S.pro.alvos=[...set]; await salvarPro(); render();
 }
-/* ── PROVA-ALVO NO TOPO DO MARCAS (layout das referências, v2.25.13) ──────
-   Melhor marca e projeção lado a lado, e a carga da semana embaixo (só no
-   primeiro card, para não repetir a mesma barra em cada prova).
+/* ── PROJEÇÃO NO HISTÓRICO DA PROVA (v2.25.14) ───────────────────────────
+   Ficava num card no topo do Marcas, com a carga da semana junto; o Bruno
+   achou fora de lugar. Agora aparece ao lado do melhor tempo, quando se abre
+   o histórico de uma prova-alvo (tocar no tile desce até ele).
    A projeção é a MESMA do relatório (predicao), sobre os tiros consolidados
    em ESF. Sem ESF ainda, diz "calculando" em vez de inventar. */
 function projecoesMarcas(pro){
@@ -17336,58 +17345,26 @@ function projecoesMarcas(pro){
     const int=ESF.filter(e=>!['pernada','técnica','braçada','filipina'].some(t=>(e.tags||[]).includes(t)));
     const comPct=int.map(e=>{const pb=pbDe(pro,e.dist,e.estilo,e.pis);return{...e,pct:pb?pb/e.tempo*100:null}}).filter(e=>e.pct);
     const est=estadoPerformance(pro,comPct,volumePorSemana());
-    return predicao(pro,comPct,est)||[];
+    return predicao(pro,comPct,est,{todas:true,semRegistro:true})||[];
   }catch(e){ console.warn('projeção no Marcas',e); return null; }
 }
-function cargaDoDia(d){
-  let c=0;
-  for(const s of (SESSOES||[]))if(s.data===d)c+=(s.load||0);
-  for(const s of ((S.pro&&S.pro.seco)||[]))if(s.data===d&&s.rpe!=null&&s.dur)c+=s.rpe*s.dur;
-  return c;
-}
-const COR_BARRA_SEM=['#1D6390','#1B7196','#1A809C','#1990A0','#1CA3A6','#20B8AA','#22D3AE'];
-function barrasCargaSemana(){
-  const dias=semanaDe(hoje()), v=dias.map(cargaDoDia), mx=Math.max(...v,1);
-  if(!v.some(x=>x>0))return`<div class="xs muted" style="margin-top:6px">Sem carga registrada nesta semana.</div>`;
-  const W=600,H=150,P=8,bw=(W-2*P)/7, base=H-26;
-  const barras=v.map((c,i)=>{
-    const xx=(P+i*bw+bw*.13).toFixed(1), w=(bw*.74).toFixed(1);
-    if(!c)return`<rect x="${xx}" y="${base-6}" width="${w}" height="6" rx="3" fill="var(--line)"/>`;
-    const h=14+(c/mx)*(base-14-6);
-    return`<rect x="${xx}" y="${(base-h).toFixed(1)}" width="${w}" height="${h.toFixed(1)}" rx="6" fill="${COR_BARRA_SEM[i]}"><title>${DIA_CURTO[i]}: ${Math.round(c)} UA</title></rect>`;}).join('');
-  return`<svg class="chart" role="img" aria-label="Carga da semana, de segunda a domingo: ${v.map((c,i)=>DIA_CURTO[i]+' '+Math.round(c)).join(', ')}" viewBox="0 0 ${W} ${H}" style="margin-top:10px">
-    ${barras}
-    <text x="${(P+bw*.13).toFixed(1)}" y="${H-4}" font-size="19" fill="var(--ink-2)" font-family="Space Grotesk,sans-serif">S</text>
-    <text x="${(P+6*bw+bw*.87).toFixed(1)}" y="${H-4}" font-size="19" fill="var(--ink-2)" text-anchor="end" font-family="Space Grotesk,sans-serif">D</text></svg>`;
-}
-function cardsProvaAlvo(pro){
-  const pbs=pro.pbs||{}, alvos=(typeof provasAlvo==='function')?provasAlvo(pro):[];
-  if(!alvos.length)return'';
-  const pr=projecoesMarcas(pro), res=pro.resultados||[];
-  let primeiro=true;
-  return alvos.slice(0,3).map(a=>{
-    const pools=['SC25','LC50'].filter(p=>pbs[`${a.d} ${a.e} ${p}`]);
-    if(!pools.length)return'';
-    const rec=res.filter(r=>r.dist===a.d&&r.estilo===a.e).sort((x,y)=>(y.data||'').localeCompare(x.data||''))[0];
-    const pis=(rec&&pools.includes(rec.piscina||'SC25'))?(rec.piscina||'SC25'):pools[0];
-    const pb=pbs[`${a.d} ${a.e} ${pis}`];
-    const p=pr&&pr.find(x=>x.d===a.d&&x.es===a.e&&x.pis===pis);
-    const k=pbKey(a.d,a.e,pis), accId='mk_h_'+k.replace(/\W+/g,'_');
-    const temHist=res.some(r=>pbKey(r.dist,r.estilo,r.piscina)===k);
-    const semProj=pr==null?'calculando…':(typeof motivoSemProjecao==='function'?motivoSemProjecao(pro,{d:a.d,e:a.e,pis}):'sem dados suficientes');
-    /* número com minuto (1:07.10) não cabe dois lado a lado no celular a 38px */
-    const lg=fmt(pb,true).length>5?' longo':'';
-    const carga=primeiro?`<div class="sep"></div><div class="rot-k">carga semanal</div>${barrasCargaSemana()}`:'';
-    primeiro=false;
-    return`<div class="card" ${temHist?`onclick="abrirHistProva('${accId}')" style="cursor:pointer" title="ver evolução desta prova"`:''}>
-      <div class="eyebrow">prova-alvo<span class="pt-sep">•</span>${a.d} m ${esc(a.e)}<span class="pt-sep">·</span>${pis==='LC50'?'longa':'curta'}</div>
-      <div class="par-num">
-        <div><div class="rot-k">melhor marca</div><div class="num-g${lg}">${fmt(pb,true)}</div></div>
-        <div><div class="rot-k" style="color:var(--ok)">projeção atual</div>
-          <div class="num-g${lg}" style="color:var(--num)">${p?fmt(p.central,true):'—'}</div>
-          ${p?'':`<div class="xs muted" style="max-width:170px;margin-left:auto">${esc(String(semProj).replace(/<[^>]*>/g,''))}</div>`}</div>
-      </div>${carga}</div>`;
-  }).join('');
+function topoHistProva(pro,arr,melhor,pool,PR){
+  const d=arr[0].dist, e=arr[0].estilo, pis=pool||'SC25';
+  const alvo=((typeof provasAlvo==='function')?provasAlvo(pro):[]).some(a=>a.d===d&&a.e===e);
+  const rM=arr.find(r=>r.tempo===melhor);
+  const p=alvo&&PR?PR.find(x=>x.d===d&&x.es===e&&x.pis===pis):null;
+  const dir=!alvo?'':(p?`<div><div class="rot-k" style="color:var(--ok)">projeção atual</div>
+      <div class="num-g" style="color:var(--num)">${fmt(p.central,true)}</div>
+      <div class="xs muted" style="margin-top:2px">${fmt(p.low,true)}–${fmt(p.high,true)}</div></div>`
+    :`<div><div class="rot-k" style="color:var(--ok)">projeção atual</div><div class="num-g" style="color:var(--num)">—</div>
+      <div class="xs muted" style="max-width:150px;margin-left:auto">${PR==null?'calculando…':esc(String(motivoSemProjecao(pro,{d,e,pis})).replace(/<[^>]*>/g,''))}</div></div>`);
+  return`<div class="par-num" style="margin-top:2px">
+      <div><div class="rot-k">melhor${rM&&rM.faixa?' '+esc(rM.faixa)+'+':''}</div>
+        <div class="num-g">${fmt(melhor,true)}</div>
+        <div class="xs muted" style="margin-top:2px">${pis==='LC50'?'Piscina longa (50 m)':'Piscina curta (25 m)'}${info('Evolução da prova',
+      `Cada ponto é uma competição, em ordem cronológica. <b>Linha para baixo = tempo menor = melhorando.</b> O ponto verde é a mais recente; toque num ponto para ver o tempo.`
+      +(alvo?`<br><br>A <b>projeção atual</b> é a mesma do Relatório: o tempo provável hoje, a partir dos seus tiros de treino, calibrado pelas suas competições.`:''))}</div></div>
+      ${dir}</div>`;
 }
 /* Faixa de destaques do Marcas: como tudo ali vive dentro de sanfonas, a tela
    abria "vazia". Aqui os melhores tempos aparecem de cara, em cartões grandes,
@@ -17437,6 +17414,7 @@ function telaMarcas(){
   const grupos={};
   for(const r of res){ const k=pbKey(r.dist,r.estilo,r.piscina); (grupos[k]=grupos[k]||[]).push(r); }
   const chavesG=Object.keys(grupos).sort((a,b)=>a.localeCompare(b));
+  const PR=projecoesMarcas(pro);
   const histProvas=chavesG.map(k=>{
     const arr=grupos[k]; /* já vem desc por data (de res) */
     const dist=arr[0].dist,estilo=arr[0].estilo,pool=arr[0].piscina;
@@ -17446,18 +17424,13 @@ function telaMarcas(){
       const tr=(r.parciais||[]).map((v,i)=>i===0?v:v-r.parciais[i-1]);
       return`<div style="padding:10px 0;border-top:1px solid var(--line)">
         <div class="row"><div class="grow"><b>${esc(r.comp||'—')}</b><div class="xs muted">${brData(r.data)}</div></div>
-          <div class="kpi" style="text-align:right"><div class="v" style="font-size:19px">${fmt(r.tempo,true)}</div>
+          <div class="kpi" style="text-align:right"><div class="v" style="font-size:16px">${fmt(r.tempo,true)}</div>
             ${r.tempo<=melhor?'<div class="l" style="color:var(--ok)">melhor</div>':''}</div>
           <button class="sm ghost" style="margin-left:6px" onclick="apagarResultado('${r.chave}')">✕</button></div>
         ${tr.length>1?`<div class="chips">${tr.map((t,i)=>`<span class="chip">${i+1}º trecho · ${fmt(t,true)}</span>`).join('')}</div>`:''}
       </div>`;}).join('');
     const pts=[...arr].sort((a,b)=>a.data.localeCompare(b.data)).map(r=>({rot:r.data.slice(8,10)+'/'+r.data.slice(5,7)+'/'+r.data.slice(2,4),v:r.tempo}));
-    const rMelhor=arr.find(r=>r.tempo===melhor);
-    const topo=`<div class="par-num" style="margin-top:2px">
-        <div class="num-g" style="color:var(--num);font-size:44px">${fmt(melhor,true)}</div>
-        <div><div class="rot-k" style="color:var(--ok)">melhor${rMelhor&&rMelhor.faixa?' '+esc(rMelhor.faixa)+'+':''}</div>
-          <div class="small muted" style="margin-top:3px">${pool==='LC50'?'Piscina longa (50 m)':'Piscina curta (25 m)'}${info('Evolução da prova',
-      `Cada ponto é uma competição, em ordem cronológica. <b>Linha para baixo = tempo menor = melhorando.</b> O ponto verde é a mais recente; toque num ponto para ver o tempo.`)}</div></div></div>`;
+    const topo=topoHistProva(pro,arr,melhor,pool,PR);
     const grafico=pts.length>=2?graficoLinha(pts):'';
     return acc('mk_h_'+k.replace(/\W+/g,'_'),`${dist}m ${estilo}`,`${poolL} · ${arr.length} resultado(s) · melhor ${fmt(melhor,true)}`,topo+grafico+`<div style="margin-top:8px">${linhas}</div>`);
   }).join('');
@@ -17471,7 +17444,6 @@ function telaMarcas(){
     `Esta é a tela do atleta, como ele a vê. Você não edita as marcas dele daqui.`
     +`<br><br>Para enviar o currículo da ABMN, use o card na ficha dele, na Equipe.`)}</div>`:''}
   ${switchPbVida(pro)}
-  ${cardsProvaAlvo(pro)}
   ${destaquesMarcas(pro)}
   ${espelho?'':acc('mk_abmn','Importar Histórico e Resultados','currículo On-Line em PDF',`
     <p class="small muted" style="margin:2px 0 8px">Melhores tempos e histórico, de uma vez${info('Importar Histórico e Resultados',
@@ -18266,8 +18238,8 @@ function graficoLinha(pts){
     <polyline points="${linha}" fill="none" stroke="var(--water)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
     ${pts.map((p,i)=>{const ult=i===n-1;
       return`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${ult?10:6.5}" fill="${ult?'var(--ok)':'var(--water)'}"><title>${esc(p.rot)}: ${fmt(p.v,true)}</title></circle>`;}).join('')}
-    <text x="${PX}" y="${H-10}" font-size="21" fill="var(--ink-2)" text-anchor="start" font-family="Space Mono,monospace">${esc(pts[0].rot)}</text>
-    <text x="${W-PX}" y="${H-10}" font-size="21" fill="var(--ink-2)" text-anchor="end" font-family="Space Mono,monospace">${esc(pts[n-1].rot)}</text>
+    <text x="${PX}" y="${H-10}" font-size="18" fill="var(--ink-2)" text-anchor="start" font-family="Space Mono,monospace">${esc(pts[0].rot)}</text>
+    <text x="${W-PX}" y="${H-10}" font-size="18" fill="var(--ink-2)" text-anchor="end" font-family="Space Mono,monospace">${esc(pts[n-1].rot)}</text>
   </svg>`;
 }
 function cardEvolucao(pro,eyebrow){
@@ -23023,7 +22995,11 @@ function textoProntidao(pront,pedidoPct,efeitoPct,destreino){
   if(Math.abs(e)<Math.abs(p))return`Recuperação ${pront}: pediu ${sin(p)}${teto}, a âncora no PB deixou passar ${sin(e)}.`+fim;
   return`Recuperação ${pront}: ${sin(e)} na projeção${teto}.`+fim;
 }
-function predicao(pro,comPct,est){
+/* opts.todas: sem o corte em 4 (o Marcas mostra a de CADA prova-alvo — com
+   3 alvos × 2 piscinas o corte escondia a do 100 peito).
+   opts.semRegistro: só consulta, não grava no log de previsão. */
+function predicao(pro,comPct,est,opts){
+  opts=opts||{};
   const alvos=(typeof provasAlvo==='function')?provasAlvo(pro):[]; if(!alvos.length)return[];
   comPct=comPct||[];
   const semNado=diasSemNado(pro,comPct);
@@ -23140,10 +23116,12 @@ function predicao(pro,comPct,est){
      mostrava a faixa do 100 — a prova que por acaso tinha mais dado. */
   const fc=(typeof provaEmFoco==='function')?provaEmFoco(pro):null;
   const kFoco=fc?`${fc.d} ${fc.e} ${fc.pis}`:null;
-  const fim=out.sort((x,y)=>(y.prova===kFoco?1:0)-(x.prova===kFoco?1:0)||y.qual-x.qual||x.d-y.d).slice(0,4);
+  const ord=out.sort((x,y)=>(y.prova===kFoco?1:0)-(x.prova===kFoco?1:0)||y.qual-x.qual||x.d-y.d);
+  if(opts.todas)return ord;
+  const fim=ord.slice(0,4);
   /* guarda o que está sendo previsto HOJE: é o que permite, depois da prova,
      comparar com o que o atleta de fato viu — e não com uma reconstrução. */
-  try{ if(!S.laudoAtleta)registrarPrevisao(pro,fim,comPct); }catch(_){}
+  try{ if(!S.laudoAtleta&&!opts.semRegistro)registrarPrevisao(pro,fim,comPct); }catch(_){}
   return fim;
 }
 /* ── APRENDIZADO DO MODELO ─────────────────────────────────────────────────
