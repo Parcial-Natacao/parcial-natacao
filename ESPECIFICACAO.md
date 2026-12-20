@@ -251,7 +251,7 @@ O restante do código não muda.
 
 ## 9. Dados de demonstração
 
-`semear()` cria a equipe **A3 Swim Team** com técnico, um atleta PRO, quatro
+`semear()` cria a equipe **Raia Azul Swim Team** com técnico, um atleta PRO, quatro
 atletas, seis treinos com tempos gerados de forma determinística, uma
 competição com balizamento e resultados, e catorze dias de dados de relógio.
 Contas e senhas estão em `DEMO.contas`. Remover antes do uso real.

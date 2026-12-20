@@ -4,7 +4,7 @@
 treino em que só um atleta teve os tempos lançados pelo técnico e o resto teve
 que lançar à mão.
 
-> Hoje o treino envolveu um broken. Cada atleta fez um broken diferente: Bruno
+> Hoje o treino envolveu um broken. Cada atleta fez um broken diferente: Lucas
 > fez 1×50 livre e 1×50 peito, Rafael fez 1×100 livre (dividido em 4×25) e
 > 1×50 livre, Alexandre fez 1×50 peito e 1×100 livre (4×25). Precisamos de uma
 > solução para o técnico poder lançar os tempos de todos os atletas.
@@ -72,7 +72,7 @@ atleta que fez 100 em vez de 50 é assunto do mecanismo C, abaixo, e é um
 problema separado que não vale resolver junto.
 
 **Prova:** item de 50 livre, Rafael com variante de 100 livre e tempo lançado →
-o esforço dele sai com `dist:100`, o %PB usa o PB de 100, e o de Bruno no mesmo
+o esforço dele sai com `dist:100`, o %PB usa o PB de 100, e o de Lucas no mesmo
 item continua saindo com `dist:50`.
 
 ### B — Tiro avulso do atleta
@@ -108,7 +108,7 @@ O que o formato pede é o inverso do que existe: **um item, todos os atletas**.
 ```
 BROKEN  ·  parte principal
 ┌──────────────────────────────────────────┐
-│ Bruno       50 livre   [ 24.06 ] [11.40] │
+│ Lucas       50 livre   [ 24.06 ] [11.40] │
 │ Rafael     100 livre ▾ [ 56.80 ] [ … ]   │
 │ Alexandre   50 peito ▾ [ 29.95 ] [14.33] │
 └──────────────────────────────────────────┘

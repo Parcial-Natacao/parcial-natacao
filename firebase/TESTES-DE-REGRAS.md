@@ -37,7 +37,7 @@ indexada por ele: `u_<email>`).
 | 12 | Técnico edita o índice | `update` · `/kv/eq_<slug>_tridx` | técnico aprovado da equipe | ✅ Allow |
 | 13 | Snapshot próprio | `update` · `/kv/eq_<slug>_perf_<seu-uid>` | você | ✅ Allow |
 | 14 | Snapshot alheio | `update` · `/kv/eq_<slug>_perf_<uid-DE-OUTRO>` | você (não técnico) | ❌ **Deny** |
-| 15 | Administração global | `get` e `update` · `/kv/pro_<uid-DE-OUTRO>` | `barbato.bruno@gmail.com` | ✅ Allow |
+| 15 | Administração global | `get` e `update` · `/kv/pro_<uid-DE-OUTRO>` | o e-mail do administrador | ✅ Allow |
 | 16 | Pendente não altera elenco | `update` · `/kv/eq_<slug>_users` | atleta pendente | ❌ **Deny** |
 | 17 | Usuário não troca de equipe aprovado | `update` · `/kv/u_<seu-email>` mantendo `aprovado:true` | o próprio | ❌ **Deny** |
 | 18 | Cadastro sem equipe | `create` · `/kv/u_<email-novo>` com `equipe:null` e `aprovado:false` | o próprio | ✅ Allow |

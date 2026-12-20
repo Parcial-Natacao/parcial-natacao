@@ -10,7 +10,7 @@ suplementos (estoque, previsão de fim, aviso, "tomou hoje?" no check-in, adesã
 repetição), calendário da saúde (medições em qualquer dia) e relatório para a consulta. A fase 4
 (notificação push) não foi feita, por decisão.
 
-**Reorganização (v2.25.2, pedido do Bruno ao usar):** não há calendário próprio da Saúde; consulta,
+**Reorganização (v2.25.2, pedido do Lucas ao usar):** não há calendário próprio da Saúde; consulta,
 marcador e exame aparecem no calendário dos Treinos (♡ no dia, bloco "Saúde" no dia aberto, e o
 dia de hoje já vem aberto). Seções só com o nome, nesta ordem: Check-in diário, Marcadores
 fisiológicos (eram "Medições do dia"), Índice de recuperação (era "Prontidão"), Medicamentos e
@@ -22,7 +22,7 @@ de tela fala em relógio/smartwatch, não em marca; o crédito da Garmin fica s�
 ⚠️ **Pendência que veio à tona:** a seção de exames, que já existia, mostra mensagens
 interpretativas para alguns marcadores ("possível anemia", "reserva de ferro baixa" — ver
 `MARC_LAB`). Isso contradiz o "registrar, não interpretar" da seção 3.3, e abrir a Saúde para
-todos aumenta o alcance. Não foi mexido: é decisão do Bruno se essas mensagens saem, ficam só no
+todos aumenta o alcance. Não foi mexido: é decisão do Lucas se essas mensagens saem, ficam só no
 PRO, ou viram "converse com o seu médico sobre este valor". O relatório para a consulta não
 as inclui.
 

@@ -132,8 +132,8 @@ o atleta; a do técnico é a mesma ideia com a lista inteira.
 ## 5. O que ainda não sabemos
 
 **Como casar nome do balizamento com atleta do app.** O balizamento traz
-"BRUNO  BARBATO" em caixa alta, sem acento e com espaço duplo; o cadastro traz
-"Bruno Barbato". Dá para normalizar, mas homônimo existe, e casar errado põe a
+"LUCAS  ANDRADE" em caixa alta, sem acento e com espaço duplo; o cadastro traz
+"Lucas Andrade". Dá para normalizar, mas homônimo existe, e casar errado põe a
 prova de um atleta na tela de outro. Provavelmente precisa de confirmação do
 técnico na primeira vez, e aí fica guardado pelo **registro CBDA**, que é único
 e está no arquivo.
@@ -155,7 +155,7 @@ O leitor do formato SGE foi escrito e validado contra a extração do **`pypdf`*
 que junta a linha inteira do inscrito:
 
 ```
-6 BRUNO  BARBATO 040167 1983 SEST SENAT/A3 00:31.5823
+6 LUCAS  ANDRADE 040167 1983 SEST SENAT/A3 00:31.5823
 ```
 
 O app não usa `pypdf`. Usa **pdf.js** (`pdfTextos`), que agrupa os pedaços de
@@ -164,7 +164,7 @@ texto por coordenada Y e reparte o mesmo inscrito em até quatro linhas:
 ```
  6
 040167   1983
-BRUNO   BARBATO   SEST SENAT/A3   00:31.58
+LUCAS   ANDRADE   SEST SENAT/A3   00:31.58
 ```
 
 E o cabeçalho da prova sai em outra ordem: `2 ª PROVA    50M LIVRE MASC.` em
@@ -341,8 +341,8 @@ raia, dia e tempo de inscrição corretos.
 S.elenco.find(x => x.nome.toLowerCase().startsWith(n.split(' ')[0]))
 ```
 
-Num balizamento com **BRUNO PAES MATOSO** e **BRUNO BARBATO**, os dois
-receberam o id do Bruno Barbato. Ele abria a competição e via cada prova duas
+Num balizamento com **LUCAS PIRES MOREIRA** e **LUCAS ANDRADE**, os dois
+receberam o id do Lucas Andrade. Ele abria a competição e via cada prova duas
 vezes — o sintoma leve. O grave é que `consolidarMinhasMarcas` filtrava por
 `i.atletaId === S.u.id`: o tempo de um iria para o Marcas do outro, e
 apareceria meses depois como um recorde pessoal que nunca aconteceu.
@@ -355,7 +355,7 @@ A regra agora:
 
 E o vínculo **não vale contra o nome**: `ehMeuInscrito` só aceita um
 `atletaId` gravado quando o nome do balizamento não o contradiz. É o que faz a
-prova do outro Bruno sumir da tela deste Bruno mesmo antes de qualquer conserto.
+prova do outro Lucas sumir da tela deste Lucas mesmo antes de qualquer conserto.
 
 **Os vínculos errados já estão gravados**, e reimportar o PDF não os conserta
 (o inscrito já existe e não é tocado). Então `revincularInscritos` roda uma vez
@@ -387,7 +387,7 @@ existem.
 O Marcas de um atleta vive em `pro_<uid>`, e a regra do Firestore exige
 `dono == request.auth.uid`. **O técnico não consegue escrever ali, por
 construção** — e é o que impede que um app desatualizado, ou um erro de
-vínculo como o do Bruno acima, despeje tempo de um atleta na ficha de outro.
+vínculo como o do Lucas acima, despeje tempo de um atleta na ficha de outro.
 
 O que existe é o caminho inverso: o atleta abre a competição da equipe e toca
 em **Consolidar meus tempos no Marcas**. Ele escreve no próprio documento, com
@@ -481,7 +481,7 @@ ADRIANA PITTA RONDON DE OLIVEIRA
   25m 19.10 · 50m 19.32
   +0.36 vs inscrição
 9ª · 4x50m livre — 1º percurso: *27.00* (25m 13.00)
-  A3 SWIM TEAM A — equipe 1:54.00
+  RAIA AZUL SWIM TEAM A — equipe 1:54.00
 ```
 
 Quem está no app tem telefone no cadastro e o link abre a conversa certa; para
@@ -707,7 +707,7 @@ ele vem logo antes do tempo, mas em alguns a ordem troca e a regra pegaria o
 nome do atleta — foi o que encheu a lista de clubes de gente. O arquivo inteiro
 resolve: clube é o que se repete, ou o que nunca aparece como nome de ninguém,
 nem como pedaço de um nome (`HENRIQUE CASTRO` saiu da linha de
-`PEDRO HENRIQUE CASTRO`, que quebrou em duas).
+`JOÃO VICTOR PINTO`, que quebrou em duas).
 
 `parseSGE` é o ponto único: o resto do app não precisa saber qual layout veio.
 
@@ -772,9 +772,9 @@ de comando.
 
 ## 24. O nome do cadastro é mais curto que o da federação (v2.19.39)
 
-Um atleta cadastrado como **"Alexandre Maluf"** não casava com
-**"ALEXANDRE MALUF BARCELOS"** do balizamento. A regra olhava primeiro nome +
-**último** sobrenome: `barcelos ≠ maluf`. Quem perdia era ele, que ficava sem
+Um atleta cadastrado como **"Carlos Moura"** não casava com
+**"CARLOS MOURA BARRETO"** do balizamento. A regra olhava primeiro nome +
+**último** sobrenome: `barreto ≠ moura`. Quem perdia era ele, que ficava sem
 vínculo, sem a etiqueta e sem ver a própria prova na tela.
 
 `nomesCompativeis(a,b)` agora diz que são a mesma pessoa quando:
@@ -786,9 +786,9 @@ vínculo, sem a etiqueta e sem ver a própria prova na tela.
 O caso 3 é o do Alexandre, e vale nos dois sentidos — o arquivo também pode vir
 mais curto que o cadastro.
 
-**O que continua não casando**, e o técnico concordou: "Rafael Cordeiro" (app)
+**O que continua não casando**, e o técnico concordou: "Rafael Siqueira" (app)
 e "RAFAEL MARTINEZ SOUZA" (balizamento). Primeiro nome igual e nada mais;
-`cordeiro` não aparece do outro lado. Nome de uma palavra também nunca casa, e
+`siqueira` não aparece do outro lado. Nome de uma palavra também nunca casa, e
 com **mais de um candidato compatível, nenhum** é escolhido — pôr o tempo na
 ficha de um irmão seria pior que deixar sem vínculo.
 
@@ -967,7 +967,7 @@ como "sem app".
 
 ## v2.22 — a competição em vistas, no desenho do Nataflow
 
-O Bruno trouxe o Nataflow como referência para a aba Competições: um link por
+O Lucas trouxe o Nataflow como referência para a aba Competições: um link por
 equipe com **Programação, Fichas, Dia da prova, Geral e Pontos**. Decisões dele
 em 13/12: quem anota é **auxiliar com conta na equipe** (as regras fechadas de
 23/11 continuam fechadas), e a competição deve ser **uma para todas as

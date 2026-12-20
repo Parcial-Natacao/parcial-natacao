@@ -139,7 +139,7 @@ describe('regras do PARCIAL', () => {
     await assertFails(updateDoc(kv(db, 'eq_a3_perf_UID_OUTRO'), { v: '{"pbs":{}}' }));
   });
 
-  test('15. Bruno lê e edita dados globais como administrador', async () => {
+  test('15. O administrador lê e edita dados globais como administrador', async () => {
     const db = banco('UID_ADMIN', ADMIN_EMAIL);
     await assertSucceeds(getDoc(kv(db, 'pro_UID_OUTRO')));
     await assertSucceeds(updateDoc(kv(db, 'pro_UID_OUTRO'), { v: '{"revisado":true}' }));

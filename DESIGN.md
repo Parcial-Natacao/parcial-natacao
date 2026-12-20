@@ -205,7 +205,7 @@ disputando a mesma linha. Sem logo, o ponto colorido continua fazendo o
 trabalho; a cor dele vem de `corEquipe(nome)`, que não mudou.
 
 **`alt=""`, de propósito.** O nome da equipe está escrito ao lado, em texto.
-Repetir "A3 Swim Team" no leitor de tela seria ouvir duas vezes a mesma
+Repetir "Raia Azul Swim Team" no leitor de tela seria ouvir duas vezes a mesma
 coisa: aqui a logo é decoração de uma informação que já foi dada.
 
 Fora do visual, duas coisas que o armazenamento impôs e que estão em
@@ -218,7 +218,7 @@ dentro.
 
 A primeira versão pôs o envio na tela **Equipe do técnico**, atrás de
 `ehGestor()`. Parecia o lugar óbvio e deixava de fora justamente quem pediu:
-a conta do Bruno tem perfil `pro` — atleta —, então `ehGestor()` é falso e
+a conta do Lucas tem perfil `pro` — atleta —, então `ehGestor()` é falso e
 ele não tem essa aba. O botão existia num lugar que a conta dele não alcança.
 
 Agora a logo tem dois caminhos, e os dois são legítimos: o técnico troca a da
@@ -241,7 +241,7 @@ Uma revisão das telas públicas apontou 12 itens. Antes de corrigir, cada um
 foi conferido na tela real: várias frases citadas pelo revisor nunca existiram
 no app, então o que valeu foi o problema de fundo, não a redação dele.
 
-**Decisões do Bruno**, que valem daqui em diante:
+**Decisões do Lucas**, que valem daqui em diante:
 
 - **WhatsApp**: opcional para atleta e PRO, obrigatório para técnico. A regra
   mora em `telefoneCadastroOk()`.

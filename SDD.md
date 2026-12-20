@@ -4,7 +4,7 @@
 quebrar, o que já foi decidido, o que precisa ser testado antes de cada merge,
 e o que está pendente de quem.
 
-Este arquivo é mantido por **todos que trabalham no projeto** — Bruno, Claude e
+Este arquivo é mantido por **todos que trabalham no projeto** — Lucas, Claude e
 ChatGPT. Quem muda o app atualiza este documento no mesmo commit.
 
 > **Por que ele existe.** Em 14/10/2026 um defeito gravou os dados de um atleta
@@ -118,7 +118,7 @@ provar que ainda vale.
 | Técnico de grupo exige convite aceito e credencial conferida separadamente pela administração | out/2026 | CREF digitado não comprova identidade; número de registro não comprova vínculo |
 | Atleta e PRO podem colar/montar treino próprio sem técnico | out/2026 | PRO não depende de prescrição do sistema nem de código |
 | Geração automática é para Atleta comum sem técnico ativo; versão do algoritmo depende de revisão profissional registrada | out/2026 | não interferir na prescrição do técnico; não presumir segurança clínica |
-| Gerador usa nível, capacidade declarada, tempo e piscina; nunca Saúde ou IA externa | out/2026 | escopo aprovado por Renato/Bruno; montagem não é diagnóstico ou avaliação individual |
+| Gerador usa nível, capacidade declarada, tempo e piscina; nunca Saúde ou IA externa | out/2026 | escopo aprovado por Renato/Lucas; montagem não é diagnóstico ou avaliação individual |
 | Convites individuais vinculados ao e-mail; transferência exige aceite; nome público não concede acesso | out/2026 | impedir tomada de grupo e autopromoção |
 | Compartilhamento novo de grupo é opt-in: tempos, duração, RPE e conclusão, sem Saúde bruta | out/2026 | ser responsável pelo espaço não dá direito a exames/VFC |
 | Administrador global lê o `pro_` de qualquer conta | — | permite suporte e recuperação; **declarado no guia**, não escondido |
@@ -188,7 +188,7 @@ Reencenar, no navegador, com banco simulado:
 
 ## 4. Pendências
 
-### 4.1 Com o Bruno
+### 4.1 Com o Lucas
 
 - [ ] **Revisão dos cálculos por profissional de ciência do esporte.** É a maior
       dívida em aberto, e não é técnica. Um piloto acompanhado começa a pagá-la.
@@ -299,7 +299,7 @@ Cada uma custou tempo de verdade.
 - **O treino chega colado do WhatsApp, com enfeite.** "🔹Aquecimento" não
   casava com `CABECA`, que começa com `^`: o treino virava um bloco só. Antes
   de mexer no parser, teste com texto REAL do usuário, não com exemplo limpo
-  — 51 dos 91 treinos do Bruno vinham assim e ninguém tinha percebido.
+  — 51 dos 91 treinos do Lucas vinham assim e ninguém tinha percebido.
 - **O pdf.js não entrega o PDF como o olho lê.** No Meet Program do HY-TEK,
   cada inscrito sai em DUAS linhas — equipe e tempo de inscrição acima,
   raia e nome abaixo — porque estão em alturas diferentes na página. Antes

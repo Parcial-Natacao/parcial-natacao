@@ -77,7 +77,7 @@ async function auth(email){
     await capture(ad,'desktop-cadastros.png');
     await ad.setViewportSize({width:390,height:844});
   });
-  await test('Bruno acessa grupo de outra pessoa sem tomar propriedade',async()=>{await ad.evaluate(()=>abrirMeusGrupos());await ad.evaluate(id=>abrirGrupo(id),gid);await ad.getByRole('button',{name:'Convidar atleta ou técnico',exact:true}).waitFor();assert.notEqual(await ad.evaluate(()=>S.grDetalhe.g.ownerUid),users.admin.localId);});
+  await test('O administrador acessa grupo de outra pessoa sem tomar propriedade',async()=>{await ad.evaluate(()=>abrirMeusGrupos());await ad.evaluate(id=>abrirGrupo(id),gid);await ad.getByRole('button',{name:'Convidar atleta ou técnico',exact:true}).waitFor();assert.notEqual(await ad.evaluate(()=>S.grDetalhe.g.ownerUid),users.admin.localId);});
   await test('responsável vê gestão mas não publicação de técnico',async()=>{await p.evaluate(id=>abrirGrupo(id),gid);await p.getByRole('button',{name:'Convidar atleta ou técnico',exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:'Enviar treino para o grupo',exact:true}).count(),0);});
   await capture(p,'mobile-grupo.png');
   let token;

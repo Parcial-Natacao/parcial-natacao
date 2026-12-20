@@ -9,7 +9,7 @@ web
 ## Users
 
 Nadadores por saúde/lazer (Atleta), nadadores competitivos (PRO), técnicos e
-responsáveis por grupos. Bruno é o administrador global configurado no projeto.
+responsáveis por grupos. O dono do projeto é o administrador global configurado no projeto.
 
 ## Product Purpose
 
