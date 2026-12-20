@@ -984,8 +984,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.21"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.21"></script>
+<script src="./persistencia-segura.js?v=v2.25.22"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.22"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -1006,7 +1006,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.21';
+const VER='v2.25.22';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -7043,8 +7043,9 @@ function sinaisDoMes(x){
       'Carga por semana '+(x.deltaCarga>=0?'+':'')+x.deltaCarga+'% em relação ao mês anterior.');
   if(x.acwr){
     const r=x.acwr.acwr;
-    add('acwr',r>1.5?'contra':(r<0.8?'neutro':'favor'),
-      'Agudo:crônico em '+r.toFixed(2)+(r>1.5?' — acima de 1,5':(r<0.8?' — abaixo de 0,8':' — dentro de 0,8 a 1,3'))+'.');
+    /* ⚠️ 1,3 a 1,5 dizia “dentro de 0,8 a 1,3” e contava a favor: era falso */
+    add('acwr',r>1.5?'contra':((r<0.8||r>1.3)?'neutro':'favor'),
+      'Agudo:crônico em '+r.toFixed(2)+(r>1.5?' — acima de 1,5':(r<0.8?' — abaixo de 0,8':(r>1.3?' — entre 1,3 e 1,5, zona de atenção':' — dentro de 0,8 a 1,3')))+'.');
   }
   if(x.hrv.delta!=null){
     /* se o mes teve dias marcados (viagem, doenca, alcool), a queda tem
@@ -7086,6 +7087,17 @@ function leituraDoMes(x,sinais){
     (sinais.some(s=>s.k==='vfc'&&s.estado==='contra')||!!(x.dor&&x.dor.dias>=3));
   if(dissociacao)
     return {nivel:'atencao',txt:'A carga subiu, o desempenho nos tiros caiu e o corpo deu sinal contrário no mesmo mês. É o conjunto que costuma preceder excesso de treino. <b>Com base no seu histórico, vale verificar a possibilidade de overtraining</b> e conversar com o seu técnico antes de subir a carga. Diagnóstico preciso é clínico; o app mostra o padrão, não conclui.'};
+  /* ⚠️ AGUDO:CRÔNICO ACIMA DE 1,5 É VETO, NÃO VOTO. Com 4 sinais a favor e
+     ele contra, o placar dizia “o mês comporta progredir a carga” — e o
+     próprio extrato marcava 1,67 como alerta duas linhas abaixo. Pico de carga
+     não se compensa com sono bom: o mês pode ter sido bom, a semana não. */
+  const acwrAlto=sinais.find(s=>s.k==='acwr'&&s.estado==='contra');
+  if(acwrAlto){
+    const r=x.acwr&&x.acwr.acwr!=null?x.acwr.acwr.toFixed(2).replace('.',','):null;
+    return {nivel:'atencao',txt:'A última semana pesou '+(r?'<b>'+r+'×</b>':'mais de 1,5×')+' a média das quatro anteriores. '+
+      (favor.length?'Mesmo com '+favor.length+' sinal(is) favorável(is) no mês, ':'')+
+      'não é hora de subir carga: segure até a relação voltar para perto de 1,3.'};
+  }
   if(contra.length>favor.length)
     return {nivel:'atencao',txt:contra.length+' sinal(is) pedindo cautela contra '+favor.length+' favorável(is). O mês não sugere aumentar carga.'};
   if(contra.length&&contra.length===favor.length)
@@ -10698,6 +10710,12 @@ teste('extrato','o veredito do mês cobre o caso mais comum de todos',a=>{
   /* os ramos que já existiam continuam valendo */
   a.eq(leituraDoMes(base,[f('a'),f('b'),f('c')]).nivel,'ok','três favoráveis e nenhum contra');
   a.eq(leituraDoMes(base,[c('a'),c('b'),f('c')]).nivel,'atencao','mais contrários pede cautela');
+  /* agudo:crônico acima de 1,5 veta o “pode progredir”, por mais votos que haja */
+  const rv=leituraDoMes(Object.assign({},base,{acwr:{acwr:1.67}}),[f('carga'),c('acwr'),f('vfc'),f('sono'),f('pct')]);
+  a.eq(rv.nivel,'atencao','4 a favor e o ACWR contra: atenção');
+  a.ok(!/progredir/.test(rv.txt)&&/1,67/.test(rv.txt),'não manda progredir e diz o número');
+  const s13=sinaisDoMes({acwr:{acwr:1.4},hrv:{},sono:{}}).find(s=>s.k==='acwr');
+  a.ok(s13.estado!=='favor'&&!/0,8 a 1,3/.test(s13.txt),'1,4 não é “dentro de 0,8 a 1,3”');
   a.eq(leituraDoMes(base,[c('a'),f('b')]).nivel,'dividido','empate é empate');
   /* e insuficiência passa a significar o que a palavra diz */
   r=leituraDoMes(base,[]);
