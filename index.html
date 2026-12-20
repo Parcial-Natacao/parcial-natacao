@@ -881,6 +881,22 @@ svg.chart{width:100%;height:auto;display:block}
   svg,.grid3{break-inside:avoid}   /* tabela longa PODE partir: quem não parte é a linha (tr) */
   details:not([open])>*:not(summary){display:block!important}
   details summary{display:none!important}
+  /* ⚠️ A FICHA DO INDICADOR É EXCEÇÃO (v2.25.21). O summary dela É o nome e o
+     valor ("Índice de recuperação 87"); escondido, o PDF saía com tabelas de
+     Período/Fonte/Limitação sem dizer de qual número elas falavam. */
+  details.ficha>summary{display:block!important;break-after:avoid;page-break-after:avoid}
+  .ficha{break-inside:avoid;page-break-inside:avoid}
+  .ficha-seta,.acc-chev,.report-details>summary::after,.exames-cons>summary::after,details.recolhe>summary::after{display:none!important}
+  /* a barrinha de destaque do card é de tela: no papel ela caía em cima da
+     primeira letra ("|RESUMO", "|7.1") porque o card perde o recuo */
+  .card::before,.card:not([data-dom])::before{display:none!important}
+  /* gráfico no papel tem tamanho de gráfico, não de página inteira */
+  svg.chart{max-width:520px;margin-left:auto;margin-right:auto}
+  /* título + gráfico da evolução andam juntos; título de seção e a frase
+     que o explica também */
+  .evo-serie{break-inside:avoid;page-break-inside:avoid}
+  .doc-lead{break-inside:avoid;page-break-inside:avoid}
+  h2,h3,.eyebrow,.doc-h,.acc-h{break-after:avoid;page-break-after:avoid}
   /* P3-A — o resumo executivo ocupa a folha 1 e fecha nela */
   .pagina-um{break-after:page;page-break-after:always}
   .pagina-um .doc-sec{margin-top:10px}
@@ -968,8 +984,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.20"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.20"></script>
+<script src="./persistencia-segura.js?v=v2.25.21"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.21"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -990,7 +1006,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.20';
+const VER='v2.25.21';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -6603,7 +6619,7 @@ function abrirDiaExtrato(ym,data){
     ${linhas.map(t=>`<div class="small" style="margin:6px 0">${t}</div>`).join('')}
     ${tiros.length?'<div class="sep"></div><div class="eyebrow">tiros medidos</div>'
       +tiros.map(t=>`<div class="row xs" style="padding:5px 0;border-top:1px solid var(--line)">
-         <span class="grow">${t.dist}m ${esc(t.estilo||'')} <span class="muted">${t.pis==='LC50'?'50m':'25m'}</span></span>
+         <span class="grow">${t.dist}m ${esc(t.estilo||'')} <span class="muted">${t.pis==='LC50'?'LC50':'SC25'}</span></span>
          <b style="margin-right:8px">${fmt(t.tempo,true)}</b>
          <span style="width:44px;text-align:right">${t.pct!=null?'<b>'+t.pct.toFixed(0)+'%</b>':'—'}</span></div>`).join('')
       :'<div class="xs muted" style="margin-top:8px">Nenhum tiro medido neste dia.</div>'}
@@ -6614,6 +6630,14 @@ function limitesMes(ym){
   const Y=+String(ym).slice(0,4), M=+String(ym).slice(5,7);
   const dias=new Date(Y,M,0).getDate();
   return {ini:ym+'-01',fim:ym+'-'+String(dias).padStart(2,'0'),dias,semanas:dias/7};
+}
+/* ⚠️ CARGA POR SEMANA DO MÊS EM CURSO SÓ CONTA OS DIAS QUE JÁ PASSARAM
+   (v2.25.21). Dividir 20 dias de dezembro pelas 4,4 semanas do mês inteiro
+   derrubava a carga/semana e inventava um "-73% contra o mês anterior". */
+function limitesCarga(ym){
+  const L=limitesMes(ym), h=hoje();
+  if(h>=L.ini&&h<L.fim){ const d=+h.slice(8,10); return {...L,fim:h,dias:d,semanas:d/7}; }
+  return L;
 }
 function mesAnterior(ym){
   const Y=+String(ym).slice(0,4), M=+String(ym).slice(5,7);
@@ -6659,8 +6683,9 @@ async function extratoMes(ym){
     return {sem:w,n:t.length,pct:mediaPct(t)};
   }).filter(x=>x.n);
 
-  const carga=cargaTotal(L.dias,L.fim), cargaAnt=cargaTotal(LA.dias,LA.fim);
-  const porSemana_=c=>c?Math.round((c.totalAjust||c.total)/(L.dias/7)):null;
+  const LC=limitesCarga(ym);
+  const carga=cargaTotal(LC.dias,LC.fim), cargaAnt=cargaTotal(LA.dias,LA.fim);
+  const porSemana_=c=>c?Math.round((c.totalAjust||c.total)/(LC.dias/7)):null;
   const cargaSem=porSemana_(carga);
   const porSemAnt=cargaAnt?Math.round((cargaAnt.totalAjust||cargaAnt.total)/(LA.dias/7)):null;
   const deltaCarga=(cargaSem!=null&&porSemAnt)?Math.round((cargaSem-porSemAnt)/porSemAnt*100):null;
@@ -6712,7 +6737,7 @@ async function serieMeses(ym,n){
   const esf=await esforcosLongos();
   const out=[]; let cur=ym;
   for(let i=0;i<n;i++){
-    const L=limitesMes(cur);
+    const L=limitesCarga(cur);
     const t=tirosDoMes(pro,esf,cur);
     const c=cargaTotal(L.dias,L.fim);
     out.unshift({ym:cur,n:t.length,pct:mediaPct(t),
@@ -6755,7 +6780,7 @@ function graficoMeses(serie){
     (MESES[+m.ym.slice(5,7)-1]||'').slice(0,3)+'</text>').join('');
   const fracos=s.filter(m=>m.cobertura!=null&&m.cobertura<EXTRATO_COBERTURA_MIN).length;
   const semTiro=s.filter(m=>!m.n).length;
-  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;margin-top:8px">'+
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:520px;height:auto;margin-top:8px;display:block">'+
       barras+linha+pontos+rot+'</svg>'+
     '<div class="xs muted" style="margin-top:2px">'+
       '<span style="color:var(--water)">▇</span> carga por semana (UA) · '+
@@ -6849,12 +6874,14 @@ function graficoSemanas(x){
   const pts=(x.porSemana||[]).filter(s=>s.pct!=null).map(s=>({rot:'S'+s.sem,v:s.pct}));
   if(pts.length<2)return '<div class="xs muted" style="margin-top:6px">Menos de duas semanas com tiros medidos — sem linha para traçar.</div>';
   const vs=pts.map(p=>p.v), mn=Math.min.apply(null,vs), mx=Math.max.apply(null,vs);
-  const faixa=(mx-mn)||1, W=280, H=70;
-  const px=(i)=>pts.length>1?(i*(W-20)/(pts.length-1))+10:W/2;
-  const py=(v)=>H-10-((v-mn)/faixa)*(H-24);
+  const faixa=(mx-mn)||1, W=280, H=84;
+  const px=(i)=>pts.length>1?(i*(W-28)/(pts.length-1))+14:W/2;
+  /* o ponto mais baixo fica 22 px acima do rótulo S1/S2: antes o último
+     ponto caía em cima do "S3" */
+  const py=(v)=>H-22-((v-mn)/faixa)*(H-34);
   const d=pts.map((p,i)=>(i?'L':'M')+px(i).toFixed(1)+' '+py(p.v).toFixed(1)).join(' ');
   const sobe=pts[pts.length-1].v>=pts[0].v;
-  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;margin-top:8px">'+
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:520px;height:auto;margin-top:8px;display:block">'+
     '<path d="'+d+'" fill="none" stroke="'+(sobe?'var(--ok)':'var(--clock)')+'" stroke-width="2.5" stroke-linejoin="round"/>'+
     pts.map((p,i)=>'<circle cx="'+px(i).toFixed(1)+'" cy="'+py(p.v).toFixed(1)+'" r="3.5" fill="'+(sobe?'var(--ok)':'var(--clock)')+'"/>').join('')+
     pts.map((p,i)=>'<text x="'+px(i).toFixed(1)+'" y="'+(H-1)+'" font-size="9" text-anchor="middle" fill="currentColor" opacity=".55">'+p.rot+'</text>').join('')+
@@ -6906,7 +6933,7 @@ function cardExtrato(ym){
   const t=x.tiros||[];
   const linhaTiro=e=>'<div class="row xs" style="padding:4px 0;border-top:1px solid var(--line)">'+
     '<span class="muted" style="width:44px">'+brCurta(e.data)+'</span>'+
-    '<span class="grow">'+e.dist+'m '+esc(e.estilo||'')+' <span class="muted">'+(e.pis==='LC50'?'50m':'25m')+'</span></span>'+
+    '<span class="grow">'+e.dist+'m '+esc(e.estilo||'')+' <span class="muted">'+(e.pis==='LC50'?'LC50':'SC25')+'</span></span>'+
     '<b style="margin-right:8px">'+fmt(e.tempo,true)+'</b>'+
     '<span style="width:46px;text-align:right">'+(e.pct!=null?'<b>'+e.pct.toFixed(0)+'%</b>':'—')+'</span></div>';
   return '<div class="card" id="extrato-'+ym+'" style="margin-bottom:10px">'+
@@ -6928,8 +6955,9 @@ function cardExtrato(ym){
     (sinais.length?'<div class="sep"></div><div class="eyebrow">sinais do mês</div>'+sinais.map(linhaSinal).join(''):'')+
     (t.length?'<div class="sep"></div>'+acc('ex_t_'+ym,'Todos os tiros do mês',t.length+' tiro(s)',t.map(linhaTiro).join('')):'')+
     (function(){const sr=(S.extratoSerie||{})[ym];
-      return sr?'<div class="sep"></div><div class="eyebrow">os últimos 12 meses</div>'+graficoMeses(sr):'';})()+
-    '<div class="xs muted" style="margin-top:10px">Descritivo'+info('O que o extrato é',
+      const nM=sr?sr.filter(m=>m.n||m.cargaSem).length:0;
+      return sr?'<div class="sep"></div><div class="eyebrow">'+(nM>=12?'os últimos 12 meses':nM>=3?'os últimos '+nM+' meses com registro':'a linha dos meses')+'</div>'+graficoMeses(sr):'';})()+
+    '<div class="xs muted noprint" style="margin-top:10px">Descritivo'+info('O que o extrato é',
       'Ele <b>descreve</b> e aponta padrões a partir dos seus dados — não recomenda nem prescreve.'
       +'<br><br>Decisão de carga é sua e do seu técnico.')+'</div>'+
     '<div class="row noprint" style="margin-top:12px;gap:8px">'+
@@ -18552,7 +18580,7 @@ function graficoLinha(pts){
     <polyline points="${linha}" fill="none" stroke="var(--water)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
     ${P.map((q,i)=>{const ult=i===n-1, r=rot[i];
       return`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${q.r}" fill="${ult?'var(--ok)':'var(--water)'}"><title>${esc(pts[i].rot)}: ${q.txt}</title></circle>
-      ${r?`<text x="${r.cx.toFixed(1)}" y="${(r.cy+r.fs*0.36).toFixed(1)}" font-size="${r.fs}" fill="${ult?'var(--ok)':'var(--ink)'}" text-anchor="middle" font-family="Space Mono,monospace">${q.txt}</text>`:''}`;}).join('')}
+      ${r?`<text x="${r.cx.toFixed(1)}" y="${(r.cy+r.fs*0.36).toFixed(1)}" font-size="${r.fs}" fill="${ult?'var(--ok)':'var(--ink)'}" text-anchor="middle" font-family="Space Mono,monospace" stroke="var(--card)" stroke-width="6" paint-order="stroke" stroke-linejoin="round">${q.txt}</text>`:''}`;}).join('')}
     <text x="${PX}" y="${yData}" font-size="${fsData}" fill="var(--ink-2)" text-anchor="start" font-family="Space Mono,monospace">${esc(pts[0].rot)}</text>
     <text x="${W-PX}" y="${yData}" font-size="${fsData}" fill="var(--ink-2)" text-anchor="end" font-family="Space Mono,monospace">${esc(pts[n-1].rot)}</text>
   </svg>`;
@@ -18571,7 +18599,7 @@ function cardEvolucao(pro,eyebrow){
       const dias=(e.pts[n-1]&&e.pts[0])?null:null;
       const limite=n>=5?null:(n<=2?`${n} provas — é a diferença entre dois pontos, não uma tendência`
                                   :`${n} provas — direção preliminar, sensível a uma prova atípica`);
-      return`<div style="margin-top:14px">
+      return`<div class="evo-serie" style="margin-top:14px">
       <div class="row"><b>${e.prova} <span class="xs muted">${e.piscina}</span></b><div class="grow"></div>
         <span class="small" style="font-weight:700;color:${e.melhora?'var(--ok)':'var(--clock)'}">${e.melhora?'▼ melhorou':'▲ piorou'} ${fmt(Math.abs(e.delta),true)}</span></div>
       <div class="xs muted" style="margin-top:2px">n = ${n} competição(ões)${limite?` · <b>${limite}</b>`:' · amostra suficiente para falar em tendência'}</div>
@@ -22884,8 +22912,12 @@ function baselinesResumo(pro,comPct){
        diz agora a grandeza, e o rodapé do cartão traz a fórmula. */
     ['Velocidade (%PB)','%',1, (comPct||[]).map(e=>({data:e.data,v:e.pct})),0]
   ];
-  return spec.map(([nome,un,sinal,pts,dec])=>{const bl=baselineSerie(pts,28,nome==='%PB'?5:3);
-    return bl?{nome,un,sinal,dec,atual:bl.atual,base:bl.base,lo:bl.lo,hi:bl.hi,
+  /* ⚠️ "atual" É MÉDIA DOS ÚLTIMOS k REGISTROS, NÃO O DE HOJE — e agora a tela
+     diz isso. A VFC aparecia 45.3 aqui e 37 no índice de recuperação, no mesmo
+     PDF: 45.3 era a média de 37, 47 e 52. E o k de 5 da velocidade se perdeu
+     quando o nome virou "Velocidade (%PB)" — a comparação era com '%PB'. */
+  return spec.map(([nome,un,sinal,pts,dec])=>{const k=/%PB/.test(nome)?5:3, bl=baselineSerie(pts,28,k);
+    return bl?{nome,un,sinal,dec,k,atual:bl.atual,base:bl.base,lo:bl.lo,hi:bl.hi,
       status:bl.status,desvio:bl.desvio,n:bl.n,ultimo:bl.ultimo}:null}).filter(Boolean);
 }
 function cardBaseline(pro,comPct){
@@ -22907,7 +22939,7 @@ function cardBaseline(pro,comPct){
         <span class="tag ${!fora?'o':(fav?'w':'r')}" style="${!fora?'':`background:${cor};border-color:${cor};color:var(--sobre-acento)`}">${rot}</span>
       </div>
       <div class="xs muted" style="margin-top:3px">
-        base 28d <b class="t">${num(r.base,r)}</b> · faixa habitual <b class="t">${r.lo.toFixed(r.dec)}–${num(r.hi,r)}</b>
+        média dos últimos ${Math.min(r.k||3,r.n||r.k||3)} registros · base 28d <b class="t">${num(r.base,r)}</b> · faixa habitual <b class="t">${r.lo.toFixed(r.dec)}–${num(r.hi,r)}</b>
         · variação <b class="t" style="color:${cor}">${d>=0?'+':''}${d.toFixed(0)}%</b>
         <span style="opacity:.75">(${r.n} medida(s))</span></div>
     </div>`;}).join('');
@@ -23452,7 +23484,10 @@ function predicao(pro,comPct,est,opts){
   const kFoco=fc?`${fc.d} ${fc.e} ${fc.pis}`:null;
   const ord=out.sort((x,y)=>(y.prova===kFoco?1:0)-(x.prova===kFoco?1:0)||y.qual-x.qual||x.d-y.d);
   if(opts.todas)return ord;
-  const fim=ord.slice(0,4);
+  /* ⚠️ 8, não 4 (v2.25.21): 3 provas-alvo × 2 piscinas = 6 projeções, e o corte
+     em 4 tirava o 100 peito do relatório inteiro — a tabela de provas-alvo
+     ficava sem ele enquanto o "aprendizado do modelo" falava dele. */
+  const fim=ord.slice(0,8);
   /* guarda o que está sendo previsto HOJE: é o que permite, depois da prova,
      comparar com o que o atleta de fato viu — e não com uma reconstrução. */
   try{ if(!S.laudoAtleta&&!opts.semRegistro)registrarPrevisao(pro,fim,comPct); }catch(_){}
@@ -23571,7 +23606,7 @@ function cardProntidaoComp(pro,motor,comPct){
      Ele estava depois do bloco das inscrições, que é condicional: quando não
      havia inscrição, a bolinha caía sozinha numa linha própria embaixo dos
      botões, sem nada a que se referir. Mora no RÓTULO, que sempre existe. */
-  const seletor=ops.length>1?`<div class="field" style="margin:10px 0 0"><label>Prova em foco${info('Ordem das provas',
+  const seletor=ops.length>1?`<div class="field noprint" style="margin:10px 0 0"><label>Prova em foco${info('Ordem das provas',
       `<b>Suas provas-alvo</b> de Marcas primeiro, depois as da <b>piscina da próxima competição</b>, depois as mais próximas na agenda.`
       +`<br><br>Para mudar a prioridade, edite as provas-alvo em <b>Marcas</b>.`)}</label>
     <div class="opt">${ops.slice(0,6).map(o=>`<button class="${chaveProva(o)===chaveProva(ref)?'on':''}" onclick="escolherProvaPC('${chaveProva(o)}')">
@@ -24413,7 +24448,7 @@ function laudoConsolidado(pro,diag,comPct,brk,sem){
 function cabecalhoRelatorio(pro,motor){
   const nome=nomeLaudo();
   const preds=motor.predicoes||[];
-  const pl=p=>{const q=p.prova.split(' ');return `${q[0]}m ${q[1]} · ${q[2]==='LC50'?'50m':'25m'}`;};
+  const pl=p=>{const q=p.prova.split(' ');return `${q[0]}m ${q[1]} · ${q[2]}`;};
   const linhas=preds.map(p=>`<tr><td><b>${pl(p)}</b></td><td class="n">${fmt(p.pb,true)}</td><td class="n" style="font-weight:700">${fmt(p.low,true)}–${fmt(p.high,true)}</td></tr>`).join('');
   /* O nome e a data saíram daqui: viraram a primeira linha do cartão-chefe, que
      é onde a identificação faz sentido. Aqui ficou só o que é conteúdo — PB
@@ -24605,7 +24640,7 @@ function cardKPIs(pro,motor,sem){
   return`<div class="kpis">
     ${/* a FAIXA inteira, nunca só a ponta rápida: mostrar 31.50 de uma projeção
           de 31.50–33.32 é prometer o melhor caso como se fosse a previsão */''}
-    ${tile(p?`${fmt(p.low,true)}<br>–${fmt(p.high,true)}`:'—', p?`projeção ${p.prova.split(' ')[0]}m`:'sem prova-alvo', '', p?'c-provas':null, !!p)}
+    ${tile(p?`${fmt(p.low,true)}–${fmt(p.high,true)}`:'—', p?`projeção ${p.prova.split(' ')[0]}m ${p.prova.split(' ')[1]} ${p.prova.split(' ')[2]}`:'sem prova-alvo', '', p?'c-provas':null, !!p)}
     ${tile(a!=null?a.toFixed(2):'—','fadiga / fitness',corAC,'c-fadiga')}
     ${tile(pg?pg.score:'—','recuperação',corPr,'c-prontidao')}
   </div>`;
@@ -24717,12 +24752,14 @@ function cardPlanoAcao(pro,motor,diag,comPct){
   const foco=diag.foco||[];
   const treinos=foco.filter(f=>!/competi/i.test(f.txt)).sort((a,b)=>(a.t==='warn'?0:a.t===''?1:2)-(b.t==='warn'?0:b.t===''?1:2));
   const ev=evolucaoProvas(pro);
-  const evoluiu=[...new Set(ev.filter(x=>x.melhora).map(x=>x.prova))], regr=[...new Set(ev.filter(x=>!x.melhora).map(x=>x.prova))];
+  /* com a PISCINA: "100m peito" saía em "em queda" (LC50) e "em evolução"
+     (SC25) ao mesmo tempo, parecendo contradição */
+  const evoluiu=[...new Set(ev.filter(x=>x.melhora).map(x=>x.prova+' '+x.piscina))], regr=[...new Set(ev.filter(x=>!x.melhora).map(x=>x.prova+' '+x.piscina))];
   const comp=[];
   if(regr.length)comp.push({t:'warn',txt:`Performance competitiva em queda nas últimas provas: <b>${regr.join(', ')}</b>. <i>Avaliação pelo técnico.</i>`});
   if(evoluiu.length)comp.push({t:'ok',txt:`Performance competitiva em evolução: <b>${evoluiu.join(', ')}</b>.`});
   const pred=motor.predicaoFoco;
-  if(pred){const q=pred.prova.split(' ');const nm=`${q[0]}m ${q[1]} · ${q[2]==='LC50'?'50m':'25m'}`;
+  if(pred){const q=pred.prova.split(' ');const nm=`${q[0]}m ${q[1]} · ${q[2]}`;
     comp.push({t:'',txt:`Projeção de hoje para <b>${nm}</b>: <b>${fmt(pred.low,true)}–${fmt(pred.high,true)}</b> (seu PB ${fmt(pred.pb,true)}). Encurtar essa diferença passa por sustentar o ritmo nos metros finais e chegar descansado à prova.`});}
   const ri=recomendaIntensidade(motor);
   /* "Plano de ação" soava como prescrição — e o app não prescreve treino, essa
@@ -24947,7 +24984,8 @@ function telaRelatorio(){
         suspeita:['warn','<b>Suspeita.</b> A gordura% do aparelho é implausível e não há água corporal para refazer a conta — o número exibido vem de tabela por idade/sexo, não de uma medição sua. <b>Não entra em nenhum score</b>, nem no radar, nem na projeção.']}[c.status]||['',''];
       return`<div class="note ${rot[0]}" style="margin-top:8px">${rot[1]}${c.motivo?` <span class="xs muted">(${esc(c.motivo)})</span>`:''}</div>`;})()}
     ${(function(b){const marc=BIO_M.filter(([k])=>b[k]!=null);const tm=tmbDe(b),imc=imcDe(b);
-      return`${marc.length?`<table style="margin-top:6px"><tbody>${marc.map(([k,nome,un])=>`<tr><td>${nome}</td><td class="n" style="text-align:right;font-weight:700">${b[k]} <span class="xs muted">${un}</span></td></tr>`).join('')}</tbody></table>`:''}
+      const susp=(typeof bioSuspeita==='function')&&bioSuspeita(b);
+      return`${marc.length?`<table style="margin-top:6px"><tbody>${marc.map(([k,nome,un])=>`<tr><td>${nome}</td><td class="n" style="text-align:right;font-weight:700">${b[k]} <span class="xs muted">${un}</span>${k==='gordura'&&susp?' <span class="xs" style="color:var(--clock);font-weight:600">implausível · ver estimativa</span>':''}</td></tr>`).join('')}</tbody></table>`:''}
       ${(tm!=null||imc!=null)?`<div class="note" style="margin-top:8px">${imc!=null?`IMC <b>${imc}</b>. `:''}${tm!=null?`TMB estimada: <b>${tm} kcal/dia</b>.`:''} <span class="xs muted">estimativa por composição corporal</span></div>`:''}
       ${flagsBio(b).map(f=>`<div class="note ${f.t}" style="margin-top:8px">${f.txt}</div>`).join('')}`;
     })([...pro.bioimp].sort((a,b)=>b.data.localeCompare(a.data))[0])}</div>`:''}
@@ -25152,7 +25190,15 @@ function enviarParaImpressao(corpo,titulo){
     .m360-sair button.ir{background:var(--acao-fundo,#0E6E8C);color:#fff;
       border-color:var(--acao-fundo,#0E6E8C)}
     #m360-dica{font-size:12.5px;color:var(--ink-2,#5A6169);flex-basis:100%}
-    @media print{body{padding:14mm 12mm}.m360-sair{display:none!important}}</style>`;
+    .m360-pag{width:100%;border-collapse:collapse;border:0;margin:0}
+    .m360-pag>thead>tr>td,.m360-pag>tfoot>tr>td,.m360-pag>tbody>tr>td{padding:0;border:0;text-align:left;font-size:inherit}
+    .m360-esp-topo,.m360-esp-pe{height:0}
+    .m360-pag>tbody>tr>td>*:last-child{break-after:auto!important;page-break-after:auto!important}
+    @media print{body{padding:0 12mm}.m360-sair{display:none!important}
+      .m360-esp-topo{height:12mm}.m360-esp-pe{height:16mm}
+      /* o rodapé é fixo e ignora o padding do corpo: sem isto ele encostava
+         na borda do papel */
+      .doc-rodape{left:12mm!important;right:12mm!important;bottom:6mm!important}}</style>`;
   /* A barra só existe na janela de verdade. No caminho alternativo (iframe de
      0x0, quando o popup é bloqueado) não há nada para ver nem para fechar. */
   const barra='<div class="m360-sair">'
@@ -25197,14 +25243,24 @@ function enviarParaImpressao(corpo,titulo){
     +'}catch(e){bar.style.display="";b.disabled=false;d.textContent="Não consegui gerar o PDF: "+(e&&e.message||e)+". Tente de novo.";}}'
     +'window.addEventListener("load",function(){if(m360Celular()){var b=document.getElementById("m360-ir");if(b)b.textContent="Gerar PDF";}});'
     +'</scr'+'ipt>';
-  const script=scriptPdf+'<scr'+'ipt>'
+  const scriptNum='<scr'+'ipt>var SEL_NUM='+JSON.stringify(SEL_NUM)+';'+ajustarNumeros.toString()
+    +';window.addEventListener("load",function(){try{ajustarNumeros(document)}catch(e){}});</scr'+'ipt>';
+  const script=scriptNum+scriptPdf+'<scr'+'ipt>'
     +'function m360Sair(){try{window.close();}catch(e){}'
     +'setTimeout(function(){var d=document.getElementById("m360-dica");'
     +'if(d)d.textContent="O navegador não deixou fechar daqui. Use o voltar do aparelho.";},700);}'
     +'window.onload=function(){if(m360Celular())return;setTimeout(function(){try{window.focus();window.print();}catch(e){}},500);};'
     +'window.onafterprint=function(){setTimeout(function(){try{window.close();}catch(e){}},300);};'
     +'</scr'+'ipt>';
-  const doc='<!doctype html><html lang="pt-BR"><head>'+cabeca+'</head><body>'+barra+'<div id="m360-corpo">'+corpo+'</div>'+script+'</body></html>';
+  /* ⚠️ MARGEM DE VERDADE EM TODA FOLHA (v2.25.21). Com @page{margin:0} (que é
+     o que some com o cabeçalho "about:blank" do navegador) e só padding no
+     corpo, a margem existia na PRIMEIRA folha; nas outras o texto ia até a
+     borda e a última linha sumia embaixo do rodapé fixo. Uma tabela cujo
+     thead e tfoot são só espaço resolve: o navegador repete os dois em cada
+     folha impressa, e o rodapé fixo cai dentro do espaço do tfoot. */
+  const pag='<table class="m360-pag" role="presentation"><thead><tr><td><div class="m360-esp-topo"></div></td></tr></thead>'
+    +'<tfoot><tr><td><div class="m360-esp-pe"></div></td></tr></tfoot><tbody><tr><td>'+corpo+'</td></tr></tbody></table>';
+  const doc='<!doctype html><html lang="pt-BR"><head>'+cabeca+'</head><body>'+barra+'<div id="m360-corpo">'+pag+'</div>'+script+'</body></html>';
   let w=null; try{ w=window.open('','_blank'); }catch(e){}
   if(w&&w.document){ w.document.open(); w.document.write(doc); w.document.close(); return; }
   /* fallback: iframe oculto (popup bloqueado — comum em PWA no celular) */
