@@ -968,8 +968,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.19"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.19"></script>
+<script src="./persistencia-segura.js?v=v2.25.20"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.20"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -990,7 +990,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.19';
+const VER='v2.25.20';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -25117,7 +25117,7 @@ function enviarParaImpressao(corpo,titulo){
   /* A janela de impressão nasce em about:blank, onde "./logo-m360-*.png" não
      resolve — a logo sairia quebrada no PDF. O <base> amarra os caminhos
      relativos ao endereço de onde o app está servido. */
-  const base=`<base href="${location.href.replace(/[^/]*$/,'')}">`;
+  const base=`<base href="${location.href.replace(/[^/]*$/,'')}">`+[...document.querySelectorAll('link[href*="fonts.googleapis"]')].map(l=>l.outerHTML).join('');
   /* ⚠️ TRÊS COISAS QUE SÓ APARECEM NO PAPEL, E TODAS SAEM ERRADAS SEM ISTO.
 
      1. O NAVEGADOR NÃO IMPRIME FUNDO. Por padrão o Chrome descarta `background`
@@ -25157,16 +25157,54 @@ function enviarParaImpressao(corpo,titulo){
      0x0, quando o popup é bloqueado) não há nada para ver nem para fechar. */
   const barra='<div class="m360-sair">'
     +'<button type="button" aria-label="Fechar" onclick="m360Sair()">✕</button>'
-    +'<button type="button" class="ir" onclick="window.print()">Imprimir / salvar PDF</button>'
+    +'<button type="button" class="ir" id="m360-ir" onclick="m360Pdf()">Imprimir / salvar PDF</button>'
     +'<span id="m360-dica"></span></div>';
-  const script='<scr'+'ipt>'
+  /* ⚠️ PDF DE VERDADE NO CELULAR (v2.25.19). Num app instalado no iPhone,
+     window.print() não faz nada — o botão "Imprimir / salvar PDF" morria em
+     silêncio. Onde o aparelho sabe compartilhar arquivo (iPhone e Android),
+     o app agora MONTA o PDF ali mesmo: html2canvas fotografa a página,
+     jsPDF a corta em folhas A4 (cortando em faixa branca, nunca no meio de
+     uma linha) e o aparelho abre o "compartilhar" com o arquivo.
+     As duas bibliotecas vêm do cdnjs, que a CSP já libera, com integridade
+     (SRI) fixada: se o arquivo mudar no servidor, o navegador recusa.
+     Só carregam quando alguém gera o PDF; o app não pesa nada a mais.
+     O compartilhar precisa de um toque "fresco" — o iOS recusa se a geração
+     demorou — então o PDF pronto vira um segundo botão, "Compartilhar PDF".
+     No computador segue o diálogo de impressão de sempre. */
+  const PDF_LIBS={h2c:['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA=='],
+    jspdf:['https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js','sha512-plOdviVmws4Y3JAvbnpfKb2hVxKM1lCwsi3vmElYRj+tiDLffZ4FVUj5a8vyKJ9pIgl8JCAHEJ4D1iUKBecswg==']};
+  const nomeArq=String(nome).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w\- ]+/g,'').replace(/\s+/g,' ').trim().slice(0,80)||'Meros360';
+  const scriptPdf='<scr'+'ipt>'
+    +'var M360_LIBS='+JSON.stringify(PDF_LIBS)+',M360_NOME='+JSON.stringify(nomeArq)+';'
+    +'function m360Lib(x){return new Promise(function(ok,er){var s=document.createElement("script");s.src=x[0];s.integrity=x[1];s.crossOrigin="anonymous";s.onload=ok;s.onerror=function(){er(new Error("sem internet para gerar o PDF"))};document.head.appendChild(s);});}'
+    +'function m360Celular(){try{return !!(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[new File(["x"],"x.pdf",{type:"application/pdf"})]}));}catch(e){return false;}}'
+    +'function m360Branca(ctx,w,y){var d=ctx.getImageData(0,y,w,1).data;for(var i=0;i<d.length;i+=16){if(d[i]<235||d[i+1]<235||d[i+2]<235)return false;}return true;}'
+    +'async function m360Pdf(){var d=document.getElementById("m360-dica"),b=document.getElementById("m360-ir"),bar=document.querySelector(".m360-sair");'
+    +'if(window.M360_ARQ){try{await navigator.share({files:[window.M360_ARQ],title:M360_NOME});}catch(e){if(!e||e.name!=="AbortError")d.textContent="O aparelho não abriu o compartilhar: "+(e&&e.message||e);}return;}'
+    +'if(!m360Celular()){window.print();return;}'
+    +'try{b.disabled=true;d.textContent="Gerando o PDF…";'
+    +'if(!window.html2canvas)await m360Lib(M360_LIBS.h2c);if(!window.jspdf)await m360Lib(M360_LIBS.jspdf);'
+    +'try{await document.fonts.ready;}catch(e){}var alvo=document.getElementById("m360-corpo");bar.style.display="none";'
+    +'var wAnt=alvo.style.width;alvo.style.width="760px";document.body.style.minWidth="790px";'
+    +'var c=await html2canvas(alvo,{scale:2,backgroundColor:"#ffffff",useCORS:true,windowWidth:800,width:760});'
+    +'alvo.style.width=wAnt;document.body.style.minWidth="";bar.style.display="";'
+    +'var ctx=c.getContext("2d"),pdf=new jspdf.jsPDF({unit:"mm",format:"a4"}),M=8,larg=210-2*M,pxmm=c.width/larg,alt=Math.floor((297-2*M)*pxmm),y=0,p=0;'
+    +'while(y<c.height){var fim=Math.min(c.height,y+alt);if(fim<c.height){var k=fim;while(k>y+alt*0.6&&!m360Branca(ctx,c.width,k))k-=2;if(k>y+alt*0.6)fim=k;}'
+    +'var h=fim-y,f=document.createElement("canvas");f.width=c.width;f.height=h;f.getContext("2d").fillStyle="#fff";f.getContext("2d").fillRect(0,0,c.width,h);f.getContext("2d").drawImage(c,0,y,c.width,h,0,0,c.width,h);'
+    +'if(p)pdf.addPage();pdf.addImage(f.toDataURL("image/jpeg",0.9),"JPEG",M,M,larg,h/pxmm);y=fim;p++;}'
+    +'window.M360_ARQ=new File([pdf.output("blob")],M360_NOME+".pdf",{type:"application/pdf"});'
+    +'b.disabled=false;b.textContent="Compartilhar PDF";d.textContent="PDF pronto ("+p+" folha"+(p>1?"s":"")+"). Toque em Compartilhar PDF para enviar ou salvar.";'
+    +'}catch(e){bar.style.display="";b.disabled=false;d.textContent="Não consegui gerar o PDF: "+(e&&e.message||e)+". Tente de novo.";}}'
+    +'window.addEventListener("load",function(){if(m360Celular()){var b=document.getElementById("m360-ir");if(b)b.textContent="Gerar PDF";}});'
+    +'</scr'+'ipt>';
+  const script=scriptPdf+'<scr'+'ipt>'
     +'function m360Sair(){try{window.close();}catch(e){}'
     +'setTimeout(function(){var d=document.getElementById("m360-dica");'
     +'if(d)d.textContent="O navegador não deixou fechar daqui. Use o voltar do aparelho.";},700);}'
-    +'window.onload=function(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},500);};'
+    +'window.onload=function(){if(m360Celular())return;setTimeout(function(){try{window.focus();window.print();}catch(e){}},500);};'
     +'window.onafterprint=function(){setTimeout(function(){try{window.close();}catch(e){}},300);};'
     +'</scr'+'ipt>';
-  const doc='<!doctype html><html lang="pt-BR"><head>'+cabeca+'</head><body>'+barra+corpo+script+'</body></html>';
+  const doc='<!doctype html><html lang="pt-BR"><head>'+cabeca+'</head><body>'+barra+'<div id="m360-corpo">'+corpo+'</div>'+script+'</body></html>';
   let w=null; try{ w=window.open('','_blank'); }catch(e){}
   if(w&&w.document){ w.document.open(); w.document.write(doc); w.document.close(); return; }
   /* fallback: iframe oculto (popup bloqueado — comum em PWA no celular) */
