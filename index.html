@@ -984,8 +984,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.25"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.25"></script>
+<script src="./persistencia-segura.js?v=v2.25.26"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.26"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -1006,7 +1006,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.25';
+const VER='v2.25.26';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -24984,7 +24984,7 @@ function telaRelatorio(){
     <div class="grid3" style="margin-top:8px">
       <div class="kpi"><div class="v">${int.length}</div><div class="l">tiros em intensidade</div></div>
       <div class="kpi"><div class="v">${(ESF.reduce((t,e)=>t+e.dist,0)/1000).toFixed(1)}k</div><div class="l">metros cronometrados</div></div>
-      <div class="kpi"><div class="v">${comPct.length?(comPct.reduce((t,e)=>t+e.pct,0)/comPct.length).toFixed(0)+'%':'—'}</div><div class="l">%PB médio</div></div>
+      ${/* era o %PB médio dos 120 dias: uma terceira velocidade, de outra janela */''}<div class="kpi"><div class="v">${new Set(int.map(e=>e.data)).size}</div><div class="l">dias com tiro</div></div>
     </div>
   </div>
   ${brk.length?`<div class="card"><div class="eyebrow">custo do segundo 25</div>
