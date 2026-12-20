@@ -984,8 +984,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.23"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.23"></script>
+<script src="./persistencia-segura.js?v=v2.25.24"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.24"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -1006,7 +1006,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.23';
+const VER='v2.25.24';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -7207,7 +7207,7 @@ const _tiro=(k,dist,t,pis,p1)=>({data:_dAtras(k),pis:pis||'SC25',dist,estilo:'pe
   tempo:parseTempo(t),p1:p1?parseTempo(p1):null,forte:true,vol:dist*4});
 const _comPct=(pro,arr)=>arr.map(e=>({...e,pct:pctTiro(pro,e)})).filter(e=>e.pct);
 function _atleta(extra){
-  S.u={id:'A1',nome:'Teste',email:'barbato.bruno@gmail.com',equipe:'t',equipeNome:'T',
+  S.u={id:'A1',nome:'Teste',email:ADMIN_EMAILS[0],equipe:'t',equipeNome:'T',
     perfil:'pro',esporte:'Natação',aprovado:true,nascimento:'1984-03-10'};
   S.tridx=[];S.cidx=[];_compFut={};S.provaPC=null;SESSOES=[];VOLDIA={};
   S.pro=Object.assign({pbs:{},alvos:[],garmin:[],exames:[],bioimp:[],seco:[],resultados:[]},extra||{});
@@ -8447,7 +8447,7 @@ teste('liberação','atleta independente não vira pendente',a=>{
    de uma segunda rotina era ela esquecer a Saúde ou as cópias diárias — por
    isso o primeiro teste é justamente esse. */
 teste('exclusão admin','apaga tudo que é da pessoa, não só o cadastro',async a=>{
-  _atleta(); S.u.email='barbato.bruno@gmail.com';
+  _atleta(); S.u.email=ADMIN_EMAILS[0];
   const apagadas=[]; const _ap=window.apagarChave,_an=window.apagarAnexo,_set=DB.set,_get=DB.get;
   window.apagarChave=async k=>{apagadas.push(k)};
   window.apagarAnexo=async()=>{};
@@ -8466,7 +8466,7 @@ teste('exclusão admin','recusa na equipe não impede apagar os dados da pessoa'
   /* `eq_<id>_users` é update, e até a v195 o administrador não escrevia em
      documento de equipe. O cadastro TEM que sair mesmo assim, e a sobra
      precisa ser nomeada — não anunciada como sucesso. */
-  _atleta(); S.u.email='barbato.bruno@gmail.com';
+  _atleta(); S.u.email=ADMIN_EMAILS[0];
   const apagadas=[]; const _ap=window.apagarChave,_an=window.apagarAnexo,_set=DB.set,_get=DB.get;
   window.apagarChave=async k=>{apagadas.push(k)};
   window.apagarAnexo=async()=>{};
@@ -8480,14 +8480,14 @@ teste('exclusão admin','recusa na equipe não impede apagar os dados da pessoa'
     a.ok(r.falhas.some(x=>x.rot==='equipe: lista de membros'),'a sobra é identificada');
   } finally { window.apagarChave=_ap; window.apagarAnexo=_an; DB.set=_set; DB.get=_get; }});
 teste('exclusão admin','o X não aparece na própria conta',a=>{
-  _atleta(); S.u.email='barbato.bruno@gmail.com';
+  _atleta(); S.u.email=ADMIN_EMAILS[0];
   const _sh=window.sheet; let html='';
   window.sheet=h=>{html=h};
   try{
     S.equipesDevList=[];
-    S.adminUsuarios=[{email:'barbato.bruno@gmail.com',nome:'Bruno',perfil:'pro'},
+    S.adminUsuarios=[{email:ADMIN_EMAILS[0],nome:'Bruno',perfil:'pro'},
                      {email:'outro@x.com',nome:'Outro',perfil:'pro'}];
-    abrirAdminUsuario('barbato.bruno@gmail.com');
+    abrirAdminUsuario(ADMIN_EMAILS[0]);
     a.ok(!/apagarUsuarioAdmin/.test(html),'na minha própria conta não há X');
     a.ok(/você/.test(html),'e a folha diz que sou eu');
     abrirAdminUsuario('outro@x.com');
@@ -9341,7 +9341,7 @@ teste('email','os erros de digitação mais comuns',a=>{
   a.eq(emailSugerido('x@outlok.com'),'x@outlook.com','outlook');
 });
 teste('email','domínio próprio, longe de todos, passa intacto',a=>{
-  a.eq(emailSugerido('bruno@focoengenharia.com.br'),null,'domínio da empresa');
+  a.eq(emailSugerido('joao@construtoraexemplo.com.br'),null,'domínio da empresa');
   a.eq(emailSugerido('aluno@ufms.br'),null,'universidade');
   a.eq(emailSugerido('x@a3swim.com'),null,'equipe');
 });
@@ -25129,15 +25129,16 @@ function graficoBarras(arr,crescerBom){
    do próprio navegador funciona no telefone. */
 const SECOES_REL=['rel_proj','rel_cap','rel_carga','rel_corpo'];
 function abrirImpressao(){
-  sheet(`<h2>Imprimir relatório</h2>
-    <div class="small muted">Duas versões, para públicos diferentes.</div>
-    <button class="primary full" style="margin-top:14px;text-align:left" onclick="imprimirRelatorio('pagina1')">
-      Uma folha<div class="xs" style="font-weight:400;opacity:.8">Só o resumo executivo: o quadro de indicadores, com período, fonte, nº de observações e limitações — tudo aberto. É o que se lê em pé na beira da piscina.</div></button>
-    <button class="ghost full" style="margin-top:10px;text-align:left" onclick="imprimirRelatorio('enxuto')">
-      Resumo<div class="xs" style="font-weight:400">A folha 1 mais os indicadores e tendências. Sem o material de auditoria.</div></button>
-    <button class="ghost full" style="margin-top:10px;text-align:left" onclick="imprimirRelatorio('completo')">
-      Completo<div class="xs" style="font-weight:400">Os três níveis, com as quatro seções de detalhamento abertas — é a versão auditável.</div></button>
-    <button class="ghost full" style="margin-top:12px" onclick="fecharSheet()">Cancelar</button>`);
+  /* nome à esquerda, o que traz à direita: escolhe-se pelo nome, confirma-se
+     pelo conteúdo, sem parágrafo para ler na beira da piscina */
+  const op=(modo,nome,dsc)=>`<button class="ghost full" style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:16px 18px;background:var(--water-soft,rgba(19,122,110,.08));border-color:transparent" onclick="imprimirRelatorio('${modo}')">
+      <b style="color:var(--ok);font-size:1.08em">${nome}</b><span class="small" style="text-align:right">${dsc}</span></button>`;
+  sheet(`<h2>Relatório de performance</h2>
+    <div class="small muted">Três formatos para compartilhar em PDF</div>
+    ${op('pagina1','Síntese','Indicadores essenciais')}
+    ${op('enxuto','Resumido','Marcas e tendências')}
+    ${op('completo','Completo','Análise e metodologia')}
+    <button class="ghost full" style="margin-top:14px" onclick="fecharSheet()">Cancelar</button>`);
 }
 /* As seções recolhíveis não existem no DOM quando estão fechadas: imprimir sem
    abri-las sairia com o relatório pela metade. Abrimos, clonamos e devolvemos o
