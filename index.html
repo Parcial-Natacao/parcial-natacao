@@ -984,8 +984,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.22"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.22"></script>
+<script src="./persistencia-segura.js?v=v2.25.23"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.23"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -1006,7 +1006,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.22';
+const VER='v2.25.23';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -4536,6 +4536,23 @@ function pbDe(dados,dist,estilo,pis){
     return b*(dist/50)*1.06}
   return null;
 }
+/* ⚠️ TIRO A 122% DO PB. Sem PB de 25 peito em Marcas, o app estima um a partir
+   do 50 (× 0,465), e um tiro 22% mais rápido que isso foi parar no relatório
+   como “forma específica” e puxou a projeção. Treino não sai 10% acima do
+   melhor tempo: acima disso é tempo digitado errado, palmar/nadadeira ou PB
+   estimado fora da realidade. O tiro continua no treino; só não entra em conta. */
+const PCT_TIRO_MAX=110;
+function pctTiro(dados,e){
+  const pb=e&&e.tempo?pbDe(dados,e.dist,e.estilo,e.pis):null;
+  if(!pb)return null;
+  const p=pb/e.tempo*100;
+  return p>PCT_TIRO_MAX?null:p;
+}
+/* PB que o atleta não cadastrou e o app deduziu de outra distância */
+function pbEstimado(dados,dist,estilo){
+  const p=(dados&&dados.pbs)||{};
+  return !Object.keys(p).some(k=>{const[d,e]=k.split(' ');return +d===dist&&e===estilo});
+}
 /* Zonas por %PB (velocidade relativa ao seu melhor tempo — é o que o app mede).
    Aproxima as zonas aeróbias A1/A2/A3 (base→ritmo→potência) e o ritmo de prova.
    Os cortes de %PB podem ser calibrados. */
@@ -6658,7 +6675,7 @@ async function esforcosLongos(){
 function tirosDoMes(pro,esf,ym){
   const L=limitesMes(ym);
   return (esf||[]).filter(e=>e.data>=L.ini&&e.data<=L.fim&&e.tempo)
-    .map(e=>{const pb=pbDe(pro,e.dist,e.estilo,e.pis); return Object.assign({},e,{pct:pb?pb/e.tempo*100:null});})
+    .map(e=>Object.assign({},e,{pct:pctTiro(pro,e)}))
     .sort((a,b)=>a.data.localeCompare(b.data));
 }
 function mediaPct(arr){
@@ -7188,8 +7205,7 @@ const _dAtras=k=>{const d=new Date();d.setDate(d.getDate()-k);return isoDia(d)};
 const _daqui=k=>{const d=new Date();d.setDate(d.getDate()+k);return isoDia(d)};
 const _tiro=(k,dist,t,pis,p1)=>({data:_dAtras(k),pis:pis||'SC25',dist,estilo:'peito',tags:[],
   tempo:parseTempo(t),p1:p1?parseTempo(p1):null,forte:true,vol:dist*4});
-const _comPct=(pro,arr)=>arr.map(e=>{const pb=pbDe(pro,e.dist,e.estilo,e.pis);
-  return{...e,pct:pb?pb/e.tempo*100:null}}).filter(e=>e.pct);
+const _comPct=(pro,arr)=>arr.map(e=>({...e,pct:pctTiro(pro,e)})).filter(e=>e.pct);
 function _atleta(extra){
   S.u={id:'A1',nome:'Teste',email:'barbato.bruno@gmail.com',equipe:'t',equipeNome:'T',
     perfil:'pro',esporte:'Natação',aprovado:true,nascimento:'1984-03-10'};
@@ -11050,6 +11066,12 @@ teste('competição','as abas de ano cobrem o que existe e o ano corrente',a=>{
     a.ok(/S\.compAno='2026'/.test(html),'cada aba troca o ano');
     a.ok(/\bsel\b[^>]*>2027/.test(html),'e a ativa vem marcada');
   } finally { S.compAno=bk; }
+});
+teste('marcas','tiro acima de 110% do PB fica fora das contas',a=>{
+  const pro={pbs:{'50 peito SC25':40}};               /* 25 estimado: 18,6 s */
+  a.eq(pctTiro(pro,{dist:25,estilo:'peito',tempo:15.2}),null,'15,2 s seria 122%: fora');
+  a.quase(pctTiro(pro,{dist:25,estilo:'peito',tempo:19}),97.9,0.1,'19 s entra normal');
+  a.ok(pbEstimado(pro,25,'peito')&&!pbEstimado(pro,50,'peito'),'sabe quando o PB foi deduzido');
 });
 teste('relatório','o foco fala do presente com número do presente',a=>{
   /* ⚠️ ERAM TRÊS PORCENTAGENS NO MESMO RELATÓRIO. 82% aqui, 87% na leitura de
@@ -17640,7 +17662,7 @@ function projecoesMarcas(pro){
   if(!ESF||typeof predicao!=='function')return null;
   try{
     const int=ESF.filter(e=>!['pernada','técnica','braçada','filipina'].some(t=>(e.tags||[]).includes(t)));
-    const comPct=int.map(e=>{const pb=pbDe(pro,e.dist,e.estilo,e.pis);return{...e,pct:pb?pb/e.tempo*100:null}}).filter(e=>e.pct);
+    const comPct=int.map(e=>({...e,pct:pctTiro(pro,e)})).filter(e=>e.pct);
     const est=estadoPerformance(pro,comPct,volumePorSemana());
     return predicao(pro,comPct,est,{todas:true,semRegistro:true})||[];
   }catch(e){ console.warn('projeção no Marcas',e); return null; }
@@ -22018,8 +22040,8 @@ function cardForcaPerformance(pro,p){
   if(comF.length<2)return'';
   const esf=(ESF||[]).filter(e=>e.pct==null?false:true);
   /* %PB por metade do período, dos tiros fortes */
-  const pts=((typeof ESF!=='undefined'&&ESF)||[]).map(e=>{const pb=pbDe(pro,e.dist,e.estilo,e.pis);
-    return pb?{d:idade(e.data),pct:pb/e.tempo*100}:null}).filter(x=>x&&x.d>=0&&x.d<dias);
+  const pts=((typeof ESF!=='undefined'&&ESF)||[]).map(e=>{const pc=pctTiro(pro,e);
+    return pc?{d:idade(e.data),pct:pc}:null}).filter(x=>x&&x.d>=0&&x.d<dias);
   if(pts.length<6)return'';
   const meio=dias/2;
   const velha=pts.filter(x=>x.d>=meio), nova=pts.filter(x=>x.d<meio);
@@ -22238,7 +22260,7 @@ async function gerarLaudoIA(){
   try{
     const pro=S.pro||{}, esf=ESF||await coletarEsforcos({dias:120});
     const int=esf.filter(x=>!['pernada','técnica','braçada','filipina'].some(t=>x.tags.includes(t)));
-    const comPct=int.map(x=>{const pb=pbDe(pro,x.dist,x.estilo,x.pis);return{...x,pct:pb?pb/x.tempo*100:null}}).filter(x=>x.pct);
+    const comPct=int.map(x=>({...x,pct:pctTiro(pro,x)})).filter(x=>x.pct);
     const brk=int.filter(x=>x.p1!=null&&x.dist===50).map(x=>({...x,delta:x.tempo-2*x.p1}));
     const motor=motorPerformance(pro,comPct,volumePorSemana(),brk);
     const d=await chamarIA({acao:'laudo',dados:dadosParaLaudo(motor)});
@@ -22568,7 +22590,7 @@ function notaJanelas(tend,forma){
   if(!tend||!tend.curto)return'';
   const c=tend.curto;
   const longa=`A <b>tendência ${tend.dir}</b> vem do ${tend.janela}.`;
-  const curta=`A <b>leitura curta</b> compara os seus tiros dos <b>últimos 7 dias</b> (%PB médio ${c.atual}%, ${c.n} tiro${c.n>1?'s':''}) com os <b>21 dias anteriores</b> (${c.base}%): <b style="color:${c.dir==='↑'?'var(--ok)':c.dir==='↓'?'var(--clock)':'var(--ink-2)'}">${c.pct>=0?'+':''}${c.pct}%</b>.`;
+  const curta=`A <b>leitura curta</b> compara a velocidade dos seus tiros dos <b>últimos 7 dias</b> (${c.n} tiro${c.n>1?'s':''}) com a dos <b>21 dias anteriores</b>: <b style="color:${c.dir==='↑'?'var(--ok)':c.dir==='↓'?'var(--clock)':'var(--ink-2)'}">${c.pct>=0?'+':''}${c.pct}%</b>.`;
   if(forma==='linha'||!tend.divergencia)
     return`<div class="xs muted" style="margin-top:8px">${longa} ${curta} ${tend.divergencia
       ? 'As duas <b>divergem</b> — e podem estar as duas certas: são intervalos diferentes. Para decidir a semana vale a curta; para saber se a preparação funciona, a longa.'
@@ -22649,19 +22671,16 @@ function cardEstado(pro,comPct,sem){
   const corPr=e.pr?(e.pr.score>=75?'var(--ok)':e.pr.score<55?'var(--clock)':''):'';
   return`<div class="card"><div class="eyebrow">estado de performance${info('Estado de performance',
       `<b>Recuperação</b>: quão recuperado o seu corpo está hoje (VFC, FC de repouso, sono, carga).`
-      +`<br><br><b>Velocidade média</b>: média de %PB dos seus <b>últimos 15 tiros</b>, de todas as provas. É diferente do eixo <b>Velocidade</b> da assinatura de sprint, que usa só os <b>melhores 20%</b> dos tiros <b>das provas-alvo</b> — dois recortes do mesmo cálculo, por isso os números não batem.`
       +`<br><br><b>Tendência</b>: se vem melhorando ou caindo — é a única leitura que olha o <b>histórico inteiro</b> de competições, não a janela de análise.`
       +`<br><br>Estimativa de apoio; a confiança sobe conforme você acumula dados.`)}</div>
-    <div class="grid3" style="margin-top:8px">
+    <div class="grid3" style="margin-top:8px;grid-template-columns:repeat(2,minmax(0,1fr))">
       ${kpi(e.pr?e.pr.score:'—','recuperação',corPr)}
-      ${kpi(e.cap?e.cap.score+'%':'—','capacidade')}
       ${kpi(e.tend?e.tend.dir:'—','tendência (histórico)',e.tend?e.tend.cor:'')}
     </div>
     ${notaJanelas(e.tend,'linha')}
     ${e.pr&&e.pr.mot.length?`<div class="small" style="margin-top:10px"><b>Recuperação</b> — ${e.pr.mot.map(m=>`${m.txt} <b style="color:${m.c>=0?'var(--ok)':'var(--clock)'}">${m.c>=0?'+':''}${Math.round(m.c)}</b>`).join(' · ')}</div>`:''}
     ${(function(){const cf=(n,a,m)=>n>=a?{t:'alta',c:'var(--ok)'}:n>=m?{t:'média',c:''}:{t:'baixa',c:'var(--clock)'};
       const ps=[]; if(e.pr){const c=cf(e.pr.dias,14,7);ps.push(`Recuperação <b style="color:${c.c}">${c.t}</b> <span class="xs muted">(${e.pr.dias} dias de VFC/FC)</span>`);}
-      if(e.cap){const c=cf(e.cap.n,12,6);ps.push(`Capacidade <b style="color:${c.c}">${c.t}</b> <span class="xs muted">(${e.cap.n} tiros)</span>`);}
       if(e.tend){const base=Math.max(e.tend.nEv,e.tend.nPct>=8?2:e.tend.nPct>=4?1:0);const c=cf(base,3,1);ps.push(`Tendência <b style="color:${c.c}">${c.t}</b>`);}
       return ps.length?`<div class="small" style="margin-top:8px"><b>Confiança</b> — ${ps.join(' · ')}</div>`:'';})()}
     ${e.tend&&e.tend.txt?`<div class="xs muted" style="margin-top:8px">${e.tend.txt}.</div>`:''}
@@ -24282,7 +24301,7 @@ function prontidaoCompetitiva(pro,comPct,motor,d,e,pis){
   comps.push({id:'forma',rot:'Forma específica',
     score: fe?Math.round(Math.max(0,Math.min(100,(fe.efetivo-80)*5))):(fa?fa.score:null),
     estimada: !!fa,
-    txt: fe?(fe.naProva?`melhor tiro a ${fe.pct.toFixed(0)}% do PB (há ${fe.dias}d)`
+    txt: fe?(fe.naProva?`melhor tiro a ${fe.pct.toFixed(0)}% do PB${pbEstimado(pro,d,e)?` (PB de ${d}m estimado pelo 50m — cadastre o seu em Marcas)`:''} (há ${fe.dias}d)`
                        :`melhor tiro a ${fe.pct.toFixed(0)}% do PB em ${fe.dist}m (há ${fe.dias}d) — distância vizinha, entra descontada`)
             :(fa?fa.txt:`sem treino de natação nos últimos ${DIAS_SEM_NADO_PROJ} dias`)});
   const esp=especificidadeProva(comPct,d,e);
@@ -24596,12 +24615,10 @@ function paginaResumo(pro,motor,comPct){
         interpretacao:pr==null?null:(pr>=75?'acima da sua faixa habitual':pr>=55?'dentro da sua faixa habitual':'abaixo da sua faixa habitual'),
         limitacao:'descreve o estado do dia, não a capacidade de nadar a prova',
         porqueIndisponivel:'sem dados do relógio nem check-in no período'})
-      +fichaIndicador({nome:'Velocidade média',valor:cap==null?null:cap+'%',unidade:'% do seu PB',
-        periodo:'últimos 15 tiros',fonte:'tiros cronometrados no treino',atualizado:idade('tiros'),
-        n:e.cap?`${e.cap.n} tiro(s)`:null,
-        interpretacao:'velocidade relativa ao melhor tempo (PB ÷ tempo × 100): mais rápido dá percentual maior. Média de todas as provas — recorte diferente do eixo Velocidade do radar',
-        limitacao:'junta provas diferentes; não é leitura de uma prova específica',
-        porqueIndisponivel:'sem tiro com PB registrado na mesma prova'})
+      /* ⚠️ “VELOCIDADE MÉDIA” SAIU DAQUI. Eram três velocidades no mesmo
+         relatório (99% no radar, 66% aqui, 72% na leitura curta), cada uma de
+         uma janela. A média dos tiros continua na síntese e no foco; o pico,
+         no radar; a semana fala só em variação. */
       /* a fonte e o n SEGUEM a janela: sem competição com 2+ resultados, a
          tendência é calculada sobre os tiros, e dizer "n = 0 · fonte Marcas"
          ao lado de "30 tiros" é o relatório se contradizendo numa ficha. */
@@ -24906,7 +24923,7 @@ function telaRelatorio(){
   const pro=S.pro||proVazio();
   const tec=ESF.filter(e=>['pernada','técnica','braçada','filipina'].some(t=>e.tags.includes(t)));
   const int=ESF.filter(e=>!tec.includes(e));
-  const comPct=int.map(e=>{const pb=pbDe(pro,e.dist,e.estilo,e.pis);return{...e,pct:pb?pb/e.tempo*100:null}}).filter(e=>e.pct);
+  const comPct=int.map(e=>({...e,pct:pctTiro(pro,e)})).filter(e=>e.pct);
   const brk=int.filter(e=>e.p1!=null&&e.dist===50).map(e=>({...e,delta:e.tempo-2*e.p1}));
   const sem=volumePorSemana();
   const diag=diagnostico(comPct,brk,sem,pro);
@@ -25298,7 +25315,7 @@ async function compartilharRelatorio(){
   const e=ESF||await coletarEsforcos({dias:120});
   const tec=e.filter(x=>['pernada','técnica','braçada','filipina'].some(t=>x.tags.includes(t)));
   const int=e.filter(x=>!tec.includes(x));
-  const comPct=int.map(x=>{const pb=pbDe(pro,x.dist,x.estilo,x.pis);return{...x,pct:pb?pb/x.tempo*100:null}}).filter(x=>x.pct);
+  const comPct=int.map(x=>({...x,pct:pctTiro(pro,x)})).filter(x=>x.pct);
   const brk=int.filter(x=>x.p1!=null&&x.dist===50).map(x=>({...x,delta:x.tempo-2*x.p1}));
   const diag=diagnostico(comPct,brk,volumePorSemana(),pro);
   const semTags=s=>String(s).replace(/<[^>]+>/g,'');
