@@ -409,8 +409,12 @@ input[aria-invalid="true"],select[aria-invalid="true"]{border-color:var(--clock)
 .report-details>summary::-webkit-details-marker{display:none}
 .report-details>summary::after{content:'+';float:right;font-size:20px;line-height:1}
 .report-details[open]>summary::after{content:'−'}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+/* ⚠️ coluna de grade NÃO cresce com o conteúdo: é o que deixa o ajustarNumeros
+   perceber que o número não cabe (com 1fr puro, a coluna alargava e empurrava
+   as outras, e nada "estourava"). */
+.grid2>*,.grid3>*,.kpis>*,.kpi{min-width:0}
 .opt{display:flex;gap:8px;flex-wrap:wrap}
 .opt button{flex:1 1 auto;min-width:96px;font-size:14px;padding:11px 10px;overflow-wrap:anywhere}
 /* ── SELECIONADO NÃO É AÇÃO ───────────────────────────────────────────
@@ -492,7 +496,7 @@ button.primary .marca-garmin,.btnlink .marca-garmin{color:var(--sobre-acao)}
 .empty .big{font-family:var(--disp);font-size:22px;text-transform:uppercase;color:var(--ink);margin-bottom:6px}
 .bar{height:9px;background:var(--line);border-radius:5px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--water)}
-.kpi .v{font-family:var(--mono);font-weight:400;font-size:var(--t-num);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--num)}
+.kpi .v{white-space:nowrap;overflow:hidden;font-family:var(--mono);font-weight:400;font-size:var(--t-num);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--num)}
 .kpi .l{font-family:var(--disp);font-size:var(--t-num-rot);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-top:3px}
 /* ── Cartão do treino da vez ───────────────────────────────────────────────
    O fundo é feito em CSS, não com foto: o app é um arquivo só, e uma imagem
@@ -520,11 +524,11 @@ button.primary .marca-garmin,.btnlink .marca-garmin{color:var(--sobre-acao)}
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
   font-family:var(--body);font-weight:400;letter-spacing:0}
 /* os três números do topo do relatório */
-.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
 .kpi-t{display:block;padding:14px 6px;text-align:center;background:var(--card);border:1px solid var(--line);
   border-radius:var(--r-sm);min-height:0;font-family:var(--body);text-transform:none;letter-spacing:0}
 .kpi-t:disabled{opacity:1;cursor:default}
-.kpi-t .v{font-family:var(--mono);font-weight:400;font-size:21px;line-height:1.1;color:var(--num)}
+.kpi-t .v{white-space:nowrap;overflow:hidden;font-family:var(--mono);font-weight:400;font-size:21px;line-height:1.1;color:var(--num)}
 .kpi-t .v.mini{font-size:16px;line-height:1.3}   /* cabe a faixa inteira, nas duas linhas */
 .kpi-t .l{font-family:var(--disp);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-top:5px}
 /* ── O RELATÓRIO COMO DOCUMENTO ────────────────────────────────────────────
@@ -623,7 +627,7 @@ button.primary .marca-garmin,.btnlink .marca-garmin{color:var(--sobre-acao)}
 .tab-geral th,.tab-geral td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .tab-geral th{font-family:var(--disp);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);background:var(--card-2)}
 button.lnk{background:none;border:0;padding:0;margin:0;min-height:0;color:inherit;font:inherit;text-align:left;cursor:pointer;box-shadow:none}
-.big-pts{font-family:var(--disp);font-size:30px;font-weight:700;line-height:1.1}
+.big-pts{white-space:nowrap;overflow:hidden;font-family:var(--disp);font-size:30px;font-weight:700;line-height:1.1}
 .big-pts.sm{font-size:22px}
 .cp-c .tempo-uno{width:100%;padding:6px 4px!important;min-height:36px}
 /* ⚠️ O RÓTULO VAZIO NÃO PODE SER MAIOR QUE A CAIXA. “cent” a 16px transborda
@@ -682,14 +686,14 @@ button.lnk{background:none;border:0;padding:0;margin:0;min-height:0;color:inheri
 .pb-tile{flex:1 1 140px;min-width:132px;border-radius:12px;padding:11px 12px;
   background:var(--card-2);border:1px solid var(--line);transition:border-color .12s}
 .pb-tile .rot-k{font-size:11.5px}
-.pb-tile .t-num{font-family:var(--mono);font-size:21px;font-weight:400;letter-spacing:-.5px;color:var(--ink);
+.pb-tile .t-num{white-space:nowrap;overflow:hidden;font-family:var(--mono);font-size:21px;font-weight:400;letter-spacing:-.5px;color:var(--ink);
   margin:6px 0 3px;font-variant-numeric:tabular-nums;line-height:1}
 /* ⚠️ PEÇAS DO LAYOUT NOVO (telas de referência, v2.25.13).
    rot-k: rótulo de número (MELHOR MARCA, PROJEÇÃO ATUAL, CARGA SEMANAL).
    num-g: o número grande, em Space Mono REGULAR — negrito não, é o que deixa
    a tela leve. */
 .rot-k{font-family:var(--disp);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--rotulo)}
-.num-g{font-family:var(--mono);font-weight:400;font-size:27px;line-height:1.08;letter-spacing:-.02em;
+.num-g{white-space:nowrap;overflow:hidden;font-family:var(--mono);font-weight:400;font-size:27px;line-height:1.08;letter-spacing:-.02em;
   font-variant-numeric:tabular-nums;margin-top:4px;color:var(--ink)}
 .par-num{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:12px}
 .par-num>:last-child{text-align:right}
@@ -964,8 +968,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.18"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.18"></script>
+<script src="./persistencia-segura.js?v=v2.25.19"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.19"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -986,7 +990,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.18';
+const VER='v2.25.19';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -2469,6 +2473,13 @@ async function carregarDados(){
    if(eqDoc||!S.eq||S.eq.slug!==eq)S.eq=eqDoc;}
   await carregarLogoEquipe();
   S.tridx=[...(treinosFechadosAoAdmin()?[]:((await DB.get(kTrIdx(eq)))||[])),...pessoais].sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  /* ⚠️ A SEMANA SAI JÁ, EM PARALELO (v2.25.19). Ela era lida no fim da fila
+     — depois de competições, liberações, elenco e treino aberto — e um treino
+     por vez: a faixa "Esta semana" abria com os dias feitos ainda tracejados
+     e só pintava segundos depois. Agora começa logo que o índice chega e
+     redesenha sozinha quando termina. */
+  const _pSemana=carregarSemana(eq,ehGestor()?S.tridx:S.tridx.filter(t=>(t.para||[]).includes(S.u.id)))
+    .then(()=>{ if(!ehGestor())try{ render(); }catch(_){} }).catch(()=>{});
   /* ⚠️ OS DADOS DO PRÓPRIO ATLETA VÊM LOGO DEPOIS DOS TREINOS, NÃO NO FIM DA
      FILA. Eles eram lidos depois de equipe, logo, competições, liberações, do
      cadastro de cada colega UM POR UM, do treino aberto, da semana e das
@@ -2505,7 +2516,7 @@ async function carregarDados(){
      de volta pro primeiro da lista — era o que causava o "volta sozinho". */
   if(S.treino){const t2=await lerTreinoUsuario(S.treino.id); if(t2)S.treino=t2;}
   else if(meus[0])S.treino=await lerTreinoUsuario(meus[0].id);
-  await carregarSemana(eq,meus);
+  await _pSemana; await carregarSemana(eq,meus);   /* a segunda só lê o que faltar */
   if(temPro())await carregarCompFuturas(eq);
   /* ⚠️ COMPETIÇÃO NÃO SE ABRE SOZINHA. Aqui havia um `else` que carregava a
      PRIMEIRA competição do índice quando nenhuma estava aberta. Esta função roda
@@ -3825,10 +3836,45 @@ function sincronizarUrl(){
 }
 try{ window.addEventListener('hashchange',()=>{ if(S.u)return; const h=location.hash||'';
   if(h===urlDaVista())return; if(vistaDaUrl())render(); }); }catch(e){}
+/* ⚠️ NÚMERO EM DESTAQUE NUNCA QUEBRA NEM ESTOURA A CAIXA (v2.25.19).
+   A Space Mono é larga: "+0.4% / +0.4%" numa coluna de 1/3 da tela quebrava
+   em três linhas no relatório. Regra única para o app inteiro: todo número
+   de destaque (.kpi .v, .kpi-t .v, .num-g, .t-num, .big-pts) fica numa linha
+   só, e se não couber a fonte desce até caber (mínimo 12 px). Roda depois de
+   cada render; o PDF herda o tamanho, porque copia o estilo do elemento. */
+window.addEventListener('resize',()=>{ clearTimeout(window._ajN); window._ajN=setTimeout(()=>{ try{ajustarNumeros(document.getElementById('app'))}catch(_){} },150); });
+const SEL_NUM='.kpi .v,.kpi-t .v,.num-g,.pb-tile .t-num,.big-pts';
+function ajustarNumeros(raiz){
+  const els=(raiz||document).querySelectorAll(SEL_NUM);
+  for(const el of els){
+    /* volta ao tamanho do template antes de medir (resize pode ter folga) */
+    if(el.dataset.fs!=null){ el.style.fontSize=el.dataset.fs==='-'?'':el.dataset.fs; el.style.whiteSpace=''; el.style.lineHeight=''; }
+    if(!el.clientWidth||el.scrollWidth<=el.clientWidth+1)continue;
+    if(el.dataset.fs==null)el.dataset.fs=el.style.fontSize||'-';
+    let fs=parseFloat(getComputedStyle(el).fontSize)||16, n=0;
+    while(el.scrollWidth>el.clientWidth+1&&fs>12&&n<30){ fs=Math.max(12,fs*0.92); el.style.fontSize=fs.toFixed(1)+'px'; n++; }
+  }
+  /* MESMA LINHA, MESMO TAMANHO. Um número encolhido sozinho ao lado de dois
+     grandes parece erro. Os irmãos da mesma grade descem juntos até o menor
+     — mas nunca abaixo de 18 px: o que não couber nisso quebra em duas
+     linhas, alinhado, em vez de virar letra miúda. */
+  const grades=new Set([...els].map(e=>e.closest('.grid2,.grid3,.kpis,.par-num')).filter(Boolean));
+  for(const g of grades){
+    const vs=[...g.querySelectorAll(SEL_NUM)].filter(e=>e.closest('.grid2,.grid3,.kpis,.par-num')===g);
+    if(vs.length<2||!vs.some(e=>e.dataset.fs!=null))continue;
+    const menor=Math.max(18,Math.min(...vs.map(e=>parseFloat(getComputedStyle(e).fontSize)||18)));
+    for(const e of vs){
+      if(e.dataset.fs==null)e.dataset.fs=e.style.fontSize||'-';
+      e.style.fontSize=menor+'px';
+      if(e.scrollWidth>e.clientWidth+1){ e.style.whiteSpace='normal'; e.style.lineHeight='1.15'; }
+    }
+  }
+}
 function render(){
   try{ verificarEsf(); }catch(_){}
   const foco=_capturaFoco(), rota=_rotaAtual(), mudouDeTela=(rota!==_rota);
   renderInterno();
+  try{ ajustarNumeros(document.getElementById('app')); }catch(_){}
   sincronizarUrl();
   _rota=rota;
   if(mudouDeTela)_sujos.clear(); else _restauraCampos(foco);
@@ -5823,9 +5869,13 @@ async function carregarSemana(eq,metas){
   const dias=semanaDe(hoje());
   const ids=(metas||[]).filter(t=>dias.includes(t.data)).map(t=>t.id);
   const agora=Date.now(), reler=(agora-_semEm)>60000;
-  for(const id of (reler?ids:ids.filter(id=>!_semDocs[id]))){
+  await Promise.all((reler?ids:ids.filter(id=>!_semDocs[id])).map(async id=>{
     try{ const meta=(metas||[]).find(x=>x.id===id),d=await DB.get(meta?._pessoal?kPTr(S.u.id,id):kTr(eq,id)); if(d)_semDocs[id]=d; }catch(_){}
-  }
+  }));
+  /* lembra no aparelho o feito/não-feito da semana: na próxima abertura a
+     faixa já nasce certa, antes de qualquer leitura do banco */
+  try{ if(S.u&&S.u.id){ const m={}; for(const id of ids){ const d=_semDocs[id]; if(d)m[id]=treinoFeito(d,S.u.id)===true; }
+    localStorage.setItem(PFX+'semfeito_'+S.u.id,JSON.stringify(m)); _semFeitoMem=null; } }catch(_){}
   if(reler)_semEm=agora;
   for(const k of Object.keys(_semDocs))if(!ids.includes(k))delete _semDocs[k];   /* virou a semana */
   if(S.treino&&_semDocs[S.treino.id])_semDocs[S.treino.id]=S.treino;             /* o aberto é o mais fresco */
@@ -5888,7 +5938,14 @@ function faixaSemana(){
 }
 /* Concluído? Só respondemos quando temos o documento — "não sei" é diferente de
    "não fez", e pintar de cinza um treino que o atleta fez seria pior que omitir. */
-function feitoConhecido(meta){ const d=semDoc(meta.id); return d?treinoFeito(d,S.u.id):null; }
+let _semFeitoMem=null;
+function semFeitoGuardado(){
+  if(_semFeitoMem&&_semFeitoMem.uid===(S.u&&S.u.id))return _semFeitoMem.m;
+  let m={}; try{ m=JSON.parse(localStorage.getItem(PFX+'semfeito_'+(S.u&&S.u.id))||'{}')||{}; }catch(_){}
+  _semFeitoMem={uid:S.u&&S.u.id,m}; return m;
+}
+function feitoConhecido(meta){ const d=semDoc(meta.id); if(d)return treinoFeito(d,S.u.id);
+  const g=semFeitoGuardado(); return (meta.id in g)?g[meta.id]:null; }
 function telaTreinosAtleta(){
   if(S.sub==='novo'&&temDadosPessoais())return telaNovoTreino();
   if(S.treino&&S.sub==='detalhe')return telaTreinoDetalhe();
@@ -13077,7 +13134,7 @@ function telaAtletaDetalhe(){
       +`<br><br>Os melhores tempos são os da <b>faixa etária atual</b> — não os da vida inteira, que um master dificilmente repete.`)}</div>
     ${a.abmnEm?`<div class="note" style="margin:0 0 8px"><b>Currículo enviado em ${brData(new Date(a.abmnEm).toISOString().slice(0,10))}.</b> Aguardando ${esc(prim(a.nome))} <b>abrir o app</b> — só o próprio atleta grava nos dados dele, então as marcas aparecem para você depois que ele entrar. Se estiver demorando, peça para ele abrir o app.</div>`:''}
     <input type="file" id="abmnAt" accept="application/pdf,.pdf" style="display:none" onchange="importarABMNAtleta(this,'${a.id}')">
-    <button class="full" onclick="document.getElementById('abmnAt').click()">Enviar currículo ABMN (PDF)</button>
+    <button class="full" onclick="document.getElementById('abmnAt').click()">Enviar Histórico (PDF)</button>
     <div id="abmnAtSt" class="xs muted" style="margin-top:6px"></div>
   </div>
   <button class="primary full" style="margin:2px 0 4px" onclick="abrirLaudoAtleta('${a.id}')">Ver relatório completo</button>
@@ -17643,7 +17700,7 @@ function telaMarcas(){
     <p class="small muted" style="margin:2px 0 8px">Melhores tempos e histórico, de uma vez${info('Importar Histórico e Resultados',
       `Cada resultado do currículo entra no quadro de evolução da prova correspondente — não é só uma lista de recordes, é o histórico inteiro.`)}</p>
     <input type="file" id="abmnFile" accept="application/pdf,.pdf" style="display:none" onchange="importarABMN(this)">
-    <button class="primary full" onclick="document.getElementById('abmnFile').click()">Importar currículo ABMN (PDF)</button>`)}
+    <button class="primary full" onclick="document.getElementById('abmnFile').click()">Importar Histórico</button>`)}
   ${acc('mk_sc','Piscina curta · 25m',nSC?`${nSC} prova(s)`:'sem marcas',nSC?pbsTabela(pro.pbs,'SC25'):'<div class="small muted">Nenhuma marca de piscina curta. Toque em + Tempo.</div>')}
   ${acc('mk_lc','Piscina longa · 50m',nLC?`${nLC} prova(s)`:'sem marcas',nLC?pbsTabela(pro.pbs,'LC50'):'<div class="small muted">Nenhuma marca de piscina longa. Toque em + Tempo.</div>')}
   ${acc('mk_alvos','Provas-alvo','provas foco da projeção',cardAlvos(pro)||'<div class="small muted">Sem provas-alvo definidas.</div>')}
@@ -19762,7 +19819,7 @@ function rodapeDesconectarRelogio(){
   if(!v.length)return '';
   return`<div class="sep" style="margin-top:18px"></div>
   <div class="noprint">${v.map(x=>`<button class="sm ghost full" style="margin-bottom:6px"
-    onclick="desconectarRelogio('${esc(x.provedor)}')">Desconectar ${esc(x.provedor)}</button>`).join('')}</div>`;
+    onclick="desconectarRelogio('${esc(x.provedor)}')" aria-label="Desconectar ${esc(x.provedor)}">Desconectar ${x.provedor==='garmin'?marcaGarmin():esc(x.provedor)}</button>`).join('')}</div>`;
 }
 function prontidao(){
   const g=[...(S.pro?.garmin||[])].sort((a,b)=>b.data.localeCompare(a.data));
@@ -25099,7 +25156,7 @@ function enviarParaImpressao(corpo,titulo){
   /* A barra só existe na janela de verdade. No caminho alternativo (iframe de
      0x0, quando o popup é bloqueado) não há nada para ver nem para fechar. */
   const barra='<div class="m360-sair">'
-    +'<button type="button" onclick="m360Sair()">✕ Fechar</button>'
+    +'<button type="button" aria-label="Fechar" onclick="m360Sair()">✕</button>'
     +'<button type="button" class="ir" onclick="window.print()">Imprimir / salvar PDF</button>'
     +'<span id="m360-dica"></span></div>';
   const script='<scr'+'ipt>'
