@@ -607,7 +607,7 @@ button.primary .marca-garmin,.btnlink .marca-garmin{color:var(--sobre-acao)}
 /* ── competição em vistas (v2.22) ── */
 /* ⚠️ ABAS DA COMPETIÇÃO: grade de três colunas iguais, mesma altura. Com
    `row wrap` cada botão tinha a largura do próprio texto e a tela parecia
-   um amontoado (pedido do Bruno, v2.25.17). */
+   um amontoado (pedido do Lucas, v2.25.17). */
 .vistas-comp{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 4px}
 .vistas-comp>button{width:100%;min-height:42px;padding:7px 4px;font-size:13px;line-height:1.15;white-space:normal;margin:0}
 .dia-comp{margin:16px 0 6px;font-size:17px}
@@ -722,7 +722,7 @@ details.recolhe[open]>summary::after{transform:rotate(90deg)}
   font-size:12.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
 .faixa-eq .pt{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
 /* ⚠️ `alt=""` DE PROPÓSITO: o nome da equipe está escrito do lado, em texto.
-   Repetir "A3 Swim Team" no leitor de tela seria ouvir duas vezes a mesma
+   Repetir "Raia Azul Swim Team" no leitor de tela seria ouvir duas vezes a mesma
    coisa. A logo aqui é decoração de uma informação que já foi dada. */
 .faixa-eq .logo-eq{height:24px;width:auto;max-width:40px;object-fit:contain;
   flex:0 0 auto;border-radius:4px}
@@ -738,7 +738,7 @@ details.recolhe[open]>summary::after{transform:rotate(90deg)}
 .chip.best{border-color:var(--ok);background:var(--ok-bg);font-weight:700}
 .item{border-left:3px solid var(--line);padding:9px 0 9px 12px;margin:10px 0}
 /* série com tempo lançado: só a faixa da esquerda em verde. O fundo
-   vermelho de antes lia como erro (pedido do Bruno, v2.25.17). */
+   vermelho de antes lia como erro (pedido do Lucas, v2.25.17). */
 .item.sel{border-left-color:var(--ok);background:transparent}
 .item .d{font-family:var(--disp);font-weight:700;font-size:19px;text-transform:uppercase}
 .item .i{font-family:var(--mono);font-size:13px;color:var(--water);font-weight:700}
@@ -822,7 +822,7 @@ svg.chart{width:100%;height:auto;display:block}
    não virar caixa dentro de caixa. Só que esse `padding:0` tem a mesma
    especificidade do `padding-left:19px` do trilho e vem depois — ganhava, e o
    espaço reservado à barra de cor sumia. A barra, que é absoluta em left:0,
-   passava POR CIMA da primeira letra de cada linha: no relatório do Bruno as
+   passava POR CIMA da primeira letra de cada linha: no relatório do Lucas as
    iniciais de "Projeção", "Tempo" e "50 peito" estavam escondidas atrás dela. */
 .accbody .card[data-dom]{padding-left:13px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -984,8 +984,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.21"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.21"></script>
+<script src="./persistencia-segura.js?v=v2.25.26"></script>
+<script src="./inicio-e-grupos.js?v=v2.25.26"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -1006,7 +1006,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.21';
+const VER='v2.25.26';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -3040,7 +3040,7 @@ function ajudaWhatsApp(p){
 }
 /* ⚠️ O TÉCNICO DIGITAVA, O ATLETA ESCOLHIA — E O VÍNCULO DEPENDIA DE OS DOIS
    ESCREVEREM IGUAL. A equipe nasce de `slug(nome)`, e o administrador cria a
-   equipe a partir do MESMO catálogo que o atleta usa. “A3 Swim Team” digitado
+   equipe a partir do MESMO catálogo que o atleta usa. “Raia Azul Swim Team” digitado
    pelo técnico e “A3 SWIM TEAM CG/MS” escolhido pelo atleta eram duas equipes.
    Agora o técnico escolhe do catálogo também. Se a equipe dele não está lá,
    ele digita — e antes de aceitar um nome novo o app mostra as parecidas. O
@@ -4536,6 +4536,23 @@ function pbDe(dados,dist,estilo,pis){
     return b*(dist/50)*1.06}
   return null;
 }
+/* ⚠️ TIRO A 122% DO PB. Sem PB de 25 peito em Marcas, o app estima um a partir
+   do 50 (× 0,465), e um tiro 22% mais rápido que isso foi parar no relatório
+   como “forma específica” e puxou a projeção. Treino não sai 10% acima do
+   melhor tempo: acima disso é tempo digitado errado, palmar/nadadeira ou PB
+   estimado fora da realidade. O tiro continua no treino; só não entra em conta. */
+const PCT_TIRO_MAX=110;
+function pctTiro(dados,e){
+  const pb=e&&e.tempo?pbDe(dados,e.dist,e.estilo,e.pis):null;
+  if(!pb)return null;
+  const p=pb/e.tempo*100;
+  return p>PCT_TIRO_MAX?null:p;
+}
+/* PB que o atleta não cadastrou e o app deduziu de outra distância */
+function pbEstimado(dados,dist,estilo){
+  const p=(dados&&dados.pbs)||{};
+  return !Object.keys(p).some(k=>{const[d,e]=k.split(' ');return +d===dist&&e===estilo});
+}
 /* Zonas por %PB (velocidade relativa ao seu melhor tempo — é o que o app mede).
    Aproxima as zonas aeróbias A1/A2/A3 (base→ritmo→potência) e o ritmo de prova.
    Os cortes de %PB podem ser calibrados. */
@@ -5047,7 +5064,7 @@ function telaTreinoDetalhe(){
          ou fica o traço. */''}
     <div class="grid2">
       ${/* sem SWOLF: o resumo de atividade da Garmin não o envia, e campo que
-           fica sempre vazio não informa nada (decisão do Bruno, 16/12) */''}
+           fica sempre vazio não informa nada (decisão do Lucas, 16/12) */''}
       ${[['FC média',s.fc,'bpm'],['FC máxima',s.fcMax,'bpm'],['Calorias',s.kcal,'kcal']].map(([r,v,u])=>
         `<div class="field"><label>${r}${u?` <span class="xs muted">${u}</span>`:''}</label>
           <input class="campo-relogio" value="${v!=null?v:''}" placeholder="—" readonly tabindex="-1" aria-readonly="true" title="medido pelo relógio"></div>`).join('')}
@@ -6138,7 +6155,7 @@ function reduzirImagem(file,max){
   });
 }
 /* ⚠️ ESTA FUNÇÃO NASCEU PRESA À EQUIPE DO USUÁRIO, E ISSO DEIXAVA O DONO DO
-   APP DE FORA. A conta do Bruno tem perfil 'pro' — atleta —, então ehGestor()
+   APP DE FORA. A conta do Lucas tem perfil 'pro' — atleta —, então ehGestor()
    é falso e ele não tem a aba Equipe do técnico. O botão existia num lugar
    que a conta dele não alcança. Agora aceita a equipe alvo: o técnico mexe na
    dele, o administrador mexe em qualquer uma, pela tela Equipes.
@@ -6399,7 +6416,7 @@ async function scanEquipes(){
    estavam sob a equipe original. Os dados nunca foram apagados: só de-referenciados. */
 /* ── PRIVACIDADE DOS TREINOS DA EQUIPE (v2.25.18) ─────────────────────────
    ⚠️ O TÉCNICO DECIDE SE O ADMINISTRADOR DO APP VÊ OS TREINOS DA EQUIPE.
-   Pedido do Bruno: técnico que entra no app precisa saber que o trabalho
+   Pedido do Lucas: técnico que entra no app precisa saber que o trabalho
    dele não fica aberto para quem administra a plataforma. Equipe com técnico
    começa FECHADA; abre só quando ele liga. Equipe sem técnico (gerida pelo
    próprio administrador) fica como sempre.
@@ -6658,7 +6675,7 @@ async function esforcosLongos(){
 function tirosDoMes(pro,esf,ym){
   const L=limitesMes(ym);
   return (esf||[]).filter(e=>e.data>=L.ini&&e.data<=L.fim&&e.tempo)
-    .map(e=>{const pb=pbDe(pro,e.dist,e.estilo,e.pis); return Object.assign({},e,{pct:pb?pb/e.tempo*100:null});})
+    .map(e=>Object.assign({},e,{pct:pctTiro(pro,e)}))
     .sort((a,b)=>a.data.localeCompare(b.data));
 }
 function mediaPct(arr){
@@ -7043,8 +7060,9 @@ function sinaisDoMes(x){
       'Carga por semana '+(x.deltaCarga>=0?'+':'')+x.deltaCarga+'% em relação ao mês anterior.');
   if(x.acwr){
     const r=x.acwr.acwr;
-    add('acwr',r>1.5?'contra':(r<0.8?'neutro':'favor'),
-      'Agudo:crônico em '+r.toFixed(2)+(r>1.5?' — acima de 1,5':(r<0.8?' — abaixo de 0,8':' — dentro de 0,8 a 1,3'))+'.');
+    /* ⚠️ 1,3 a 1,5 dizia “dentro de 0,8 a 1,3” e contava a favor: era falso */
+    add('acwr',r>1.5?'contra':((r<0.8||r>1.3)?'neutro':'favor'),
+      'Agudo:crônico em '+r.toFixed(2)+(r>1.5?' — acima de 1,5':(r<0.8?' — abaixo de 0,8':(r>1.3?' — entre 1,3 e 1,5, zona de atenção':' — dentro de 0,8 a 1,3')))+'.');
   }
   if(x.hrv.delta!=null){
     /* se o mes teve dias marcados (viagem, doenca, alcool), a queda tem
@@ -7086,6 +7104,17 @@ function leituraDoMes(x,sinais){
     (sinais.some(s=>s.k==='vfc'&&s.estado==='contra')||!!(x.dor&&x.dor.dias>=3));
   if(dissociacao)
     return {nivel:'atencao',txt:'A carga subiu, o desempenho nos tiros caiu e o corpo deu sinal contrário no mesmo mês. É o conjunto que costuma preceder excesso de treino. <b>Com base no seu histórico, vale verificar a possibilidade de overtraining</b> e conversar com o seu técnico antes de subir a carga. Diagnóstico preciso é clínico; o app mostra o padrão, não conclui.'};
+  /* ⚠️ AGUDO:CRÔNICO ACIMA DE 1,5 É VETO, NÃO VOTO. Com 4 sinais a favor e
+     ele contra, o placar dizia “o mês comporta progredir a carga” — e o
+     próprio extrato marcava 1,67 como alerta duas linhas abaixo. Pico de carga
+     não se compensa com sono bom: o mês pode ter sido bom, a semana não. */
+  const acwrAlto=sinais.find(s=>s.k==='acwr'&&s.estado==='contra');
+  if(acwrAlto){
+    const r=x.acwr&&x.acwr.acwr!=null?x.acwr.acwr.toFixed(2).replace('.',','):null;
+    return {nivel:'atencao',txt:'A última semana pesou '+(r?'<b>'+r+'×</b>':'mais de 1,5×')+' a média das quatro anteriores. '+
+      (favor.length?'Mesmo com '+favor.length+' sinal(is) favorável(is) no mês, ':'')+
+      'não é hora de subir carga: segure até a relação voltar para perto de 1,3.'};
+  }
   if(contra.length>favor.length)
     return {nivel:'atencao',txt:contra.length+' sinal(is) pedindo cautela contra '+favor.length+' favorável(is). O mês não sugere aumentar carga.'};
   if(contra.length&&contra.length===favor.length)
@@ -7176,10 +7205,9 @@ const _dAtras=k=>{const d=new Date();d.setDate(d.getDate()-k);return isoDia(d)};
 const _daqui=k=>{const d=new Date();d.setDate(d.getDate()+k);return isoDia(d)};
 const _tiro=(k,dist,t,pis,p1)=>({data:_dAtras(k),pis:pis||'SC25',dist,estilo:'peito',tags:[],
   tempo:parseTempo(t),p1:p1?parseTempo(p1):null,forte:true,vol:dist*4});
-const _comPct=(pro,arr)=>arr.map(e=>{const pb=pbDe(pro,e.dist,e.estilo,e.pis);
-  return{...e,pct:pb?pb/e.tempo*100:null}}).filter(e=>e.pct);
+const _comPct=(pro,arr)=>arr.map(e=>({...e,pct:pctTiro(pro,e)})).filter(e=>e.pct);
 function _atleta(extra){
-  S.u={id:'A1',nome:'Teste',email:'barbato.bruno@gmail.com',equipe:'t',equipeNome:'T',
+  S.u={id:'A1',nome:'Teste',email:ADMIN_EMAILS[0],equipe:'t',equipeNome:'T',
     perfil:'pro',esporte:'Natação',aprovado:true,nascimento:'1984-03-10'};
   S.tridx=[];S.cidx=[];_compFut={};S.provaPC=null;SESSOES=[];VOLDIA={};
   S.pro=Object.assign({pbs:{},alvos:[],garmin:[],exames:[],bioimp:[],seco:[],resultados:[]},extra||{});
@@ -7347,7 +7375,7 @@ teste('equipe','o aviso de administrador não engole a faixa da equipe',a=>{
      tela que ninguém mais vê — e a logo nunca aparecia ali. */
   const bk=[S.u,S.adminOrig,S.eqLogo];
   try{
-    S.u={id:'A1',nome:'Bruno',perfil:'pro',equipe:'alfa',equipeNome:'A3 Swim Team',aprovado:true};
+    S.u={id:'A1',nome:'Lucas',perfil:'pro',equipe:'alfa',equipeNome:'Raia Azul Swim Team',aprovado:true};
     S.eqLogo={eq:'alfa',em:1,d:'data:image/png;base64,iVBORw0KGgo='};
     S.adminOrig={equipe:'velha',equipeNome:'Antiga',aprovado:true};
     const h=bannerEquipe();
@@ -8037,7 +8065,7 @@ teste('equipe','a logo da equipe só aceita imagem embutida',a=>{
 teste('equipe','a logo sai da faixa e o ponto volta quando não há logo',a=>{
   const bk=[S.u,S.eqLogo,S.eq];
   try{
-    S.u={id:'A1',nome:'Atleta',perfil:'atleta',equipe:'alfa',equipeNome:'A3 Swim Team',aprovado:true};
+    S.u={id:'A1',nome:'Atleta',perfil:'atleta',equipe:'alfa',equipeNome:'Raia Azul Swim Team',aprovado:true};
     S.eqLogo=null;
     a.ok(/class="pt"/.test(bannerEquipe()),'sem logo, o ponto colorido faz o trabalho');
     a.ok(!/<img/.test(bannerEquipe()),'e não sobra imagem vazia');
@@ -8059,7 +8087,7 @@ teste('equipe','a logo de uma equipe nunca aparece na faixa de outra',async a=>{
   const bk=[S.u,S.eqLogo,S.eq,DB.get];
   const A3='data:image/png;base64,iVBORw0KGgo=';
   try{
-    S.u={id:'A1',nome:'Bruno',perfil:'pro',equipe:'tnt',equipeNome:'TNT Masters',aprovado:true};
+    S.u={id:'A1',nome:'Lucas',perfil:'pro',equipe:'tnt',equipeNome:'TNT Masters',aprovado:true};
     S.eqLogo={eq:'a3',em:111,d:A3};              /* herança da equipe anterior */
     const h=bannerEquipe();
     a.ok(!/<img/.test(h),'a faixa não desenha a logo da outra equipe');
@@ -8419,7 +8447,7 @@ teste('liberação','atleta independente não vira pendente',a=>{
    de uma segunda rotina era ela esquecer a Saúde ou as cópias diárias — por
    isso o primeiro teste é justamente esse. */
 teste('exclusão admin','apaga tudo que é da pessoa, não só o cadastro',async a=>{
-  _atleta(); S.u.email='barbato.bruno@gmail.com';
+  _atleta(); S.u.email=ADMIN_EMAILS[0];
   const apagadas=[]; const _ap=window.apagarChave,_an=window.apagarAnexo,_set=DB.set,_get=DB.get;
   window.apagarChave=async k=>{apagadas.push(k)};
   window.apagarAnexo=async()=>{};
@@ -8438,7 +8466,7 @@ teste('exclusão admin','recusa na equipe não impede apagar os dados da pessoa'
   /* `eq_<id>_users` é update, e até a v195 o administrador não escrevia em
      documento de equipe. O cadastro TEM que sair mesmo assim, e a sobra
      precisa ser nomeada — não anunciada como sucesso. */
-  _atleta(); S.u.email='barbato.bruno@gmail.com';
+  _atleta(); S.u.email=ADMIN_EMAILS[0];
   const apagadas=[]; const _ap=window.apagarChave,_an=window.apagarAnexo,_set=DB.set,_get=DB.get;
   window.apagarChave=async k=>{apagadas.push(k)};
   window.apagarAnexo=async()=>{};
@@ -8452,14 +8480,14 @@ teste('exclusão admin','recusa na equipe não impede apagar os dados da pessoa'
     a.ok(r.falhas.some(x=>x.rot==='equipe: lista de membros'),'a sobra é identificada');
   } finally { window.apagarChave=_ap; window.apagarAnexo=_an; DB.set=_set; DB.get=_get; }});
 teste('exclusão admin','o X não aparece na própria conta',a=>{
-  _atleta(); S.u.email='barbato.bruno@gmail.com';
+  _atleta(); S.u.email=ADMIN_EMAILS[0];
   const _sh=window.sheet; let html='';
   window.sheet=h=>{html=h};
   try{
     S.equipesDevList=[];
-    S.adminUsuarios=[{email:'barbato.bruno@gmail.com',nome:'Bruno',perfil:'pro'},
+    S.adminUsuarios=[{email:ADMIN_EMAILS[0],nome:'Lucas',perfil:'pro'},
                      {email:'outro@x.com',nome:'Outro',perfil:'pro'}];
-    abrirAdminUsuario('barbato.bruno@gmail.com');
+    abrirAdminUsuario(ADMIN_EMAILS[0]);
     a.ok(!/apagarUsuarioAdmin/.test(html),'na minha própria conta não há X');
     a.ok(/você/.test(html),'e a folha diz que sou eu');
     abrirAdminUsuario('outro@x.com');
@@ -8495,7 +8523,7 @@ teste('exclusão','o recado de despedida leva só o necessário',a=>{
   a.eq(c.perfil,null,'sem perfil — o recado não carrega perfil de ninguém');});
 /* ── A VFC DIGITADA NÃO DIZIA DE ONDE VINHA (v210) ──────────────────────────
    O relógio mostra DOIS números de VFC — a da noite e a média semanal — e o
-   campo pedia só "VFC". O Bruno preencheu a semanal por meses, de boa-fé,
+   campo pedia só "VFC". O Lucas preencheu a semanal por meses, de boa-fé,
    porque é a maior das duas. Descoberto em 11/2026 comparando o app com a
    API da Garmin: nas noites de 30 e 32 ms o app mostrava 43 e 42. */
 teste('VFC','o lançamento do dia grava a procedência junto',a=>{
@@ -8558,7 +8586,7 @@ teste('VFC','a tabela avisa quando o valor é média semanal',a=>{
     'a semanal sai marcada');
   a.ok(!/39[^<]*<span class="xs muted">sem/.test(h),'e a da noite, não');});
 teste('duração','1:10 é 1h10, não 1min10s',a=>a.quase(durMin('1:10'),70,0.01));
-teste('duração','hh:mm.ss do Bruno (1:10.30)',a=>a.quase(durMin('1:10.30'),70.3,0.01));
+teste('duração','hh:mm.ss do Lucas (1:10.30)',a=>a.quase(durMin('1:10.30'),70.3,0.01));
 teste('duração','46:17 continua mm:ss',a=>a.quase(durMin('46:17'),46.28,0.01));
 teste('duração','1:15:30 é hh:mm:ss',a=>a.quase(durMin('1:15:30'),75.5,0.01));
 teste('duração','número puro são minutos',a=>a.quase(durMin('90'),90,0.01));
@@ -8980,7 +9008,7 @@ teste('marcas','predicao com todas não corta a projeção do 100 com 3 provas-a
   a.eq(out.slice(0,4).length,4,'o corte padrão continua em 4 para o relatório');
   a.ok(/opts\.todas/.test(String(predicao)),'o Marcas pede todas');});
 teste('marcas','rótulos do gráfico nunca cruzam a linha, os pontos nem uns aos outros',a=>{
-  /* séries de formato variado: vale fundo, pico, zigue-zague, escada, plana, a do 100 peito do Bruno */
+  /* séries de formato variado: vale fundo, pico, zigue-zague, escada, plana, a do 100 peito do Lucas */
   const series=[[70610,69510,67280,68960,67900],[32800,31900,32150,31300,31300,30950,30950,31300,31350],
     [30000,33000,30000,33000,30000,33000],[35000,34000,33000,32000,31000,30000,29000],[30000,30000,30000],
     [31000,29800],[67280,70610],[30060,30890,30210,31500,30500,31200,30400,30060,29900,30100,30300,29950]];
@@ -9313,9 +9341,9 @@ teste('email','os erros de digitação mais comuns',a=>{
   a.eq(emailSugerido('x@outlok.com'),'x@outlook.com','outlook');
 });
 teste('email','domínio próprio, longe de todos, passa intacto',a=>{
-  a.eq(emailSugerido('bruno@focoengenharia.com.br'),null,'domínio da empresa');
+  a.eq(emailSugerido('joao@construtoraexemplo.com.br'),null,'domínio da empresa');
   a.eq(emailSugerido('aluno@ufms.br'),null,'universidade');
-  a.eq(emailSugerido('x@a3swim.com'),null,'equipe');
+  a.eq(emailSugerido('x@raiaazul.com'),null,'equipe');
 });
 teste('email','entrada que nem é e-mail não quebra',a=>{
   a.eq(emailSugerido(''),null,'vazio');
@@ -9600,7 +9628,7 @@ teste('passagem','só onde a passagem faz sentido',a=>{
   a.ok(!podeParcialAvulsa({dist:50},'SC25'),'num 50 a metade é 25 — é outro recurso');
   a.ok(!podeParcialAvulsa({dist:100},'AA'),'águas abertas não tem passagem de piscina');});
 teste('passagem','passagem + tempo final viram as duas metades',a=>{
-  /* é o cálculo que o relatório usa: o tiro do Bruno, 1:16.61 com passagem */
+  /* é o cálculo que o relatório usa: o tiro do Lucas, 1:16.61 com passagem */
   const m=metadesDe({tempo:parseTempo('1:16.61'),parciais:[parseTempo('36.20'),parseTempo('1:16.61')]},100);
   a.eq(m.h1,parseTempo('36.20'),'primeiros 50');
   a.eq(m.h2,parseTempo('1:16.61')-parseTempo('36.20'),'segundos 50 por subtração');
@@ -10131,48 +10159,48 @@ teste('competição','duas equipes de revezamento com o mesmo nome não se anula
 teste('competição','o primeiro nome não identifica atleta nenhum',a=>{
   /* ⚠️ O DEFEITO QUE CHEGOU DA TELA DO USUÁRIO: ele via cada prova dele DUAS
      vezes. `acharAtleta` casava por `startsWith(primeiro nome)`, e num
-     balizamento com BRUNO PAES MATOSO e BRUNO BARBATO os dois receberam o id
-     do Bruno Barbato. O estorvo na tela era o sintoma leve; o grave é que a
+     balizamento com LUCAS PIRES MOREIRA e LUCAS ANDRADE os dois receberam o id
+     do Lucas Andrade. O estorvo na tela era o sintoma leve; o grave é que a
      consolidação levaria o tempo de um para o Marcas do outro. */
   const bk=[S.elenco,S.u];
   try{
-    S.elenco=[{id:'A1',nome:'Bruno Barbato'},{id:'A2',nome:'Bruno Paes Matoso'},
+    S.elenco=[{id:'A1',nome:'Lucas Andrade'},{id:'A2',nome:'Lucas Pires Moreira'},
       {id:'A3',nome:'Ana Souza Lima'},{id:'A4',nome:'Ana Souza Lima'}];
-    a.eq(acharAtleta('BRUNO BARBATO'),'A1','nome inteiro casa');
-    a.eq(acharAtleta('BRUNO PAES MATOSO'),'A2','e cada Bruno é o seu');
-    a.eq(acharAtleta('BRUNO P MATOSO'),'A2','primeiro nome + último sobrenome bastam');
-    a.eq(acharAtleta('BRUNO'),null,'primeiro nome sozinho não casa com ninguém');
+    a.eq(acharAtleta('LUCAS ANDRADE'),'A1','nome inteiro casa');
+    a.eq(acharAtleta('LUCAS PIRES MOREIRA'),'A2','e cada Lucas é o seu');
+    a.eq(acharAtleta('LUCAS P MOREIRA'),'A2','primeiro nome + último sobrenome bastam');
+    a.eq(acharAtleta('LUCAS'),null,'primeiro nome sozinho não casa com ninguém');
     a.eq(acharAtleta('Quem Nao Existe'),null,'quem não está no elenco fica sem vínculo');
     /* ⚠️ HOMÔNIMO NÃO SE ADIVINHA. Com duas Anas iguais no elenco, chutar uma
        delas seria pôr o tempo na ficha errada — melhor sem vínculo. */
     a.eq(acharAtleta('ANA SOUZA LIMA'),null,'duas iguais no elenco: nenhuma');
     /* ⚠️ O NOME DO CADASTRO COSTUMA SER MAIS CURTO QUE O DA FEDERAÇÃO. O
-       técnico viu “Alexandre Maluf” (app) ficar sem vínculo com “ALEXANDRE
-       MALUF BARCELOS” (balizamento), porque a regra olhava o ÚLTIMO sobrenome:
-       barcelos ≠ maluf. Um nome inteiro dentro do outro é a mesma pessoa. */
-    S.elenco=S.elenco.concat([{id:'A5',nome:'Alexandre Maluf'},{id:'A6',nome:'Rafael Cordeiro'}]);
-    a.eq(acharAtleta('ALEXANDRE MALUF BARCELOS'),'A5','nome do app inteiro dentro do nome do arquivo');
-    a.eq(acharAtleta('ALEXANDRE MALUF'),'A5','e o contrário também, se o arquivo vier curto');
+       técnico viu “Carlos Moura” (app) ficar sem vínculo com “ALEXANDRE
+       MOURA BARRETO” (balizamento), porque a regra olhava o ÚLTIMO sobrenome:
+       barreto ≠ moura. Um nome inteiro dentro do outro é a mesma pessoa. */
+    S.elenco=S.elenco.concat([{id:'A5',nome:'Carlos Moura'},{id:'A6',nome:'Rafael Siqueira'}]);
+    a.eq(acharAtleta('CARLOS MOURA BARRETO'),'A5','nome do app inteiro dentro do nome do arquivo');
+    a.eq(acharAtleta('CARLOS MOURA'),'A5','e o contrário também, se o arquivo vier curto');
     /* ⚠️ MAS SOBRENOME QUE NÃO APARECE DO OUTRO LADO NÃO É A MESMA PESSOA.
-       “Rafael Cordeiro” no app e “RAFAEL MARTINEZ SOUZA” no arquivo têm o
+       “Rafael Siqueira” no app e “RAFAEL MARTINEZ SOUZA” no arquivo têm o
        primeiro nome igual e nada mais — casar ali seria chute. */
     a.eq(acharAtleta('RAFAEL MARTINEZ SOUZA'),null,'primeiro nome igual não basta');
-    a.ok(nomesCompativeis('Alexandre Maluf','ALEXANDRE MALUF BARCELOS'),'compatíveis');
-    a.ok(!nomesCompativeis('Rafael Cordeiro','RAFAEL MARTINEZ SOUZA'),'incompatíveis');
-    a.ok(!nomesCompativeis('Bruno','BRUNO BARBATO'),'nome de uma palavra não identifica ninguém');
+    a.ok(nomesCompativeis('Carlos Moura','CARLOS MOURA BARRETO'),'compatíveis');
+    a.ok(!nomesCompativeis('Rafael Siqueira','RAFAEL MARTINEZ SOUZA'),'incompatíveis');
+    a.ok(!nomesCompativeis('Lucas','LUCAS ANDRADE'),'nome de uma palavra não identifica ninguém');
     /* e o vínculo do Alexandre passa a valer na tela dele */
-    S.u={id:'A5',nome:'Alexandre Maluf'};
-    a.ok(ehMeuInscrito({nome:'ALEXANDRE MALUF BARCELOS',atletaId:'A5'}),
+    S.u={id:'A5',nome:'Carlos Moura'};
+    a.ok(ehMeuInscrito({nome:'CARLOS MOURA BARRETO',atletaId:'A5'}),
       'a prova dele aparece na tela dele');
     a.ok(!ehMeuInscrito({nome:'RAFAEL MARTINEZ SOUZA',atletaId:'A5'}),
       'e a de outro continua sem aparecer, mesmo com vínculo gravado');
     /* o vínculo gravado não vale contra o nome do balizamento */
-    S.u={id:'A1',nome:'Bruno Barbato'};
-    a.ok(ehMeuInscrito({nome:'BRUNO BARBATO',atletaId:'A1'}),'o meu é meu');
-    a.ok(ehMeuInscrito({nome:'Bruno Barbato'}),'pelo nome, mesmo sem vínculo');
-    a.ok(!ehMeuInscrito({nome:'BRUNO PAES MATOSO',atletaId:'A1'}),
+    S.u={id:'A1',nome:'Lucas Andrade'};
+    a.ok(ehMeuInscrito({nome:'LUCAS ANDRADE',atletaId:'A1'}),'o meu é meu');
+    a.ok(ehMeuInscrito({nome:'Lucas Andrade'}),'pelo nome, mesmo sem vínculo');
+    a.ok(!ehMeuInscrito({nome:'LUCAS PIRES MOREIRA',atletaId:'A1'}),
       'vínculo errado gravado não me dá a prova do outro');
-    a.ok(!ehMeuInscrito({nome:'BRUNO PAES MATOSO'}),'e sem vínculo, muito menos');
+    a.ok(!ehMeuInscrito({nome:'LUCAS PIRES MOREIRA'}),'e sem vínculo, muito menos');
   } finally { S.elenco=bk[0]; S.u=bk[1]; }
 });
 teste('competição','no revezamento o nome de quem nadou tem ✓ e ✕ próprios',a=>{
@@ -10698,6 +10726,12 @@ teste('extrato','o veredito do mês cobre o caso mais comum de todos',a=>{
   /* os ramos que já existiam continuam valendo */
   a.eq(leituraDoMes(base,[f('a'),f('b'),f('c')]).nivel,'ok','três favoráveis e nenhum contra');
   a.eq(leituraDoMes(base,[c('a'),c('b'),f('c')]).nivel,'atencao','mais contrários pede cautela');
+  /* agudo:crônico acima de 1,5 veta o “pode progredir”, por mais votos que haja */
+  const rv=leituraDoMes(Object.assign({},base,{acwr:{acwr:1.67}}),[f('carga'),c('acwr'),f('vfc'),f('sono'),f('pct')]);
+  a.eq(rv.nivel,'atencao','4 a favor e o ACWR contra: atenção');
+  a.ok(!/progredir/.test(rv.txt)&&/1,67/.test(rv.txt),'não manda progredir e diz o número');
+  const s13=sinaisDoMes({acwr:{acwr:1.4},hrv:{},sono:{}}).find(s=>s.k==='acwr');
+  a.ok(s13.estado!=='favor'&&!/0,8 a 1,3/.test(s13.txt),'1,4 não é “dentro de 0,8 a 1,3”');
   a.eq(leituraDoMes(base,[c('a'),f('b')]).nivel,'dividido','empate é empate');
   /* e insuficiência passa a significar o que a palavra diz */
   r=leituraDoMes(base,[]);
@@ -10713,12 +10747,12 @@ teste('treinos','a folha de lançamento diz quem falta e troca de atleta sem sai
        folha, achar a faixa do elenco, tocar no próximo, rolar até o item e
        reabrir. Num treino de quatro, terminou com um lançado e três à mão. */
     _atleta(); S.u.perfil='tecnico';
-    S.elenco=[{id:'A1',nome:'Bruno Barbato'},{id:'A2',nome:'Rafael Cordeiro'},
+    S.elenco=[{id:'A1',nome:'Lucas Andrade'},{id:'A2',nome:'Rafael Siqueira'},
       {id:'A3',nome:'Alexandre Souza'}];
     S.treino={id:'t1',data:'2026-11-27',para:['A1','A2','A3'],
       registros:{A1:{i1:{tempos:[24060,11400]}},A3:{i1:{rd:[{tempos:[29950]}]}}}};
     const h=faixaAtletasLancamento('i1','A2');
-    a.ok(/Bruno/.test(h)&&/Rafael/.test(h)&&/Alexandre/.test(h),'os três inscritos aparecem');
+    a.ok(/Lucas/.test(h)&&/Rafael/.test(h)&&/Alexandre/.test(h),'os três inscritos aparecem');
     a.eq((h.match(/✓/g)||[]).length,2,'dois já têm tempo — inclusive o que gravou em rodada');
     /* a pergunta à beira da piscina não é “quem lancei”, é “de quem falta” */
     a.ok(/Falta <b>1<\/b> atleta/.test(h),'e a folha diz quantos faltam');
@@ -11032,6 +11066,12 @@ teste('competição','as abas de ano cobrem o que existe e o ano corrente',a=>{
     a.ok(/S\.compAno='2026'/.test(html),'cada aba troca o ano');
     a.ok(/\bsel\b[^>]*>2027/.test(html),'e a ativa vem marcada');
   } finally { S.compAno=bk; }
+});
+teste('marcas','tiro acima de 110% do PB fica fora das contas',a=>{
+  const pro={pbs:{'50 peito SC25':40}};               /* 25 estimado: 18,6 s */
+  a.eq(pctTiro(pro,{dist:25,estilo:'peito',tempo:15.2}),null,'15,2 s seria 122%: fora');
+  a.quase(pctTiro(pro,{dist:25,estilo:'peito',tempo:19}),97.9,0.1,'19 s entra normal');
+  a.ok(pbEstimado(pro,25,'peito')&&!pbEstimado(pro,50,'peito'),'sabe quando o PB foi deduzido');
 });
 teste('relatório','o foco fala do presente com número do presente',a=>{
   /* ⚠️ ERAM TRÊS PORCENTAGENS NO MESMO RELATÓRIO. 82% aqui, 87% na leitura de
@@ -11725,7 +11765,7 @@ teste('versões','a chave da versão não confunde o dono',a=>{
 /* ── BIOIMPEDÂNCIA InBody (v158) ────────────────────────────────────────────
    Trechos reais do laudo, com o espaçamento que o pdf.js entrega. Nele os
    rótulos são IMAGENS: o texto traz os números sem dizer o que são, e o
-   parser por nome de marcador não achava nada. Os dois laudos do Bruno
+   parser por nome de marcador não achava nada. Os dois laudos do Lucas
    quebram as linhas em pontos diferentes, então o teste traz os dois. */
 const _INBODY_26=`[InBody120] ID Altura Idade Sexo Data / Hora 120826-1 190cm 42 12.08.2026. 16:15
  (L) ( 44,7~54,6 ) 67,6
@@ -11790,12 +11830,12 @@ teste('currículo','lê o nome do atleta no cabeçalho',a=>{
 teste('currículo','nome de registro casa com o nome da ficha',a=>{
   a.ok(mesmoAtleta('RENE DE ALMEIDA LEITE','Renê de Almeida Leite'),'acento não atrapalha');
   a.ok(mesmoAtleta('RENE DE ALMEIDA LEITE','Rene Leite'),'nome curto na ficha ainda casa');
-  a.ok(mesmoAtleta('BRUNO BARBATO','Bruno Barbato'),'igual casa');});
+  a.ok(mesmoAtleta('LUCAS ANDRADE','Lucas Andrade'),'igual casa');});
 teste('currículo','atleta diferente é acusado',a=>{
-  a.eq(mesmoAtleta('RENE DE ALMEIDA LEITE','Bruno Barbato'),false,'pessoas diferentes');
-  a.eq(mesmoAtleta('MARCOS SERGIO TIAEN','Alexandre Maluf Barcelos'),false,'idem');
-  a.eq(mesmoAtleta(null,'Bruno Barbato'),null,'sem nome no PDF, não afirma nem nega');
-  a.eq(mesmoAtleta('RENE','Bruno'),false,'um token só de cada lado ainda decide');});
+  a.eq(mesmoAtleta('RENE DE ALMEIDA LEITE','Lucas Andrade'),false,'pessoas diferentes');
+  a.eq(mesmoAtleta('MARCOS SERGIO OTÁVIO','Carlos Moura Barreto'),false,'idem');
+  a.eq(mesmoAtleta(null,'Lucas Andrade'),null,'sem nome no PDF, não afirma nem nega');
+  a.eq(mesmoAtleta('RENE','Lucas'),false,'um token só de cada lado ainda decide');});
 teste('abmn','reimportar substitui o que veio da ABMN',a=>{
   /* a deduplicação só evitava repetir; não desfazia. Sem isso, nenhuma
      correção no leitor alcança quem já importou errado. */
@@ -11848,26 +11888,26 @@ teste('abmn','sem faixa conhecida, nada é filtrado',a=>{
 
 /* ── CONTEXTO ADMINISTRATIVO (v148) ──────────────────────────────────────── */
 teste('admin','a equipe assumida sobrevive à sincronia de 12s',a=>{
-  const noBanco={id:'A1',email:'x@y.com',perfil:'pro',equipe:'a3',equipeNome:'A3 Swim Team',aprovado:true};
+  const noBanco={id:'A1',email:'x@y.com',perfil:'pro',equipe:'a3',equipeNome:'Raia Azul Swim Team',aprovado:true};
   /* o administrador assume outra equipe: só a vista muda */
   const emMemoria={...noBanco,equipe:'nova',equipeNome:'Equipe Nova',aprovado:true};
-  const orig={equipe:'a3',equipeNome:'A3 Swim Team',aprovado:true};
+  const orig={equipe:'a3',equipeNome:'Raia Azul Swim Team',aprovado:true};
   const dps=mesclaUsuarioSincronia(emMemoria,{...noBanco},orig);
   a.eq(dps.equipe,'nova','continua na equipe assumida');
   a.eq(dps.equipeNome,'Equipe Nova','e com o nome dela');
   a.ok(dps.aprovado,'aprovado na vista');});
 teste('admin','sem contexto administrativo, o banco manda',a=>{
-  const noBanco={id:'A1',email:'x@y.com',equipe:'a3',equipeNome:'A3 Swim Team',nome:'Bruno'};
+  const noBanco={id:'A1',email:'x@y.com',equipe:'a3',equipeNome:'Raia Azul Swim Team',nome:'Lucas'};
   const emMemoria={...noBanco,equipe:'desatualizada',nome:'nome velho'};
   const dps=mesclaUsuarioSincronia(emMemoria,{...noBanco},null);
   a.eq(dps.equipe,'a3','a equipe do cadastro prevalece');
-  a.eq(dps.nome,'Bruno','e o resto do cadastro também');});
+  a.eq(dps.nome,'Lucas','e o resto do cadastro também');});
 teste('admin','a sincronia traz o resto do cadastro mesmo no contexto assumido',a=>{
   const emMemoria={id:'A1',email:'x@y.com',equipe:'nova',equipeNome:'Equipe Nova',nome:'antigo',telefone:'1'};
-  const doBanco={id:'A1',email:'x@y.com',equipe:'a3',equipeNome:'A3',nome:'Bruno Barbato',telefone:'67999'};
+  const doBanco={id:'A1',email:'x@y.com',equipe:'a3',equipeNome:'A3',nome:'Lucas Andrade',telefone:'67999'};
   const dps=mesclaUsuarioSincronia(emMemoria,doBanco,{equipe:'a3'});
   a.eq(dps.equipe,'nova','a vista administrativa fica');
-  a.eq(dps.nome,'Bruno Barbato','mas nome e telefone vêm atualizados do banco');
+  a.eq(dps.nome,'Lucas Andrade','mas nome e telefone vêm atualizados do banco');
   a.eq(dps.telefone,'67999','idem');});
 teste('admin','sem resposta do banco, nada é sobrescrito',a=>{
   const atual={id:'A1',equipe:'nova'};
@@ -12001,7 +12041,7 @@ teste('procedência','cada resultado é classificado pela chave',a=>{
     {chave:'abmn_50_livre_SC25_2025-06-27_24120',comp:'III Troféu',data:'2025-06-27'},
     {chave:'abmn_50_peito_SC25_2014-03-16_32830',comp:'1ª Etapa',data:'2014-03-16'},
     {chave:'mc_abc_p1',comp:'Minha Copa',data:'2026-05-16'},
-    {chave:'c7|50|peito|SC25',comp:'Copa A3',data:'2026-06-01'},
+    {chave:'c7|50|peito|SC25',comp:'Copa Raia Azul',data:'2026-06-01'},
     {chave:'lx93kz',comp:'Digitada',data:'2026-07-01'}]};
   const inv=inventarioMarcas(pro);
   a.eq(inv.length,4,'quatro procedências');
@@ -12438,18 +12478,18 @@ teste('evolução','série por prova e piscina traz o seu n',a=>{
 /* ── BALIZAMENTO — psych sheet HY-TEK em três colunas (v129) ─────────────── */
 const _HY_COL=[                     /* leitura por COLUNA: ordem do documento */
  '#6 Men 200 LC Meter Freestyle','Name Age Team Seed Time',
- '47 Barbato De Macedo, Bruno 43 TNTS 2:12.75',
- '48 Tiaen, Marcos Sergio 50 TNTS 2:20.00',
- '85 Montero Labat, Evangelina Julia',     /* nome comprido quebra em duas linhas */
+ '47 Andrade de Souza, Lucas 43 TNTS 2:12.75',
+ '48 Otávio, Marcos Sergio 50 TNTS 2:20.00',
+ '85 Ferreira Albuquerque, Mariana Beatriz',     /* nome comprido quebra em duas linhas */
  '58 EDELP 13:39.65',
- '#25 Men 200 LC Meter Freestyle Relay','1 A3 Swim Team 1:50.00',
- '#30 Men 100 Yard Freestyle','9 Barbato De Macedo, Bruno 43 TNTS 1:00.00',
+ '#25 Men 200 LC Meter Freestyle Relay','1 Raia Azul Swim Team 1:50.00',
+ '#30 Men 100 Yard Freestyle','9 Andrade de Souza, Lucas 43 TNTS 1:00.00',
  '#14 Men 50 LC Meter Breaststroke',
- '11 Barbato De Macedo, Bruno 43 TNTS 30.98',
- '72 Maluf Barcelos, Alexandre 51 TNTS NT'].join('\n');
+ '11 Andrade de Souza, Lucas 43 TNTS 30.98',
+ '72 Moura Barreto, Carlos 51 TNTS NT'].join('\n');
 const _HY_FLAT=[                    /* leitura achatada: colunas coladas na mesma linha */
  '#5 Women 200 LC Meter Freestyle',
- '182 Twomey, Mary 72 CMAC 5:10.00 47 Barbato De Macedo, Bruno 43 TNTS 2:12.75 109 Monterrubio, Daniel 30 UNAM 2:27.01',
+ '182 Smith, Anne 72 CMAC 5:10.00 47 Andrade de Souza, Lucas 43 TNTS 2:12.75 109 Gutierrez, Pablo 30 UNAM 2:27.01',
  '#6 Men 200 LC Meter Freestyle'].join('\n');
 /* ── TEMPO E PARCIAIS DE PROVA (v180) ──────────────────────────────────────
    O 200 livre de Buenos Aires: quatro parciais por trecho, anotadas com aspa
@@ -12500,7 +12540,7 @@ const _HY_PROG=[
   '(Arg) Club Atletico Union de S 2:11.15',
   '4   Berli, Martin Leonardo   47',
   '(Bra) Tnt Masters Sp 2:12.75',
-  '7   Barbato De Macedo, Bruno   43',
+  '7   Andrade de Souza, Lucas   43',
   '(Chi) Equipe Sem Tempo NT',
   '9   Sem Tempo, Fulano   30',
   'Event 7   Women 200 LC Meter Freestyle',
@@ -12510,10 +12550,10 @@ const _HY_PROG=[
   'Event 9   Men 200 LC Meter Freestyle Relay',
   ' Heat   1 of 1   Timed Finals   Starts at 20:00 PM',
   '(Bra) Tnt Masters Sp NT',
-  '5   Barbato De Macedo, Bruno   43'
+  '5   Andrade de Souza, Lucas   43'
 ].join('\n');
 teste('balizamento','meet program traz série, raia e tempo de inscrição',a=>{
-  const r=hytekProgramaMinhas(_HY_PROG,'Bruno Barbato de Macedo');
+  const r=hytekProgramaMinhas(_HY_PROG,'Lucas Andrade de Souza');
   a.eq(r.length,1,'só a prova individual — o revezamento fica de fora');
   a.eq(r[0].dist,200,'200 m');
   a.eq(r[0].estilo,'livre','livre');
@@ -12522,14 +12562,14 @@ teste('balizamento','meet program traz série, raia e tempo de inscrição',a=>{
   a.eq(r[0].inscricao,132750,'inscrição 2:12.75');
   a.eq(r[0].codigo,'6','prova #6');});
 teste('balizamento','a série inteira vem junto, com quem nada ao lado',a=>{
-  const r=hytekProgramaMinhas(_HY_PROG,'Bruno Barbato de Macedo')[0];
+  const r=hytekProgramaMinhas(_HY_PROG,'Lucas Andrade de Souza')[0];
   a.eq(r.serieLista.length,4,'quatro na série');
   a.eq(r.serieLista.filter(x=>x.eu).length,1,'um deles sou eu');
   a.eq(r.serieLista.find(x=>x.raia===4).nome,'Berli, Martin Leonardo','a raia 4 é do Berli');
   a.eq(r.serieLista.find(x=>x.raia===9).inscricao,null,'NT entra como sem tempo, não como zero');
   a.eq(r.serieLista.find(x=>x.raia===7).equipe,'Tnt Masters Sp','a equipe sai da linha de cima');});
 teste('balizamento','a ordem na série sai do tempo de inscrição',a=>{
-  const r=hytekProgramaMinhas(_HY_PROG,'Bruno Barbato de Macedo')[0];
+  const r=hytekProgramaMinhas(_HY_PROG,'Lucas Andrade de Souza')[0];
   const o=ordemDaSerie(r.serieLista);
   a.eq(o.n,3,'três com tempo; o NT não entra na conta');
   a.eq(o.lider.nome,'Berli, Martin Leonardo','2:11.15 é o mais rápido');
@@ -12538,23 +12578,23 @@ teste('balizamento','a ordem na série sai do tempo de inscrição',a=>{
 teste('balizamento','o meet program ganha do psych sheet, que não tem raia',a=>{
   /* os dois acham o atleta; só um sabe onde ele nada. Deixar o psych sheet
      vencer foi o defeito de Buenos Aires. */
-  const r=minhasProvasDoBalizamento({linhas:_HY_PROG,colunas:_HY_COL},'Bruno Barbato');
+  const r=minhasProvasDoBalizamento({linhas:_HY_PROG,colunas:_HY_COL},'Lucas Andrade');
   a.eq(r[0].serie,22,'veio do meet program');
   a.eq(r[0].raia,7,'com raia');});
 teste('balizamento','psych sheet não passa pelo leitor de meet program',a=>{
-  a.eq(hytekProgramaMinhas(_HY_COL,'Bruno Barbato').length,0,'sem série no documento, nada de raia inventada');});
+  a.eq(hytekProgramaMinhas(_HY_COL,'Lucas Andrade').length,0,'sem série no documento, nada de raia inventada');});
 teste('balizamento','o técnico também lê o meet program, com série e raia',a=>{
   /* O leitor novo tinha entrado só na tela do atleta. Na do técnico o mesmo PDF
      voltava zero inscritos — nenhum nome — porque parseBalizTec só conhecia
      ABMN e psych sheet. */
   const bk=S.elenco;
   try{
-    _atleta(); S.elenco=[{id:'a1',nome:'Bruno Barbato de Macedo'}];
+    _atleta(); S.elenco=[{id:'a1',nome:'Lucas Andrade de Souza'}];
     const r=parseHytekProgramaEquipe(_HY_PROG,['Tnt Masters Sp']);
     a.eq(r.length,1,'uma prova da equipe (o revezamento fica de fora)');
     a.eq(r[0].inscritos.length,1,'um inscrito');
     const i=r[0].inscritos[0];
-    a.eq(i.nome,'Bruno Barbato de Macedo','o nome sai como está no Elenco');
+    a.eq(i.nome,'Lucas Andrade de Souza','o nome sai como está no Elenco');
     a.eq(i.serie,22,'com série');
     a.eq(i.raia,7,'e raia — que o psych sheet nunca teve');
     a.eq(i.inscricao,132750,'e o tempo de inscrição');
@@ -12565,7 +12605,7 @@ teste('balizamento','pela coluna da equipe, acha quem ainda não está no Elenco
     _atleta(); S.elenco=[];
     const r=parseHytekProgramaEquipe(_HY_PROG,['Tnt Masters Sp']);
     a.eq(r.length,1,'achou pela equipe, sem Elenco nenhum');
-    a.eq(r[0].inscritos[0].nome,'Barbato De Macedo, Bruno','e o nome vem como está no PDF');
+    a.eq(r[0].inscritos[0].nome,'Andrade de Souza, Lucas','e o nome vem como está no PDF');
     a.eq(parseHytekProgramaEquipe(_HY_PROG,['Outro Clube']).length,0,'equipe que não está no PDF não traz ninguém');
   } finally { S.elenco=bk; }});
 teste('balizamento','o nome da equipe vem cortado do PDF e ainda tem de casar',a=>{
@@ -12615,27 +12655,27 @@ teste('balizamento','inscrito, nome quebrado em duas linhas e NT',a=>{
   a.eq(ps.length,2,'duas provas individuais (revezamento e jarda fora)');
   const p200=ps.find(p=>p.codigo==='6'), p50=ps.find(p=>p.codigo==='14');
   a.eq(p200.inscritos.length,3,'os três do 200, incluindo o nome quebrado');
-  a.eq(p200.inscritos[2].nome,'Montero Labat, Evangelina Julia','nome remontado');
+  a.eq(p200.inscritos[2].nome,'Ferreira Albuquerque, Mariana Beatriz','nome remontado');
   a.eq(p200.inscritos[2].inscricao,parseTempo('13:39.65'),'tempo da linha de baixo');
   a.eq(p50.inscritos[1].inscricao,null,'NT é sem tempo, não zero');
   a.eq(p50.inscritos[1].seed,72,'posição no seed');});
 teste('balizamento','acha o atleta sem acento e com nome invertido',a=>{
-  a.eq(hytekMinhasProvas(_HY_COL,'Marcos Sérgio Tiaen').length,1,'"Tiaen, Marcos Sergio" com acento no cadastro');
-  a.eq(hytekMinhasProvas(_HY_COL,'Alexandre Maluf Barcelos').length,1,'sobrenome composto');
-  a.eq(hytekMinhasProvas(_HY_COL,'Bruno Barbato de Macedo').length,2,'nome completo');
+  a.eq(hytekMinhasProvas(_HY_COL,'Marcos Sérgio Otávio').length,1,'"Otávio, Marcos Sergio" com acento no cadastro');
+  a.eq(hytekMinhasProvas(_HY_COL,'Carlos Moura Barreto').length,1,'sobrenome composto');
+  a.eq(hytekMinhasProvas(_HY_COL,'Lucas Andrade de Souza').length,2,'nome completo');
   a.eq(hytekMinhasProvas(_HY_COL,'Fulano de Tal').length,0,'quem não está, não entra');});
 teste('balizamento','leitura por coluna vence a achatada, que cola a prova errada',a=>{
-  const errado=hytekMinhasProvas(_HY_FLAT,'Bruno Barbato');
+  const errado=hytekMinhasProvas(_HY_FLAT,'Lucas Andrade');
   a.eq(errado.length,1,'a achatada TAMBÉM acha o nome');
   a.eq(errado[0].codigo,'5','…mas na prova feminina, errada');
-  const r=minhasProvasDoBalizamento({linhas:_HY_FLAT,colunas:_HY_COL},'Bruno Barbato');
+  const r=minhasProvasDoBalizamento({linhas:_HY_FLAT,colunas:_HY_COL},'Lucas Andrade');
   a.eq(r.length,2,'a leitura certa traz as duas provas dele');
   a.eq(r[0].codigo,'6','prova certa');
   a.eq(r[0].inscricao,parseTempo('2:12.75'),'tempo certo, não o do vizinho de linha');});
 teste('balizamento','ABMN em português continua tendo prioridade',a=>{
   const abmn=['Nº PROVA - 50 METROS PEITO MASCULINO','1ª SÉRIE',
-    '4 12345 40 + BRUNO BARBATO A3 SWIM TEAM 30.21'].join('\n');
-  const r=minhasProvasDoBalizamento({linhas:abmn,colunas:'lixo'},'Bruno Barbato');
+    '4 12345 40 + LUCAS ANDRADE RAIA AZUL SWIM TEAM 30.21'].join('\n');
+  const r=minhasProvasDoBalizamento({linhas:abmn,colunas:'lixo'},'Lucas Andrade');
   a.eq(r.length,1,'achou'); a.eq(r[0].dist,50,'distância'); a.eq(r[0].raia,4,'raia');
   a.eq(r[0].inscricao,parseTempo('30.21'),'tempo de inscrição');});
 teste('janelas','a semana veta a frase "respondeu bem à carga"',a=>{
@@ -12983,7 +13023,7 @@ function telaEquipes(){
   const disp=CATALOGO_EQUIPES.filter(e=>!ja.has(slug(e.nome))).sort((a,b)=>a.nome.localeCompare(b.nome));
   const opts=disp.map(e=>`<option value="${esc(e.nome)}">${esc(e.nome)}${e.sigla&&e.sigla!==e.nome?' — '+esc(e.sigla):''}</option>`).join('');
   return`
-  <div class="row" style="margin:16px 0 6px"><div><h2>Administração</h2><div class="xs muted">Visão global de Bruno</div></div><div class="grow"></div>
+  <div class="row" style="margin:16px 0 6px"><div><h2>Administração</h2><div class="xs muted">Visão global de Lucas</div></div><div class="grow"></div>
     <button class="sm ghost" onclick="abrirDiagnostico()">Diagnóstico</button>
     <button class="sm ghost" onclick="abrirDevTecnicos()">Técnicos</button></div>
   <div class="admin-kpis"><div class="kpi"><div class="v">${usuarios.length}</div><div class="l">usuários</div></div><div class="kpi"><div class="v">${pendentes.length}</div><div class="l">pendentes</div></div><div class="kpi"><div class="v">${ativos.length}</div><div class="l">ativos</div></div></div>
@@ -13243,7 +13283,7 @@ async function removerDaEquipe(atId){
 /* ⚠️ E-MAIL É A CHAVE DO CADASTRO, MAS NINGUÉM PRECISA DIGITÁ-LO.
    O administrador busca pelo nome (ele já tem a lista de cadastros); o
    técnico pode colar qualquer texto que contenha o e-mail — o app acha o
-   e-mail no meio. Pedido do Bruno: copiar o e-mail de um cantinho do
+   e-mail no meio. Pedido do Lucas: copiar o e-mail de um cantinho do
    cadastro para colar aqui era o que travava. */
 function emailDoTexto(t){ const m=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.exec(String(t||'')); return m?m[0].toLowerCase():''; }
 function sugerirInclusao(t){
@@ -13931,7 +13971,7 @@ function rosterCard(c){
     <p class="xs muted" style="margin:2px 0 6px">Toque no atleta para ver as provas dele${info('Elenco na competição',
       `Os atletas da sua equipe encontrados no balizamento, e as provas de cada um. O tempo mostrado é o lançado; quando ainda não há, é o de inscrição.`
       +`<br><br>Quem aparece sem a etiqueta <b>usa o app</b> está no PDF mas não tem cadastro no Meros — o nome foi lido do balizamento, e você cronometra igual.`
-      +`<br><br>O cadastro casa com o balizamento quando o nome inteiro bate, quando o primeiro nome e o último sobrenome batem, ou quando um nome está inteiro dentro do outro (“Alexandre Maluf” e “Alexandre Maluf Barcelos”). Se dois atletas da equipe servirem, nenhum é escolhido: pôr o tempo na ficha errada é pior.`)}</p>
+      +`<br><br>O cadastro casa com o balizamento quando o nome inteiro bate, quando o primeiro nome e o último sobrenome batem, ou quando um nome está inteiro dentro do outro (“Carlos Moura” e “Carlos Moura Barreto”). Se dois atletas da equipe servirem, nenhum é escolhido: pôr o tempo na ficha errada é pior.`)}</p>
     ${/* ⚠️ VINTE E NOVE ATLETAS COM SEIS PROVAS CADA SÃO CENTO E SETENTA FICHAS
          soltas numa coluna de celular. Cada atleta vira uma linha fechada: o
          técnico procura o nome, abre um, e só aquele. */''}
@@ -14020,7 +14060,7 @@ function provaCompleta(p){
   return (p&&p.inscritos||[]).filter(i=>tempoFinalComp(p,i)!=null).length;
 }
 /* ══ A COMPETIÇÃO EM VISTAS (v2.22) ══════════════════════════════════════════
-   Programação · Fichas · Dia da prova · Geral · Pontos — o desenho que o Bruno
+   Programação · Fichas · Dia da prova · Geral · Pontos — o desenho que o Lucas
    trouxe como referência, montado sobre o MESMO documento de competição que a
    grade do técnico já usa (eq_<slug>_cmp_<id>). Nada aqui exige regra nova no
    Firestore: quem é aprovado na equipe já pode atualizar esse documento, e é
@@ -14723,7 +14763,7 @@ function relatorioCompeticao(){
   enviarParaImpressao(`<style>${CSS_REL_COMP}</style>${corpo}`,`${c.nome} — ${eqNome}`);
 }
 /* ══ FASE 2 — A COMPETIÇÃO COMPARTILHADA ENTRE EQUIPES (v2.23) ═══════════════
-   Decisão do Bruno em 13/12: uma competição para todas as equipes. Um
+   Decisão do Lucas em 13/12: uma competição para todas as equipes. Um
    balizamento e um resultado oficial servem A3, TNT e quem mais estiver no app.
 
    Dois documentos, duas naturezas:
@@ -15016,7 +15056,7 @@ function revTotal(i){ const a=(i&&i.parciais||[]).filter(x=>x!=null); return a.l
 /* ⚠️ O VÍNCULO NÃO VALE CONTRA O NOME. O vínculo é um palpite gravado; o nome
    no balizamento é o que a federação registrou. Quando os dois discordam — e
    discordavam, por causa do casamento por primeiro nome — quem manda é o nome.
-   Isso faz a prova do outro Bruno sumir da tela deste Bruno mesmo antes de o
+   Isso faz a prova do outro Lucas sumir da tela deste Lucas mesmo antes de o
    técnico abrir a competição e os vínculos serem refeitos. */
 function ehMeuInscrito(i){
   if(!i||!S.u)return false;
@@ -15611,7 +15651,7 @@ function blocoBalizamento(){
     <div class="sep"></div>
     <div class="eyebrow">ou cole o texto</div>
     <div class="field"><textarea id="tBal" style="min-height:120px" onfocus="S.escrevendo=true" onblur="S.escrevendo=false"
-      placeholder="Prova 12 - 50m peito - Masculino 40-44&#10;Série 3&#10;3 - Rafael Nunes - A3 Swim Team - 32.10&#10;4 - Bruno Barbato - A3 Swim Team - 30.21"></textarea></div>
+      placeholder="Prova 12 - 50m peito - Masculino 40-44&#10;Série 3&#10;3 - Rafael Nunes - Raia Azul Swim Team - 32.10&#10;4 - Lucas Andrade - Raia Azul Swim Team - 30.21"></textarea></div>
     <button class="full" onclick="colarBalizamento()">Ler texto colado</button>`;
   return`<div class="noprint">${acc('bal','Balizamento','Subir o PDF da lista de largada ou colar o texto',corpo)}</div>`;
 }
@@ -15825,7 +15865,7 @@ function parseBalizamentoSGE(txt){
        e o mesmo inscrito sai repartido em até três linhas:
            “ 6 ”  → raia
            “040167   1983 ”  → registro e nascimento
-           “BRUNO   BARBATO   SEST SENAT/A3   00:31.58”
+           “LUCAS   ANDRADE   SEST SENAT/A3   00:31.58”
        Às vezes o tempo cai sozinho numa quarta linha. Por isso aqui não há
        “regex da linha do atleta”: há uma máquina de estados sobre os PEDAÇOS, que
        fecha o registro quando encontra o tempo ou quando começa outro.
@@ -15844,7 +15884,7 @@ function parseBalizamentoSGE(txt){
       if(/[A-Za-zÀ-ú]/.test(t)){
         rec=rec||novoRec();
         /* o ÚLTIMO pedaço de texto do grupo é o clube; o que vem antes é o nome,
-           que o pdf.js pode ter partido em dois (“BRUNO” + “BARBATO”) */
+           que o pdf.js pode ter partido em dois (“LUCAS” + “ANDRADE”) */
         let resto=toks.slice(k).filter(x=>/[A-Za-zÀ-ú]/.test(x)&&!RE_T.test(x));
         const nResto=resto.length;
         /* ⚠️ ÀS VEZES O TEMPO VEM COLADO NO CLUBE, com UM espaço só — a coluna do
@@ -15949,7 +15989,7 @@ function parseBalizamentoSGE2(txt){
     if(r.nome)nomes[r.nome]=(nomes[r.nome]||0)+1;
   }
   /* e nome que é PEDAÇO de outro nome também não é clube: “HENRIQUE CASTRO”
-     saiu da linha de “PEDRO HENRIQUE CASTRO”, que quebrou em duas */
+     saiu da linha de “JOÃO VICTOR PINTO”, que quebrou em duas */
   const todosNomes=Object.keys(nomes);
   const voc=new Set(Object.keys(antes).filter(c=>
     antes[c]>=2||!todosNomes.some(n=>n.indexOf(c)>=0)));
@@ -15992,7 +16032,7 @@ function parseSGE(txt){
   if(a.provas.length)return a;
   return parseBalizamentoSGE2(txt);
 }
-/* o pdf.js devolve espaço duplo onde a coluna era larga: “BRUNO  BARBATO” */
+/* o pdf.js devolve espaço duplo onde a coluna era larga: “LUCAS  ANDRADE” */
 function limparNomeBal(n){ return String(n||'').replace(/\s{2,}/g,' ').trim(); }
 const brParaISO=d=>{const m=String(d||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m?`${m[3]}-${m[2]}-${m[1]}`:null;};
 /* ⚠️ O BALIZAMENTO TRAZ A COMPETIÇÃO INTEIRA, E O TÉCNICO QUER A EQUIPE DELE.
@@ -16297,27 +16337,27 @@ async function incorporar(lista,programa){
   });
 }
 /* ⚠️ O PRIMEIRO NOME NÃO IDENTIFICA NINGUÉM. Esta função casava por
-   `startsWith(primeiro nome)`: num balizamento com BRUNO PAES MATOSO e BRUNO
-   BARBATO, os DOIS receberam o id do Bruno Barbato. Ele abria a competição e
+   `startsWith(primeiro nome)`: num balizamento com LUCAS PIRES MOREIRA e LUCAS
+   ANDRADE, os DOIS receberam o id do Lucas Andrade. Ele abria a competição e
    via cada prova duas vezes — e, pior que o estorvo na tela, os tempos do
-   outro Bruno iriam para o Marcas dele na consolidação.
+   outro Lucas iriam para o Marcas dele na consolidação.
 
    Agora: nome inteiro igual, ou primeiro nome + último sobrenome iguais E um
    candidato só. Homônimo de verdade não se adivinha: fica sem vínculo, e o
    técnico cronometra do mesmo jeito. */
 /* ⚠️ O NOME DO CADASTRO COSTUMA SER MAIS CURTO QUE O DA FEDERAÇÃO. “Alexandre
-   Maluf” no app é “ALEXANDRE MALUF BARCELOS” no balizamento, e a regra de
+   Moura” no app é “CARLOS MOURA BARRETO” no balizamento, e a regra de
    primeiro-nome-mais-último-sobrenome dizia que não eram a mesma pessoa:
-   barcelos ≠ maluf. Quem perdia era o atleta, que ficava sem o vínculo e sem
+   barreto ≠ moura. Quem perdia era o atleta, que ficava sem o vínculo e sem
    ver a própria prova.
 
    São compatíveis quando: o nome inteiro é igual; ou o primeiro nome bate E o
    último sobrenome bate; ou o primeiro nome bate E um dos nomes está INTEIRO
    dentro do outro. O terceiro caso é o do Alexandre.
 
-   NÃO são compatíveis “Rafael Cordeiro” e “RAFAEL MARTINEZ SOUZA” — primeiro
-   nome igual, mas “cordeiro” não aparece do outro lado. Nome de uma palavra
-   também nunca casa: “Bruno” não identifica ninguém. */
+   NÃO são compatíveis “Rafael Siqueira” e “RAFAEL MARTINEZ SOUZA” — primeiro
+   nome igual, mas “siqueira” não aparece do outro lado. Nome de uma palavra
+   também nunca casa: “Lucas” não identifica ninguém. */
 function nomesCompativeis(a,b){
   const x=normNome(a||'').split(' ').filter(Boolean);
   const y=normNome(b||'').split(' ').filter(Boolean);
@@ -16416,7 +16456,7 @@ async function consolidarMinhasMarcas(c){
   S.pro.pbs=S.pro.pbs||{}; S.pro.resultados=S.pro.resultados||[];
   for(const p of (c.provas||[]))for(const i of (p.inscritos||[])){
     /* ⚠️ MESMA REGRA DA TELA. Com o vínculo por primeiro nome, isto levava o
-       tempo do outro Bruno para o Marcas deste — um erro silencioso, que só
+       tempo do outro Lucas para o Marcas deste — um erro silencioso, que só
        apareceria meses depois como um recorde pessoal que nunca aconteceu. */
     if(!ehMeuInscrito(i))continue;
     if(p.tipo==='rev')continue;          /* revezamento não é marca individual */
@@ -17186,7 +17226,7 @@ async function enviarProvasParaMarcas(mcId){
    O balizamento brasileiro (ABMN) diz "Nº PROVA - 50 METROS PEITO"; o do PanAm
    Masters de Buenos Aires diz "#14 Men 50 LC Meter Breaststroke". Mesmo
    documento, outra língua e outro layout — e o parser do app só conhecia o
-   primeiro. Por isso o Bruno ficava "sem provas" num PDF em que está inscrito
+   primeiro. Por isso o Lucas ficava "sem provas" num PDF em que está inscrito
    em três.
    Psych sheet NÃO tem série nem raia: a largada ainda não foi sorteada. O que
    ele traz é a COLOCAÇÃO NO SEED (ordem pelo tempo de inscrição). O app guarda
@@ -17211,7 +17251,7 @@ function hytekCabecalho(l){
   if(!par)return null;
   return{codigo:m[1],dist:+m[3],estilo:par[1],genero:/^(w|g)/i.test(m[2])?'F':'M'};
 }
-/* "47 Barbato De Macedo, Bruno 43 TNTS 2:12.75" — seed, nome, idade, equipe, tempo.
+/* "47 Andrade de Souza, Lucas 43 TNTS 2:12.75" — seed, nome, idade, equipe, tempo.
    NT = sem tempo de inscrição; X antes do tempo = exibição. */
 function hytekInscrito(l){
   const m=l.match(/^(\d{1,4})\s+(.+?)\s+(\d{1,3})\s+([A-Z0-9][A-Z0-9.\-]{0,9})\s+(NT|X?\d{1,2}:\d{2}[.,]\d{2}|X?\d{1,3}[.,]\d{2})$/);
@@ -17231,7 +17271,7 @@ function parseHytek(txt){
       continue; }
     if(!cur)continue;
     let ins=hytekInscrito(l);
-    /* nome comprido quebra em duas linhas: "85 Montero Labat, Evangelina Julia"
+    /* nome comprido quebra em duas linhas: "85 Ferreira Albuquerque, Mariana Beatriz"
        e, embaixo, "58 EDELP 13:39.65". Sem juntar, o inscrito some em silêncio. */
     if(!ins){
       const so=l.match(/^(\d{1,4})\s+([A-Za-zÀ-ÿ.'\- ]*,[A-Za-zÀ-ÿ.'\- ]+)$/);
@@ -17256,7 +17296,7 @@ function parseHytek(txt){
    O LAYOUT, como o pdf.js entrega: cada inscrito sai em DUAS linhas, porque a
    equipe e o tempo de inscrição ficam alguns pontos acima da raia e do nome.
        "(Bra) Tnt Masters Sp 2:12.75"
-       "7   Barbato De Macedo, Bruno   43"
+       "7   Andrade de Souza, Lucas   43"
    Juntar as duas é o que faz a leitura existir. O cabeçalho também muda: aqui
    é "Event 6   Men 200 LC Meter Freestyle", sem o # do psych sheet, e a
    continuação de página repete a prova dentro da linha da série. */
@@ -17388,7 +17428,7 @@ function parseBalizamento(txt,nome){
 function minhasProvasDoBalizamento(t,nome){
   /* ORDEM DE PRIORIDADE, não "o que achar mais". A leitura achatada de um PDF
      de três colunas AINDA acha o nome — só que colado na prova errada e com o
-     tempo do vizinho de linha (o Bruno saía no #5 feminino com 2:27.01 em vez
+     tempo do vizinho de linha (o Lucas saía no #5 feminino com 2:27.01 em vez
      do #6 com 2:12.75). Como as duas leituras achavam 3 provas, a errada
      empatava e ficava. Cada formato tem UM layout certo, e é esse que vale:
      ABMN é de uma coluna, HY-TEK é de três. */
@@ -17613,7 +17653,7 @@ async function removerAlvo(k){
   set.delete(k); S.pro.alvos=[...set]; await salvarPro(); render();
 }
 /* ── PROJEÇÃO NO HISTÓRICO DA PROVA (v2.25.14) ───────────────────────────
-   Ficava num card no topo do Marcas, com a carga da semana junto; o Bruno
+   Ficava num card no topo do Marcas, com a carga da semana junto; o Lucas
    achou fora de lugar. Agora aparece ao lado do melhor tempo, quando se abre
    o histórico de uma prova-alvo (tocar no tile desce até ele).
    A projeção é a MESMA do relatório (predicao), sobre os tiros consolidados
@@ -17622,7 +17662,7 @@ function projecoesMarcas(pro){
   if(!ESF||typeof predicao!=='function')return null;
   try{
     const int=ESF.filter(e=>!['pernada','técnica','braçada','filipina'].some(t=>(e.tags||[]).includes(t)));
-    const comPct=int.map(e=>{const pb=pbDe(pro,e.dist,e.estilo,e.pis);return{...e,pct:pb?pb/e.tempo*100:null}}).filter(e=>e.pct);
+    const comPct=int.map(e=>({...e,pct:pctTiro(pro,e)})).filter(e=>e.pct);
     const est=estadoPerformance(pro,comPct,volumePorSemana());
     return predicao(pro,comPct,est,{todas:true,semRegistro:true})||[];
   }catch(e){ console.warn('projeção no Marcas',e); return null; }
@@ -17863,7 +17903,7 @@ function carregarPdfJs(){
    HY-TEK vem em até três colunas por página; agrupando por Y, a mesma linha de
    texto junta inscritos de provas diferentes e o cabeçalho da prova aparece
    DEPOIS dos inscritos dela. Foi exatamente isso que impediu o app de achar o
-   Bruno no balizamento de Buenos Aires: a linha dele estava lá, mas sem prova
+   Lucas no balizamento de Buenos Aires: a linha dele estava lá, mas sem prova
    a que pertencer. Lendo coluna por coluna, a ordem de leitura volta a ser a
    do documento. */
 /* ⚠️ QUANDO O pdf.js ENGOLE LETRAS, O TEXTO AINDA ESTÁ LÁ — NA LISTA DE
@@ -18008,7 +18048,7 @@ async function pdfTexto(file,modo){ const t=await pdfTextos(file); return modo==
 /* ── Currículo ABMN ────────────────────────────────────────────────────────
    O PDF traz DUAS listas: "all-time" e "por faixa" (etária). Para um master, a
    segunda é a que vale: quem tem 50+ dificilmente repete o tempo que fez aos
-   25 — no currículo do Tiaen, o 50 peito SC25 é 31.40 (25+, 2002) contra 34.71
+   25 — no currículo do Otávio, o 50 peito SC25 é 31.40 (25+, 2002) contra 34.71
    na faixa atual, 3,3 s de diferença. Projetar em cima do tempo de 2002 daria
    um alvo irreal. Lemos a faixa atual do cabeçalho ("Faixa em 2026: 50 +").
 
@@ -18271,7 +18311,7 @@ async function enviarABMNConfirmado(){
    ⚠️ O TÉCNICO NÃO ESCREVE NO `pro_` DE NINGUÉM, E ISSO NÃO É UM DETALHE DE
    IMPLEMENTAÇÃO. A regra do Firestore exige `dono == request.auth.uid` para
    gravar em `pro_<uid>`. É essa trava que impediu que o casamento por primeiro
-   nome — que deu o id do Bruno Barbato também ao Bruno Paes Matoso — virasse
+   nome — que deu o id do Lucas Andrade também ao Lucas Pires Moreira — virasse
    tempo de um na ficha do outro. Afrouxá-la para fazer o empurrão seria trocar
    uma garantia do servidor por uma promessa do cliente.
 
@@ -18500,7 +18540,7 @@ function evolucaoProvas(pro){
    ⚠️ REGRA DURA: o número escrito no gráfico NUNCA pode encostar na linha,
    num ponto, em outro número ou nas datas. A v2.25.15 alternava "em cima,
    embaixo" às cegas, e o tempo caía em cima da linha sempre que ela subia ou
-   descia forte perto do ponto — erro primário, o Bruno viu no 100 peito.
+   descia forte perto do ponto — erro primário, o Lucas viu no 100 peito.
    Agora cada rótulo testa posições candidatas (em cima, embaixo, nas
    diagonais, mais longe) e fica na primeira em que a caixa dele não cruza
    nenhum segmento, nenhum ponto, nenhum rótulo já posto e cabe na área. Se
@@ -19673,7 +19713,7 @@ function telaGarmin(){
   ${temGarminApp()?faixaGarminConectado()+cardConectarRelogio():''}
   ${(()=>{ const ac=consentiuCuidado()?medsAcabando():[]; return ac.length?`<div class="note warn" style="margin:0 0 10px">${ac.map(x=>`<div><b>${esc(x.m.nome)}</b>: ${textoEstoque(x.m)}.${botoesCompraMed(x.m)}</div>`).join('')}</div>`:''; })()}
   ${/* ⚠️ SÓ O NOME DA SEÇÃO. O subtítulo embaixo de cada uma repetia o que o
-       nome já diz e enchia a tela (decisão do Bruno, 15/12). A ordem também
+       nome já diz e enchia a tela (decisão do Lucas, 15/12). A ordem também
        é dele: o que se faz todo dia em cima, o cadastro e o histórico embaixo.
        O calendário NÃO mora aqui: tudo que tem data aparece no calendário dos
        Treinos, que é a primeira tela do app. */''}
@@ -20752,7 +20792,7 @@ async function zipGarmin(inp){
    O problema é a segunda importação do MESMO export: ela somava tudo de novo,
    dobrando o volume e a carga sem nenhum aviso.
 
-   E isto não é hipótese: eu mesmo mandei o Bruno reimportar o export do
+   E isto não é hipótese: eu mesmo mandei o Lucas reimportar o export do
    Garmin para recuperar a Saúde perdida em 14/10.
 
    Conserto: o acumulador de cada dia é zerado na PRIMEIRA vez que aquele dia
@@ -22000,8 +22040,8 @@ function cardForcaPerformance(pro,p){
   if(comF.length<2)return'';
   const esf=(ESF||[]).filter(e=>e.pct==null?false:true);
   /* %PB por metade do período, dos tiros fortes */
-  const pts=((typeof ESF!=='undefined'&&ESF)||[]).map(e=>{const pb=pbDe(pro,e.dist,e.estilo,e.pis);
-    return pb?{d:idade(e.data),pct:pb/e.tempo*100}:null}).filter(x=>x&&x.d>=0&&x.d<dias);
+  const pts=((typeof ESF!=='undefined'&&ESF)||[]).map(e=>{const pc=pctTiro(pro,e);
+    return pc?{d:idade(e.data),pct:pc}:null}).filter(x=>x&&x.d>=0&&x.d<dias);
   if(pts.length<6)return'';
   const meio=dias/2;
   const velha=pts.filter(x=>x.d>=meio), nova=pts.filter(x=>x.d<meio);
@@ -22220,7 +22260,7 @@ async function gerarLaudoIA(){
   try{
     const pro=S.pro||{}, esf=ESF||await coletarEsforcos({dias:120});
     const int=esf.filter(x=>!['pernada','técnica','braçada','filipina'].some(t=>x.tags.includes(t)));
-    const comPct=int.map(x=>{const pb=pbDe(pro,x.dist,x.estilo,x.pis);return{...x,pct:pb?pb/x.tempo*100:null}}).filter(x=>x.pct);
+    const comPct=int.map(x=>({...x,pct:pctTiro(pro,x)})).filter(x=>x.pct);
     const brk=int.filter(x=>x.p1!=null&&x.dist===50).map(x=>({...x,delta:x.tempo-2*x.p1}));
     const motor=motorPerformance(pro,comPct,volumePorSemana(),brk);
     const d=await chamarIA({acao:'laudo',dados:dadosParaLaudo(motor)});
@@ -22550,7 +22590,7 @@ function notaJanelas(tend,forma){
   if(!tend||!tend.curto)return'';
   const c=tend.curto;
   const longa=`A <b>tendência ${tend.dir}</b> vem do ${tend.janela}.`;
-  const curta=`A <b>leitura curta</b> compara os seus tiros dos <b>últimos 7 dias</b> (%PB médio ${c.atual}%, ${c.n} tiro${c.n>1?'s':''}) com os <b>21 dias anteriores</b> (${c.base}%): <b style="color:${c.dir==='↑'?'var(--ok)':c.dir==='↓'?'var(--clock)':'var(--ink-2)'}">${c.pct>=0?'+':''}${c.pct}%</b>.`;
+  const curta=`A <b>leitura curta</b> compara a velocidade dos seus tiros dos <b>últimos 7 dias</b> (${c.n} tiro${c.n>1?'s':''}) com a dos <b>21 dias anteriores</b>: <b style="color:${c.dir==='↑'?'var(--ok)':c.dir==='↓'?'var(--clock)':'var(--ink-2)'}">${c.pct>=0?'+':''}${c.pct}%</b>.`;
   if(forma==='linha'||!tend.divergencia)
     return`<div class="xs muted" style="margin-top:8px">${longa} ${curta} ${tend.divergencia
       ? 'As duas <b>divergem</b> — e podem estar as duas certas: são intervalos diferentes. Para decidir a semana vale a curta; para saber se a preparação funciona, a longa.'
@@ -22631,19 +22671,16 @@ function cardEstado(pro,comPct,sem){
   const corPr=e.pr?(e.pr.score>=75?'var(--ok)':e.pr.score<55?'var(--clock)':''):'';
   return`<div class="card"><div class="eyebrow">estado de performance${info('Estado de performance',
       `<b>Recuperação</b>: quão recuperado o seu corpo está hoje (VFC, FC de repouso, sono, carga).`
-      +`<br><br><b>Velocidade média</b>: média de %PB dos seus <b>últimos 15 tiros</b>, de todas as provas. É diferente do eixo <b>Velocidade</b> da assinatura de sprint, que usa só os <b>melhores 20%</b> dos tiros <b>das provas-alvo</b> — dois recortes do mesmo cálculo, por isso os números não batem.`
       +`<br><br><b>Tendência</b>: se vem melhorando ou caindo — é a única leitura que olha o <b>histórico inteiro</b> de competições, não a janela de análise.`
       +`<br><br>Estimativa de apoio; a confiança sobe conforme você acumula dados.`)}</div>
-    <div class="grid3" style="margin-top:8px">
+    <div class="grid3" style="margin-top:8px;grid-template-columns:repeat(2,minmax(0,1fr))">
       ${kpi(e.pr?e.pr.score:'—','recuperação',corPr)}
-      ${kpi(e.cap?e.cap.score+'%':'—','capacidade')}
       ${kpi(e.tend?e.tend.dir:'—','tendência (histórico)',e.tend?e.tend.cor:'')}
     </div>
     ${notaJanelas(e.tend,'linha')}
     ${e.pr&&e.pr.mot.length?`<div class="small" style="margin-top:10px"><b>Recuperação</b> — ${e.pr.mot.map(m=>`${m.txt} <b style="color:${m.c>=0?'var(--ok)':'var(--clock)'}">${m.c>=0?'+':''}${Math.round(m.c)}</b>`).join(' · ')}</div>`:''}
     ${(function(){const cf=(n,a,m)=>n>=a?{t:'alta',c:'var(--ok)'}:n>=m?{t:'média',c:''}:{t:'baixa',c:'var(--clock)'};
       const ps=[]; if(e.pr){const c=cf(e.pr.dias,14,7);ps.push(`Recuperação <b style="color:${c.c}">${c.t}</b> <span class="xs muted">(${e.pr.dias} dias de VFC/FC)</span>`);}
-      if(e.cap){const c=cf(e.cap.n,12,6);ps.push(`Capacidade <b style="color:${c.c}">${c.t}</b> <span class="xs muted">(${e.cap.n} tiros)</span>`);}
       if(e.tend){const base=Math.max(e.tend.nEv,e.tend.nPct>=8?2:e.tend.nPct>=4?1:0);const c=cf(base,3,1);ps.push(`Tendência <b style="color:${c.c}">${c.t}</b>`);}
       return ps.length?`<div class="small" style="margin-top:8px"><b>Confiança</b> — ${ps.join(' · ')}</div>`:'';})()}
     ${e.tend&&e.tend.txt?`<div class="xs muted" style="margin-top:8px">${e.tend.txt}.</div>`:''}
@@ -24264,7 +24301,7 @@ function prontidaoCompetitiva(pro,comPct,motor,d,e,pis){
   comps.push({id:'forma',rot:'Forma específica',
     score: fe?Math.round(Math.max(0,Math.min(100,(fe.efetivo-80)*5))):(fa?fa.score:null),
     estimada: !!fa,
-    txt: fe?(fe.naProva?`melhor tiro a ${fe.pct.toFixed(0)}% do PB (há ${fe.dias}d)`
+    txt: fe?(fe.naProva?`melhor tiro a ${fe.pct.toFixed(0)}% do PB${pbEstimado(pro,d,e)?` (PB de ${d}m estimado pelo 50m — cadastre o seu em Marcas)`:''} (há ${fe.dias}d)`
                        :`melhor tiro a ${fe.pct.toFixed(0)}% do PB em ${fe.dist}m (há ${fe.dias}d) — distância vizinha, entra descontada`)
             :(fa?fa.txt:`sem treino de natação nos últimos ${DIAS_SEM_NADO_PROJ} dias`)});
   const esp=especificidadeProva(comPct,d,e);
@@ -24578,12 +24615,10 @@ function paginaResumo(pro,motor,comPct){
         interpretacao:pr==null?null:(pr>=75?'acima da sua faixa habitual':pr>=55?'dentro da sua faixa habitual':'abaixo da sua faixa habitual'),
         limitacao:'descreve o estado do dia, não a capacidade de nadar a prova',
         porqueIndisponivel:'sem dados do relógio nem check-in no período'})
-      +fichaIndicador({nome:'Velocidade média',valor:cap==null?null:cap+'%',unidade:'% do seu PB',
-        periodo:'últimos 15 tiros',fonte:'tiros cronometrados no treino',atualizado:idade('tiros'),
-        n:e.cap?`${e.cap.n} tiro(s)`:null,
-        interpretacao:'velocidade relativa ao melhor tempo (PB ÷ tempo × 100): mais rápido dá percentual maior. Média de todas as provas — recorte diferente do eixo Velocidade do radar',
-        limitacao:'junta provas diferentes; não é leitura de uma prova específica',
-        porqueIndisponivel:'sem tiro com PB registrado na mesma prova'})
+      /* ⚠️ “VELOCIDADE MÉDIA” SAIU DAQUI. Eram três velocidades no mesmo
+         relatório (99% no radar, 66% aqui, 72% na leitura curta), cada uma de
+         uma janela. A média dos tiros continua na síntese e no foco; o pico,
+         no radar; a semana fala só em variação. */
       /* a fonte e o n SEGUEM a janela: sem competição com 2+ resultados, a
          tendência é calculada sobre os tiros, e dizer "n = 0 · fonte Marcas"
          ao lado de "30 tiros" é o relatório se contradizendo numa ficha. */
@@ -24794,7 +24829,7 @@ function sc(nome,fn){
   }
 }
 /* ── O RELATÓRIO É UM DOCUMENTO, NÃO UM PAINEL ─────────────────────────────
-   O modelo que o Bruno quer reproduzir abre identificando a prova, o atleta e
+   O modelo que o Lucas quer reproduzir abre identificando a prova, o atleta e
    a janela — e só depois mostra número. Um painel de cartões soltos obriga
    quem lê (sobretudo o técnico, que recebe o PDF sem contexto) a montar essa
    moldura de cabeça. */
@@ -24888,7 +24923,7 @@ function telaRelatorio(){
   const pro=S.pro||proVazio();
   const tec=ESF.filter(e=>['pernada','técnica','braçada','filipina'].some(t=>e.tags.includes(t)));
   const int=ESF.filter(e=>!tec.includes(e));
-  const comPct=int.map(e=>{const pb=pbDe(pro,e.dist,e.estilo,e.pis);return{...e,pct:pb?pb/e.tempo*100:null}}).filter(e=>e.pct);
+  const comPct=int.map(e=>({...e,pct:pctTiro(pro,e)})).filter(e=>e.pct);
   const brk=int.filter(e=>e.p1!=null&&e.dist===50).map(e=>({...e,delta:e.tempo-2*e.p1}));
   const sem=volumePorSemana();
   const diag=diagnostico(comPct,brk,sem,pro);
@@ -24949,7 +24984,7 @@ function telaRelatorio(){
     <div class="grid3" style="margin-top:8px">
       <div class="kpi"><div class="v">${int.length}</div><div class="l">tiros em intensidade</div></div>
       <div class="kpi"><div class="v">${(ESF.reduce((t,e)=>t+e.dist,0)/1000).toFixed(1)}k</div><div class="l">metros cronometrados</div></div>
-      <div class="kpi"><div class="v">${comPct.length?(comPct.reduce((t,e)=>t+e.pct,0)/comPct.length).toFixed(0)+'%':'—'}</div><div class="l">%PB médio</div></div>
+      ${/* era o %PB médio dos 120 dias: uma terceira velocidade, de outra janela */''}<div class="kpi"><div class="v">${new Set(int.map(e=>e.data)).size}</div><div class="l">dias com tiro</div></div>
     </div>
   </div>
   ${brk.length?`<div class="card"><div class="eyebrow">custo do segundo 25</div>
@@ -25094,15 +25129,16 @@ function graficoBarras(arr,crescerBom){
    do próprio navegador funciona no telefone. */
 const SECOES_REL=['rel_proj','rel_cap','rel_carga','rel_corpo'];
 function abrirImpressao(){
-  sheet(`<h2>Imprimir relatório</h2>
-    <div class="small muted">Duas versões, para públicos diferentes.</div>
-    <button class="primary full" style="margin-top:14px;text-align:left" onclick="imprimirRelatorio('pagina1')">
-      Uma folha<div class="xs" style="font-weight:400;opacity:.8">Só o resumo executivo: o quadro de indicadores, com período, fonte, nº de observações e limitações — tudo aberto. É o que se lê em pé na beira da piscina.</div></button>
-    <button class="ghost full" style="margin-top:10px;text-align:left" onclick="imprimirRelatorio('enxuto')">
-      Resumo<div class="xs" style="font-weight:400">A folha 1 mais os indicadores e tendências. Sem o material de auditoria.</div></button>
-    <button class="ghost full" style="margin-top:10px;text-align:left" onclick="imprimirRelatorio('completo')">
-      Completo<div class="xs" style="font-weight:400">Os três níveis, com as quatro seções de detalhamento abertas — é a versão auditável.</div></button>
-    <button class="ghost full" style="margin-top:12px" onclick="fecharSheet()">Cancelar</button>`);
+  /* nome à esquerda, o que traz à direita: escolhe-se pelo nome, confirma-se
+     pelo conteúdo, sem parágrafo para ler na beira da piscina */
+  const op=(modo,nome,dsc)=>`<button class="ghost full" style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:16px 18px;background:var(--water-soft,rgba(19,122,110,.08));border-color:transparent" onclick="imprimirRelatorio('${modo}')">
+      <b style="color:var(--ok);font-size:1.08em">${nome}</b><span class="small" style="text-align:right">${dsc}</span></button>`;
+  sheet(`<h2>Relatório de performance</h2>
+    <div class="small muted">Três formatos para compartilhar em PDF</div>
+    ${op('pagina1','Síntese','Indicadores essenciais')}
+    ${op('enxuto','Resumido','Marcas e tendências')}
+    ${op('completo','Completo','Análise e metodologia')}
+    <button class="ghost full" style="margin-top:14px" onclick="fecharSheet()">Cancelar</button>`);
 }
 /* As seções recolhíveis não existem no DOM quando estão fechadas: imprimir sem
    abri-las sairia com o relatório pela metade. Abrimos, clonamos e devolvemos o
@@ -25280,7 +25316,7 @@ async function compartilharRelatorio(){
   const e=ESF||await coletarEsforcos({dias:120});
   const tec=e.filter(x=>['pernada','técnica','braçada','filipina'].some(t=>x.tags.includes(t)));
   const int=e.filter(x=>!tec.includes(x));
-  const comPct=int.map(x=>{const pb=pbDe(pro,x.dist,x.estilo,x.pis);return{...x,pct:pb?pb/x.tempo*100:null}}).filter(x=>x.pct);
+  const comPct=int.map(x=>({...x,pct:pctTiro(pro,x)})).filter(x=>x.pct);
   const brk=int.filter(x=>x.p1!=null&&x.dist===50).map(x=>({...x,delta:x.tempo-2*x.p1}));
   const diag=diagnostico(comPct,brk,volumePorSemana(),pro);
   const semTags=s=>String(s).replace(/<[^>]+>/g,'');
@@ -25310,24 +25346,24 @@ function botaoDemo(){
   return`<div class="card" style="border-style:dashed;background:none;box-shadow:none">
     <div class="eyebrow">demonstração</div>
     <p class="small muted" style="margin:6px 0 10px">Entre sem cadastro para conhecer${info('Modo demonstração',
-      `Uma equipe já montada — A3 Swim Team — com treinos, competição e dados de exemplo.`
+      `Uma equipe já montada — Raia Azul Swim Team — com treinos, competição e dados de exemplo.`
       +`<br><br>Nada do que você fizer aqui vai para a sua conta, e nada da demonstração entra no app de ninguém.`)}</p>
     <div style="display:flex;flex-direction:column;gap:8px">
       <button class="sm" onclick="demo('tecnico')">Ver como técnico</button>
-      <button class="sm" onclick="demo('pro')">Ver como Bruno (PRO)</button>
+      <button class="sm" onclick="demo('pro')">Ver como Lucas (PRO)</button>
       <button class="sm" onclick="demo('atleta')">Ver como atleta comum</button>
     </div>
   </div>`;
 }
 const DEMO={
-  eq:'A3 Swim Team',
+  eq:'Raia Azul Swim Team',
   contas:[
-    {perfil:'tecnico',nome:'Alexandre Ferrari',email:'tecnico@a3swim.com',telefone:'67991110001',idade:47,senha:'a3team2026'},
-    {perfil:'pro',nome:'Bruno Barbato',email:'bruno@a3swim.com',telefone:'67991110002',idade:42,senha:'bruno2026',cpf:'52998224725',nivel:'Master',tipo:'piscina'},
-    {perfil:'atleta',nome:'Rafael Nunes',email:'rafael@a3swim.com',telefone:'67991110003',idade:41,senha:'rafa2026',cpf:'11144477735',nivel:'Master',tipo:'piscina'},
-    {perfil:'atleta',nome:'Diego Matos',email:'diego@a3swim.com',telefone:'67991110004',idade:44,senha:'diego2026',cpf:'12345678909',nivel:'Master',tipo:'piscina'},
-    {perfil:'atleta',nome:'Camila Ferraz',email:'camila@a3swim.com',telefone:'67991110005',idade:37,senha:'cami2026',cpf:'39053344705',nivel:'Aperfeiçoamento',tipo:'piscina'},
-    {perfil:'atleta',nome:'Letícia Prado',email:'leticia@a3swim.com',telefone:'67991110006',idade:36,senha:'leti2026',cpf:'40532176871',nivel:'Águas Abertas',tipo:'aguas'}
+    {perfil:'tecnico',nome:'Marcelo Tavares',email:'tecnico@raiaazul.com',telefone:'67991110001',idade:47,senha:'raia2026'},
+    {perfil:'pro',nome:'Lucas Andrade',email:'lucas@raiaazul.com',telefone:'67991110002',idade:42,senha:'lucas2026',cpf:'52998224725',nivel:'Master',tipo:'piscina'},
+    {perfil:'atleta',nome:'Rafael Nunes',email:'rafael@raiaazul.com',telefone:'67991110003',idade:41,senha:'rafa2026',cpf:'11144477735',nivel:'Master',tipo:'piscina'},
+    {perfil:'atleta',nome:'Diego Matos',email:'diego@raiaazul.com',telefone:'67991110004',idade:44,senha:'diego2026',cpf:'12345678909',nivel:'Master',tipo:'piscina'},
+    {perfil:'atleta',nome:'Camila Ferraz',email:'camila@raiaazul.com',telefone:'67991110005',idade:37,senha:'cami2026',cpf:'39053344705',nivel:'Aperfeiçoamento',tipo:'piscina'},
+    {perfil:'atleta',nome:'Letícia Prado',email:'leticia@raiaazul.com',telefone:'67991110006',idade:36,senha:'leti2026',cpf:'40532176871',nivel:'Águas Abertas',tipo:'aguas'}
   ]
 };
 async function demo(perfil){
@@ -25356,7 +25392,7 @@ async function semear(){
   await DB.set(kEqUsers(eqs),emails);
 
   /* treinos */
-  const master=[ids['Bruno Barbato'],ids['Rafael Nunes'],ids['Diego Matos']];
+  const master=[ids['Lucas Andrade'],ids['Rafael Nunes'],ids['Diego Matos']];
   const treinos=[
     {d:-14,tit:'Base aeróbia e técnica de peito',niv:'Master',para:master,txt:
 `Aquecimento
@@ -25432,12 +25468,12 @@ Soltura
   ];
   const idx=[];
   const rnd=(s=>()=>((s=(s*1664525+1013904223)%4294967296)/4294967296))(20260804);
-  const perfilPB={ [ids['Bruno Barbato']]:30210, [ids['Rafael Nunes']]:32100, [ids['Diego Matos']]:31800 };
+  const perfilPB={ [ids['Lucas Andrade']]:30210, [ids['Rafael Nunes']]:32100, [ids['Diego Matos']]:31800 };
   for(const tr of treinos){
     const dt=new Date(); dt.setDate(dt.getDate()+tr.d);
     const data=dt.toISOString().slice(0,10);
     const t={id:uid(),data,titulo:tr.tit,nivel:tr.niv,textoBruto:tr.txt,blocos:interpretar(tr.txt),
-      para:tr.para,registros:{},autor:'Alexandre Ferrari',atualizado:Date.now()};
+      para:tr.para,registros:{},autor:'Marcelo Tavares',atualizado:Date.now()};
     if(tr.d!==0){
       for(const aid of tr.para){
         const pb=perfilPB[aid]||33500;
@@ -25465,17 +25501,17 @@ Soltura
 
   /* competição */
   const dc=new Date(); dc.setDate(dc.getDate()-11);
-  const comp={id:uid(),nome:'Copa A3 de Inverno',data:dc.toISOString().slice(0,10),local:'Campo Grande — MS',
+  const comp={id:uid(),nome:'Copa Raia Azul de Inverno',data:dc.toISOString().slice(0,10),local:'Campo Grande — MS',
     piscina:'SC25',criadoEm:Date.now(),provas:[
     {id:uid(),tipo:'ind',codigo:'12',dist:50,estilo:'peito',categoria:'Masculino 40-44',inscritos:[
       {id:uid(),atletaId:ids['Diego Matos'],nome:'Diego Matos',equipe:DEMO.eq,serie:3,raia:3,inscricao:31800,parciais:[14520,31620]},
-      {id:uid(),atletaId:ids['Bruno Barbato'],nome:'Bruno Barbato',equipe:DEMO.eq,serie:3,raia:4,inscricao:30210,parciais:[13720,30340]},
+      {id:uid(),atletaId:ids['Lucas Andrade'],nome:'Lucas Andrade',equipe:DEMO.eq,serie:3,raia:4,inscricao:30210,parciais:[13720,30340]},
       {id:uid(),atletaId:ids['Rafael Nunes'],nome:'Rafael Nunes',equipe:DEMO.eq,serie:3,raia:5,inscricao:32100,parciais:[14810,32040]},
       {id:uid(),atletaId:null,nome:'Anderson Vieira',equipe:'Náutico CG',serie:3,raia:6,inscricao:31200,parciais:[14350,31480]}
     ]},
     {id:uid(),tipo:'ind',codigo:'18',dist:100,estilo:'peito',categoria:'Masculino 40-44',inscritos:[
       {id:uid(),atletaId:ids['Diego Matos'],nome:'Diego Matos',equipe:DEMO.eq,serie:2,raia:3,inscricao:70200,parciais:[15100,32900,51600,70880]},
-      {id:uid(),atletaId:ids['Bruno Barbato'],nome:'Bruno Barbato',equipe:DEMO.eq,serie:2,raia:4,inscricao:67100,parciais:[14180,31240,49610,67420]},
+      {id:uid(),atletaId:ids['Lucas Andrade'],nome:'Lucas Andrade',equipe:DEMO.eq,serie:2,raia:4,inscricao:67100,parciais:[14180,31240,49610,67420]},
       {id:uid(),atletaId:ids['Rafael Nunes'],nome:'Rafael Nunes',equipe:DEMO.eq,serie:2,raia:5,inscricao:71800,parciais:[15420,33600,52800,72150]}
     ]},
     {id:uid(),tipo:'ind',codigo:'22',dist:50,estilo:'livre',categoria:'Feminino 35-39',inscritos:[
@@ -25484,30 +25520,30 @@ Soltura
     ]},
     {id:uid(),tipo:'ind',codigo:'31',dist:50,estilo:'livre',categoria:'Masculino 40-44',inscritos:[
       {id:uid(),atletaId:ids['Rafael Nunes'],nome:'Rafael Nunes',equipe:DEMO.eq,serie:4,raia:4,inscricao:26400,parciais:[]},
-      {id:uid(),atletaId:ids['Bruno Barbato'],nome:'Bruno Barbato',equipe:DEMO.eq,serie:4,raia:5,inscricao:27900,parciais:[]},
+      {id:uid(),atletaId:ids['Lucas Andrade'],nome:'Lucas Andrade',equipe:DEMO.eq,serie:4,raia:5,inscricao:27900,parciais:[]},
       {id:uid(),atletaId:ids['Diego Matos'],nome:'Diego Matos',equipe:DEMO.eq,serie:4,raia:3,inscricao:28100,parciais:[]}
     ]},
     {id:uid(),tipo:'rev',codigo:'40',r:4,d:50,estilo:'medley',genero:'masculino',categoria:'160+',inscritos:[
       {id:uid(),atletaId:ids['Diego Matos'],nome:'Diego Matos (costas)',equipe:DEMO.eq,serie:1,raia:4,inscricao:null,parciais:[31200]},
-      {id:uid(),atletaId:ids['Bruno Barbato'],nome:'Bruno Barbato (peito)',equipe:DEMO.eq,serie:1,raia:4,inscricao:null,parciais:[]},
+      {id:uid(),atletaId:ids['Lucas Andrade'],nome:'Lucas Andrade (peito)',equipe:DEMO.eq,serie:1,raia:4,inscricao:null,parciais:[]},
       {id:uid(),atletaId:ids['Rafael Nunes'],nome:'Rafael Nunes (livre)',equipe:DEMO.eq,serie:1,raia:4,inscricao:null,parciais:[]}
     ]}
   ]};
   await DB.set(kCmp(eqs,comp.id),comp);
   await DB.set(kCIdx(eqs),[{id:comp.id,nome:comp.nome,data:comp.data,local:comp.local,piscina:comp.piscina}]);
 
-  /* dados PRO do Bruno */
+  /* dados PRO do Lucas */
   const g=[],fc=[49,48,50,52,51,48,47,49,53,51,48,47,49,48],hrv=[64,66,61,55,52,60,68,65,49,54,62,67,63,66];
   for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);
     g.push({data:d.toISOString().slice(0,10),fc:fc[13-i],hrv:hrv[13-i],sono:+(6.4+((13-i)%5)*.35).toFixed(1)})}
-  await DB.set(kPro(ids['Bruno Barbato']),{
+  await DB.set(kPro(ids['Lucas Andrade']),{
     pbs:{'50 peito SC25':30210,'100 peito SC25':67100,'50 peito LC50':31350,'50 livre SC25':27900,'200 peito SC25':151200},
     garmin:g,seco:[{id:uid(),data:new Date(Date.now()-86400000*2).toISOString().slice(0,10),tipo:'Musculação',
       obs:'Puxada alta 4x10 · supino 4x8 · core 3x40s',img:null}],
     resultados:[
       {chave:'h1',comp:'Campeonato Brasileiro Master',data:'2026-05-16',piscina:'LC50',prova:'50m peito',dist:50,estilo:'peito',tempo:31350,parciais:[14100,31350],inscricao:30800},
-      {chave:'h2',comp:'Copa A3 de Inverno',data:comp.data,piscina:'SC25',prova:'50m peito',dist:50,estilo:'peito',tempo:30340,parciais:[13720,30340],inscricao:30210},
-      {chave:'h3',comp:'Copa A3 de Inverno',data:comp.data,piscina:'SC25',prova:'100m peito',dist:100,estilo:'peito',tempo:67420,parciais:[14180,31240,49610,67420],inscricao:67100}
+      {chave:'h2',comp:'Copa Raia Azul de Inverno',data:comp.data,piscina:'SC25',prova:'50m peito',dist:50,estilo:'peito',tempo:30340,parciais:[13720,30340],inscricao:30210},
+      {chave:'h3',comp:'Copa Raia Azul de Inverno',data:comp.data,piscina:'SC25',prova:'100m peito',dist:100,estilo:'peito',tempo:67420,parciais:[14180,31240,49610,67420],inscricao:67100}
     ]});
 }
 

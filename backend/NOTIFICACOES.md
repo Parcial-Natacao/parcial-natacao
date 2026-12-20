@@ -85,7 +85,7 @@ e-mail. Equipes → Cadastros mostra o último estado registrado pelo app.
 >
 > Olá, Fulano!
 >
-> Seu cadastro na equipe A3 Swim Team CG/MS foi aprovado pelo técnico. Os
+> Seu cadastro na equipe Raia Azul Swim Team CG/MS foi aprovado pelo técnico. Os
 > treinos da equipe e as competições já estão disponíveis.
 >
 > Abra o app: https://meros360.com
@@ -199,8 +199,8 @@ Resolvido com **Cloudflare Email Routing** (grátis, mesmo painel):
 
 | Regra | Ação | Status |
 |---|---|---|
-| `contato@meros360.com` | → `barbato.bruno@gmail.com` | ativa |
-| `noreply@meros360.com` | → `barbato.bruno@gmail.com` | ativa |
+| `contato@meros360.com` | → o e-mail do administrador | ativa |
+| `noreply@meros360.com` | → o e-mail do administrador | ativa |
 | Catch-all | Drop | **desativada** |
 
 A `noreply@` encaminha de propósito: enquanto o modelo estiver travado, é por

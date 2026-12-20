@@ -15,7 +15,7 @@
 > “preencher” `t.sessao`, uma função devolve a sessão EFETIVA — digitado onde
 > há, relógio onde faltava. Nada é gravado por cima do que o atleta escreveu,
 > porque nada é gravado: a mescla acontece na leitura.
-Escrito antes de tocar em código, a pedido do Bruno, em 23/11/2026.
+Escrito antes de tocar em código, a pedido do Lucas, em 23/11/2026.
 
 Este documento responde a uma pergunta que apareceu no dia em que o nado pelo
 push começou a funcionar (v2.19.6) e a coluna Nado continuou vazia:
@@ -73,7 +73,7 @@ Ora:
 - a **distância** está na atividade (`dist`).
 
 As duas pontas existem e não se falam. A consequência prática é o campo
-**"Quanto nadei"** (`index.html:11803`), que pede ao Bruno a metragem do dia —
+**"Quanto nadei"** (`index.html:11803`), que pede ao Lucas a metragem do dia —
 um número que o app **já tem** calculado a partir do treino escrito
 (`metragemRelida`, `index.html:3968`).
 
@@ -243,7 +243,7 @@ onde ele aparece no calendário.
 
 ## 7. O que ainda não sabemos
 
-**Se a Garmin tem os treinos de 17/11 e 19/11.** O Bruno nadou em 16, 17, 19 e
+**Se a Garmin tem os treinos de 17/11 e 19/11.** O Lucas nadou em 16, 17, 19 e
 23/11. O reenvio do portal devolveu atividade só em 21 e 23. Em 16/11 a culpa
 foi minha — montei as janelas de 19:27 às 19:27 no horário local em vez de
 meia-noite a meia-noite, e o nado de segunda ficou fora da varredura. Mas 17/11

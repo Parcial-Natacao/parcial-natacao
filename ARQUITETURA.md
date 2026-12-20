@@ -47,7 +47,7 @@ destinatário e expiração), `professionals` (credencial e conferência adminis
 `group_claims` (pedido de verificação institucional), `group_workouts` (prescrição),
 `group_records` (acompanhamento voluntário) e `app_config/generator` (liberação).
 Operações de gestão exigem conexão e e-mail confirmado. Regras validam o token,
-não apenas botões ou o perfil no cliente. Bruno pode gerir todos os grupos;
+não apenas botões ou o perfil no cliente. Lucas pode gerir todos os grupos;
 responsáveis comuns só gerem os próprios espaços.
 
 Uma publicação do técnico é copiada para o treino **pessoal** do atleta, com
@@ -270,7 +270,7 @@ tela e `salvarPro()` descartam os rascunhos.
 ### v74–v75 — ABMN por faixa etária, Marcas e navegação
 
 - **`parseABMN`/`pbsDaFaixa`**: o currículo traz "all-time" e "por faixa". Para
-  um master vale a segunda — no currículo do Tiaen o 50 peito SC25 é 31.40
+  um master vale a segunda — no currículo do Otávio o 50 peito SC25 é 31.40
   (25+, 2002) contra 34.71 na faixa atual. O PB passa a vir da **faixa atual**
   (lida de "Faixa em 2026: 50 +") e, na falta dela, da faixa **mais recente**.
   O parser antigo exigia `:` no tempo e **perdia todos os tempos de 50 m**.
@@ -364,7 +364,7 @@ tela e `salvarPro()` descartam os rascunhos.
   antigas podiam repetir) e regrava. `incorporar` agora **faz merge** em vez de empilhar: casa a
   prova por CÓDIGO (senão dist+estilo+gênero) e o inscrito por matrícula/nome — reimportar o
   mesmo balizamento não duplica. Parser `parseBalizamentoEquipe` validado no PDF real (XXXI Copa
-  Brasil Masters): puxa Bruno (131532) — 50 peito 31.35, 50 livre 26.53, 200 peito 2:51.96 — e
+  Brasil Masters): puxa Lucas (131532) — 50 peito 31.35, 50 livre 26.53, 200 peito 2:51.96 — e
   os demais da A3.
 
 ### v64
@@ -562,7 +562,7 @@ tela e `salvarPro()` descartam os rascunhos.
 
 - **Cor oficial da equipe (v44-v46)**: `CORES_OFICIAIS` (mapa nome-normalizado→{bg,ac}) fixa a
   cor de uma equipe; `corEquipe(nome)` usa a oficial se houver, senão gera pela hash pastel. A
-  A3 SWIM TEAM CG/MS = **azul suave** `bg #dce8f7` / `ac #2f5a8f` (fundo claro tingido, texto
+  RAIA AZUL SWIM TEAM CG/MS = **azul suave** `bg #dce8f7` / `ac #2f5a8f` (fundo claro tingido, texto
   escuro legível — mesmo princípio do pastel). Tentativa de tema escuro (v45, flag `escura` +
   `body.t-escura`) foi **descartada** por prejudicar a leitura; a cor oficial é apenas um tint
   claro. Para dar cor a outra equipe: add uma linha em `CORES_OFICIAIS` (chave = nome em
@@ -657,7 +657,7 @@ tela e `salvarPro()` descartam os rascunhos.
   dono e o administrador global conseguem) — chamado
   automático p/ o importador com pro_, e botão "Consolidar meus tempos no Marcas" na visão do
   atleta. `incorporar` passou a carregar `genero`. Roster mostra tempo oficial + colocação.
-  Validado nos PDFs reais A3: 31 inscrições, 25 tempos oficiais; Bruno 50 peito 31.35 (3º) e
+  Validado nos PDFs reais A3: 31 inscrições, 25 tempos oficiais; Lucas 50 peito 31.35 (3º) e
   100 peito 1:13.14 (4º) → Marcas LC50 corretos.
 
 ### v36
@@ -809,7 +809,7 @@ tela e `salvarPro()` descartam os rascunhos.
 - **Composição pela água corporal (v24)**: quando a gordura% direta é implausível (5–45%
   fora), `composicaoEstim` agora estima a gordura pela **hidratação** — massa magra ≈ água
   corporal ÷ 0,732 (a água do exame é confiável mesmo quando a gordura% não é), gordura por
-  diferença. Ex. Bruno: água 67,6% → gordura ~7,7% (bate com o físico), massa magra ~88,6 kg,
+  diferença. Ex. Lucas: água 67,6% → gordura ~7,7% (bate com o físico), massa magra ~88,6 kg,
   Composição 87. Fallback por idade/sexo só quando não há água. O laudo consolidado passou a
   citar a estimativa (antes dizia "não considerada"). Score mantém teto 90.
 
@@ -819,7 +819,7 @@ tela e `salvarPro()` descartam os rascunhos.
   sempre real (bioimpedância mais recente); se a gordura% for plausível (8–45%) usa-a,
   senão ESTIMA por idade/sexo (`12 + (idade−30)×0.25` p/ homem, clamp 11–22%; Deurenberg
   por IMC foi testado e descartado — superestima em atleta musculoso). Score com **teto 90**
-  (nunca "perfeito"). Alimenta o card e o eixo Composição do radar. Ex. Bruno (gordura 3.9%
+  (nunca "perfeito"). Alimenta o card e o eixo Composição do radar. Ex. Lucas (gordura 3.9%
   do aparelho → estima ~15%, massa magra ~81kg, score 76).
 - **PDF no celular**: `imprimirRelatorio` reescrito — monta uma página isolada só com o
   relatório (sem nav) e imprime nela; tenta nova aba (`window.open`), com fallback a iframe

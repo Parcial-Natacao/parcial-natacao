@@ -45,7 +45,7 @@ As regras exercitam também acesso indevido, autoaprovação, convites alheios,
 expirados/revogados/reutilizados, troca de papel, transferência, revogação,
 isolamento de Saúde e liberação administrativa do gerador.
 
-## Bruno: além de revisar o PR
+## Lucas: além de revisar o PR
 
 1. Conferir o resultado final do QA desta branch. Testar primeiro em ambiente
    de homologação; exportar um backup próprio antes do piloto.
@@ -68,7 +68,7 @@ isolamento de Saúde e liberação administrativa do gerador.
    Aprovar em Conta › verificações administrativas; convite de grupo é separado.
 7. Para liberar geração: profissional habilitado revisa algoritmo e combinações
    de nível/capacidade/tempo/piscina, registra eventuais ajustes, roda testes de
-   novo e só depois Bruno libera a revisão `g1` na mesma área administrativa.
+   novo e só depois Lucas libera a revisão `g1` na mesma área administrativa.
    Revogar o profissional ou suspender a versão bloqueia novas gerações.
 
 Convites geram um link que o responsável envia ao destinatário; não foi criado
