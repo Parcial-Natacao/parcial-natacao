@@ -7,8 +7,8 @@ performance" (Performance Score / Readiness / correlações etc.).
 
 ## 1. Stack e restrições
 
-- **Front-end:** `index.html` com extensões clássicas `persistencia-segura.js`
-  e `inicio-e-grupos.js`, sem build. `<script>`
+- **Front-end:** `index.html` com extensões clássicas `persistencia-segura.js`,
+  `inicio-e-grupos.js` e `aguas-abertas.js`, sem build. `<script>`
   clássico, funções globais, handlers `onclick` inline. Estado global no objeto
   `S`. Render por reconstrução de HTML (`render()` reescreve `#app`).
 - **Sincronização/persistência:** Firebase (Firestore no modo "kv" chave-valor +
@@ -162,6 +162,19 @@ e um "Performance Fingerprint" (radar) a partir das dimensões que já existem
 (velocidade, manutenção, composição, recuperação, tendência).
 
 ## 8. Atualizações recentes
+
+### v2.26.0 — Relatório de Águas Abertas
+
+- `aguas-abertas.js`: a aba Relatório ganha o seletor **Piscina | Águas abertas**
+  (`relVista`). Abre em águas abertas quem tem `tipo:'aguas'`; os demais trocam.
+- `pro_<uid>.aa` = `{mod, dist, exp, roupa, nome, data, pratica{}, provas[]}`:
+  objetivo, experiência e provas nadadas. Provas de águas abertas **não** entram
+  em `pro.resultados`, que é por piscina e alimenta PB e projeção.
+- `coletarEsforcos` preenche `AATREINOS` com o `ritmo100` dos treinos `AA`, que
+  era digitado e nenhum relatório lia. `SESSOES` ganhou `dur`.
+- Atividade do relógio ganhou `fix.roupa` (`'neo'`).
+- O snapshot do técnico ganhou `aa`, com data, distância, duração e ritmo dos
+  nados. A FC não vai. Decisões e fórmulas em [AGUAS-ABERTAS.md](AGUAS-ABERTAS.md).
 
 ### v159 — PRO competitivo, independente de equipe e técnico
 
