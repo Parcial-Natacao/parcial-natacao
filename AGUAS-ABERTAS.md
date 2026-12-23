@@ -14,12 +14,27 @@ Os cartões são os mesmos. A ordem segue a pergunta de cada um.
 | Já fez algumas | em quanto tempo? | projeção, piscina → aberto, volume |
 | 5 e 10 km | onde melhoro? | projeção, volume, metros por batimento |
 
+## 1.1 Mudanças da v2.27.0
+
+- **Experiência deduzida.** Pelas provas de águas abertas registradas: nenhuma,
+  estreante; uma de 5 km ou mais, ou cinco provas, experiente; o resto,
+  intermediário. O atleta pode informar outra no objetivo, e o cabeçalho diz
+  qual das duas vale.
+- **Uma conta só para a CSS.** O ritmo crítico deste relatório usa a mesma
+  função da CSS dos treinos (`cssDeMarcas`), exigindo par de distâncias na
+  mesma piscina e CSS entre 1,00 e 1,15 vez o ritmo médio da distância longa.
+- **Nado por tempo.** `1x 35'`, `2x15 min` e `35' contínuo` viram série por
+  tempo; o atleta anota a metragem. Ela entra no volume do dia e, em treino de
+  águas abertas, vira um nado do relatório (distância anotada, tempo = minutos).
+- **Lançamento de águas abertas** com distância, tempo total, neoprene e
+  condição da água; o neoprene marcado separa o nado na curva com neoprene.
+
 ## 2. Fórmulas
 
 | indicador | conta | exige |
 |---|---|---|
 | Ritmo no aberto | duração ÷ distância; aceito entre 0:55 e 5:00 /100 m | nado de 200 m ou mais |
-| Ritmo crítico | (t400 − t200) ÷ 2, com 2 < t400/t200 ≤ 2,35 | 200 e 400 livre na mesma piscina: treino de 90 dias, senão marcas |
+| Ritmo crítico (CSS) | (t₂ − t₁) ÷ (d₂ − d₁) × 100, CSS entre 1,00 e 1,15 × ritmo da distância longa | par de livre na mesma piscina (400/200 primeiro): treino de 90 dias, senão marcas |
 | Piscina → aberto | mediana dos 5 últimos nados ÷ ritmo crítico − 1 | 3 nados de 800 m+ sem neoprene; tendência com 6 |
 | Ritmo sem parede | ritmo25 + 2 × (ritmo50 − ritmo25) | marca de 400, 800 ou 1.500 livre nas duas piscinas |
 | Metros por batimento | distância ÷ (min × FC média), 1ª × 2ª metade dos nados | 4 nados de 800 m+ com FC |
