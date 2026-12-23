@@ -19,7 +19,7 @@ Leia antes de mexer no código:
 
 | | |
 |---|---|
-| **Código** | `index.html`, `persistencia-segura.js` e `inicio-e-grupos.js` — JavaScript puro, sem build |
+| **Código** | `index.html`, `persistencia-segura.js`, `inicio-e-grupos.js` e `aguas-abertas.js` — JavaScript puro, sem build |
 | **Banco** | Firebase **Firestore**, projeto `parcial-cdb0e`, `kv` legado e coleções estruturadas de grupos |
 | **Autenticação** | Firebase Auth (e-mail e senha) |
 | **Hospedagem** | GitHub Pages, domínio próprio — `https://meros360.com` |

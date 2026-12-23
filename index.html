@@ -378,6 +378,7 @@ input[type=checkbox]:checked{
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 12.5l5 5L19.5 7'/%3E%3C/svg%3E");
   background-size:15px;background-position:center;background-repeat:no-repeat}
 :root[data-tema="escuro"] input[type=checkbox]:checked{
+  background-color:var(--ink);border-color:var(--ink);   /* a regra dos campos no escuro apagava o fundo cheio */
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101418' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 12.5l5 5L19.5 7'/%3E%3C/svg%3E")}
 input[type=checkbox]:focus-visible{outline:2px solid var(--water);outline-offset:2px}
 input[type=checkbox]:disabled{opacity:.5;cursor:default}
@@ -981,8 +982,9 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.26.2"></script>
-<script src="./inicio-e-grupos.js?v=v2.26.2"></script>
+<script src="./persistencia-segura.js?v=v2.27.0"></script>
+<script src="./inicio-e-grupos.js?v=v2.27.0"></script>
+<script src="./aguas-abertas.js?v=v2.27.0"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -1003,7 +1005,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.26.2';
+const VER='v2.27.0';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -4197,6 +4199,7 @@ function montarSnapshotTecnico(){
     /* o técnico precisa saber se o atleta está bem para ajustar a carga. Vai só
        o PLACAR (0-100) e a origem — VFC/sono/exames continuam privados. */
     prontidaoGar:(typeof prontidaoGarmin==='function'?(()=>{const p=prontidaoGarmin(S.pro,null);return p?{score:p.score,dias:p.dias}:null;})():null),
+    aa:aaParaTecnico(S.pro),
     at:Date.now()};
 }
 function temDadosPessoais(u){ u=u||S.u;
@@ -7338,7 +7341,7 @@ function _assert(){
 async function rodarTestes(){
   const bk={pro:S.pro,u:S.u,tridx:S.tridx,cidx:S.cidx,acc:S.acc,provaPC:S.provaPC,
     esf:typeof ESF!=='undefined'?ESF:null,ses:typeof SESSOES!=='undefined'?SESSOES:null,
-    vol:typeof VOLDIA!=='undefined'?VOLDIA:null,
+    vol:typeof VOLDIA!=='undefined'?VOLDIA:null,aat:AATREINOS,relv:S.relVista,
     compFut:typeof _compFut!=='undefined'?_compFut:null};
   const res=[];
   for(const c of _T){
@@ -7349,7 +7352,7 @@ async function rodarTestes(){
   }
   S.pro=bk.pro;S.u=bk.u;S.tridx=bk.tridx;S.cidx=bk.cidx;S.acc=bk.acc;S.provaPC=bk.provaPC;
   if(bk.esf!==null)ESF=bk.esf; if(bk.ses!==null)SESSOES=bk.ses; if(bk.compFut!==null)_compFut=bk.compFut;
-  if(bk.vol!==null)VOLDIA=bk.vol;
+  if(bk.vol!==null)VOLDIA=bk.vol; AATREINOS=bk.aat; S.relVista=bk.relv;
   return res;
 }
 async function abrirTestes(){
@@ -7381,10 +7384,70 @@ const _comPct=(pro,arr)=>arr.map(e=>({...e,pct:pctTiro(pro,e)})).filter(e=>e.pct
 function _atleta(extra){
   S.u={id:'A1',nome:'Teste',email:ADMIN_EMAILS[0],equipe:'t',equipeNome:'T',
     perfil:'pro',esporte:'Natação',aprovado:true,nascimento:'1984-03-10'};
-  S.tridx=[];S.cidx=[];_compFut={};S.provaPC=null;SESSOES=[];VOLDIA={};
+  S.tridx=[];S.cidx=[];_compFut={};S.provaPC=null;SESSOES=[];VOLDIA={};AATREINOS=[];S.relVista=null;
   S.pro=Object.assign({pbs:{},alvos:[],garmin:[],exames:[],bioimp:[],seco:[],resultados:[]},extra||{});
   return S.pro;
 }
+
+/* ── ÁGUAS ABERTAS (v2.26.0) — ver AGUAS-ABERTAS.md ───────────────────────── */
+const _aaDia=(k,dist,min,fc,fix)=>({data:_dAtras(k),ativs:[{k:'w'+k,tipo:'natacao_aguas_abertas',dist,min,fc:fc||null,...(fix?{fix}:{})}]});
+teste('águas abertas','sem nado no aberto não há projeção, há motivo',a=>{
+  const pro=_atleta({aa:{mod:'triathlon',dist:1500,exp:'iniciante'}});
+  a.eq(aaProjecao(pro).motivo,'semnado','diz a causa'); a.ok(aaProjecao(pro).low==null,'e não inventa tempo');
+  a.eq(aaProjecao({}).motivo,'objetivo','sem distância, pede o objetivo');});
+teste('águas abertas','nado menor que um terço da prova não projeta',a=>{
+  const pro=_atleta({aa:{mod:'aguas',dist:10000},garmin:[_aaDia(5,3000,60)]});
+  a.eq(aaProjecao(pro).motivo,'curto','3 km não projeta 10 km');
+  pro.aa.dist=5000; const p=aaProjecao(pro);
+  a.ok(p.low<p.central&&p.central<p.high,'a faixa contém o centro');
+  a.ok(p.low>5000/3000*60*60000*.95,'e não promete ritmo melhor que o nadado, fora a margem');});
+teste('águas abertas','neoprene e pele não se misturam; prova vence treino',a=>{
+  const pro=_atleta({aa:{mod:'triathlon',dist:1500},garmin:[_aaDia(5,1500,30,null,{roupa:'neo'})]});
+  a.eq(aaProjecao(pro).motivo,'curto','nado com neoprene não projeta prova sem');
+  pro.aa.roupa='neo'; a.eq(aaProjecao(pro).n,1,'mas projeta prova com');
+  pro.aa.provas=[{id:'p',nome:'X',data:_dAtras(30),dist:1500,tempo:27*60000,roupa:'neo'}];
+  a.ok(aaProjecao(pro).daProva,'havendo prova, ela é a base');});
+teste('águas abertas','relógio e ritmo digitado no mesmo dia são um nado só',a=>{
+  const pro=_atleta({garmin:[_aaDia(3,2000,40)]});
+  AATREINOS=[{data:_dAtras(3),dist:2000,maior:2000,min:41,ritmo:123000},{data:_dAtras(6),dist:1000,maior:1000,min:20,ritmo:120000}];
+  a.eq(aaNados(pro).length,2,'dia repetido conta uma vez'); a.eq(aaNados(pro)[1].fonte,'relógio','e quem fica é o relógio');});
+teste('águas abertas','GPS perdido fica fora da conta',a=>{
+  const pro=_atleta({garmin:[_aaDia(3,9000,30),_aaDia(4,1500,30)]});
+  a.eq(aaNados(pro).length,2,'continua listado'); a.eq(aaBons(pro,120).length,1,'e não entra no cálculo');});
+teste('águas abertas','ritmo crítico: conta, piscina e esforço implausível',a=>{
+  const pro=_atleta({pbs:{'200 livre SC25':160000,'400 livre SC25':340000}});
+  a.eq(aaCritico(pro,[]).ritmo,90000,'(400−200)/(5:40−2:40) = 1:30/100'); a.eq(aaCritico(pro,[]).fonte,'marcas','e diz que veio das marcas');
+  const t=(d,ms,pis)=>({data:_dAtras(5),pis,dist:d,estilo:'livre',tags:[],tempo:ms});
+  a.eq(aaCritico(pro,[t(200,150000,'SC25'),t(400,320000,'SC25')]).ritmo,85000,'treino recente vence as marcas');
+  a.eq(aaCritico(pro,[t(200,150000,'SC25'),t(400,320000,'LC50')]).fonte,'marcas','piscinas diferentes não se combinam');
+  a.eq(aaCritico({pbs:{'200 livre SC25':160000,'400 livre SC25':310000}},[]),null,'400 mais rápido que dois 200 é recusado');});
+teste('águas abertas','sem parede são 4 impulsões por 100 m, não 3',a=>{
+  const x=aaSemParede({pbs:{'400 livre SC25':280000,'400 livre LC50':286000}});
+  a.eq(x.delta,1500,'Δ por 100 m'); a.eq(x.ritmo,73000,'70,0 + 2×1,5');
+  a.eq(aaSemParede({pbs:{'400 livre SC25':280000,'400 livre LC50':330000}}),null,'marcas de épocas diferentes não servem');});
+teste('águas abertas','metros por batimento CAI quando a FC sobe no mesmo ritmo',a=>{
+  const pro=_atleta({garmin:[_aaDia(40,1500,30,130),_aaDia(30,1500,30,130),_aaDia(20,1500,30,150),_aaDia(10,1500,30,150)]});
+  a.ok(aaMpb(pro).pct<-10,'mais coração para o mesmo ritmo é piora, nunca melhora');
+  pro.garmin.pop(); a.ok(aaMpb(pro).pct==null,'com 3 nados não conclui');});
+teste('águas abertas','volume não soma treino escrito com o nado do mesmo dia',a=>{
+  const pro=_atleta({garmin:[_aaDia(2,2000,40)]}); derivarTotaisDoDia(pro.garmin[0]); VOLDIA={[_dAtras(2)]:3000};
+  a.eq(aaVolume(pro).sem[7].m,3000,'vale o maior, não 5.000');});
+teste('águas abertas','neoprene no triathlon: distância e idade mudam o limite',a=>{
+  a.eq(aaNeopreneTri(1500,40).proibido,22,'até 1.500 m'); a.eq(aaNeopreneTri(1900,40).proibido,24.6,'acima de 1.500 m');
+  a.eq(aaNeopreneTri(750,60).proibido,24.6,'60 anos ou mais');});
+teste('águas abertas','o técnico recebe os nados, nunca a FC',a=>{
+  _atleta({aa:{mod:'triathlon',dist:1500,exp:'iniciante'},garmin:[{..._aaDia(3,1500,30,141),fc:52,hrv:61}]});
+  const s=JSON.stringify(montarSnapshotTecnico().aa); a.ok(/"dist":1500/.test(s),'o nado vai');
+  a.ok(!/141|"fc"|hrv/.test(s),'FC e VFC não');});
+teste('águas abertas','o relatório abre em cada nível, vazio e com dados',a=>{
+  ESF=[];ESF_ERRO=null; const d=document.createElement('div');
+  for(const exp of [undefined,'iniciante','intermediario','experiente'])for(const g of [[],[1,2,3,4,5,6,7].map(k=>_aaDia(k*9,1200+k*100,30,140))]){
+    _atleta({aa:exp?{mod:'triathlon',dist:1500,exp,provas:[]}:undefined,garmin:g}); S.u.tipo='aguas';
+    d.innerHTML=telaRelatorio(); const t=d.textContent;
+    a.ok(/Relatório de águas abertas/.test(t),'abre em águas abertas: '+exp);
+    a.ok(!/não pôde ser montada|NaN|undefined|Infinity/.test(t),'sem erro nem lixo: '+exp+' '+g.length);
+    a.eq(/Rumo à primeira prova/.test(t),exp==='iniciante','a lista da estreia é só do estreante'); }
+  S.u.tipo='piscina'; a.eq(relVista(),'piscina','quem é de piscina continua abrindo na piscina');});
 
 /* ── DURAÇÃO — a confusão hh:mm × mm:ss (v96/v102) ───────────────────────── */
 /* ── O TECLADO DO CELULAR NÃO TEM DOIS-PONTOS (v184) ───────────────────────
@@ -13654,7 +13717,7 @@ async function abrirLaudoAtleta(id){
      gravação, o campo espelhado vai com o dono errado e o próprio Firestore
      recusa. É a mesma informação servindo de trava no cliente e no servidor. */
   S.pro={_espelho:id,_dono:id,pbs:(snap&&snap.pbs)||{},resultados:(snap&&snap.resultados)||[],seco:(snap&&snap.seco)||[],
-    alvos:(snap&&snap.alvos)||null,bioimp:(snap&&snap.bioimp)||[],garmin:ehAdmin()?((snap&&snap.garmin)||[]):[],exames:ehAdmin()?((snap&&snap.exames)||[]):[],_pront:_p};
+    alvos:(snap&&snap.alvos)||null,aa:(snap&&snap.aa)||null,bioimp:(snap&&snap.bioimp)||[],garmin:ehAdmin()?((snap&&snap.garmin)||[]):[],exames:ehAdmin()?((snap&&snap.exames)||[]):[],_pront:_p};
   ESF=null; push(); render(); window.scrollTo(0,0);
 }
 /* mesma troca de contexto, mas abrindo as MARCAS — o técnico vê exatamente a
@@ -19229,6 +19292,7 @@ function abrirEditarAtividade(ds,k){
       `O relógio diz o TIPO (natação, corrida, força); o nome é o que aquilo foi para você: “aquecimento”, “soltura”, “volta à calma do segundo dia”.`
       +`<br><br>Com nome, a atividade aparece no calendário com o seu rótulo — é assim que o aquecimento da competição deixa de ser só “natação 0,5 km”.`)}</label>
       <input id="eaN" autocapitalize="sentences" maxlength="40" placeholder="${esc(rotuloAtividade(x.tipo))}" value="${esc(x.nome||'')}"></div>
+    ${aaAberta(x.tipo)?`<div class="field"><label>Roupa</label><select id="eaW"><option value="">Sem neoprene</option><option value="neo" ${x.roupa==='neo'?'selected':''}>Com neoprene</option></select></div>`:''}
     <div class="grid2">
       <div class="field" style="margin:0"><label>Distância <span class="xs muted">metros</span></label>
         <input id="eaD" inputmode="numeric" placeholder="—" value="${x.dist!=null?Math.round(x.dist):''}"></div>
@@ -19264,6 +19328,8 @@ async function salvarAtividadeEditada(ds,k){
   const elN=document.getElementById('eaN');
   if(elN){ const nm=String(elN.value||'').trim().slice(0,40);
     if(nm)fix.nome=nm; else delete fix.nome; }
+  const elW=document.getElementById('eaW');
+  if(elW){ if(elW.value==='neo')fix.roupa='neo'; else delete fix.roupa; }
   por('dist',ler('eaD')); por('min',ler('eaM')); por('fc',ler('eaF'));
   /* o RPE não tem valor cru do relógio para comparar: ou existe, ou sai */
   const rp=ler('eaR'); if(rp!==undefined){ if(rp==null)delete fix.rpe; else fix.rpe=rp; }
@@ -21202,6 +21268,7 @@ function atividadeEfetiva(x){
      sobrescreve o pacote cru e não pode levar o nome junto. */
   if(x.fix.nome)o.nome=String(x.fix.nome);
   if(x.fix.fora)o.fora=true;
+  if(x.fix.roupa)o.roupa=x.fix.roupa;   /* neoprene: só quem nadou sabe */
   return o;
 }
 function derivarTotaisDoDia(g){
@@ -21733,7 +21800,7 @@ function verificarEsf(){
 }
 async function coletarEsforcos(opts){
   const _sig=assinaturaEsf();
-  const out=[]; const ses=[]; const vol={};
+  const out=[]; const ses=[]; const vol={}; const aa=[];
   const diag={janela:(opts&&opts.dias)||null,noIndice:0,semData:0,naoFeitos:0,
     feitos:0,comSessao:0,semSessao:0,tiros:0,naoLidos:0,quandoM:0};
   /* janela TEMPORAL opcional: coletarEsforcos({dias:56}). Sem argumento mantém o
@@ -21772,8 +21839,14 @@ async function coletarEsforcos(opts){
     /* a sessão efetiva: digitado onde há, relógio onde faltava. É o que faz a
        duração deixar de ser o campo que mais falta no app — agora basta o RPE */
     const sj=sessaoDoTreino(t,alvo);
-    if(sj.rpe!=null&&sj.dur){ diag.comSessao++; ses.push({data:t.data||meta.data,tipo:'natação',load:sj.rpe*sj.dur}); }
+    if(sj.rpe!=null&&sj.dur){ diag.comSessao++; ses.push({data:t.data||meta.data,tipo:'natação',load:sj.rpe*sj.dur,dur:sj.dur}); }
     else diag.semSessao++;
+    /* águas abertas: o ritmo por 100 m era digitado e nenhum relatório o lia */
+    if(t.piscina==='AA'){ let d=0,ms=0,maior=0;
+      for(const b of t.blocos||[])for(const i of ((b&&b.itens)||[])){
+        const q=t.registros?.[alvo]?.[i.id]?.ritmo100, m=+i.vol||0; if(!q||!m)continue;
+        d+=m; ms+=q*m/100; maior=Math.max(maior,+i.dist||0); }
+      if(d)aa.push({data:t.data,dist:d,maior,min:ms/60000,ritmo:ms/(d/100)}); }
     for(const b of t.blocos||[])for(const i of ((b&&b.itens)||[])){
       const r=t.registros?.[alvo]?.[i.id]; if(!r)continue;
       const series=r.rd?r.rd:[r];   /* achata rodadas (do interpretador OU manuais) */
@@ -21803,7 +21876,7 @@ async function coletarEsforcos(opts){
     }
     }catch(e){ falhas.push(meta.id); try{console.warn('[consolidação] treino',meta.id,e)}catch(_){} }
   }
-  SESSOES=ses; VOLDIA=vol;
+  SESSOES=ses; VOLDIA=vol; AATREINOS=aa;
   diag.naoLidos=falhas.length; diag.tiros=out.length; ESF_DIAG=diag;
   if(falhas.length)try{console.warn('[consolidação]',falhas.length,'treino(s) ignorado(s):',falhas)}catch(_){}
   ESF_FALHAS=falhas;
@@ -25241,6 +25314,7 @@ function telaRelatorio(){
     <p class="xs muted">Se a mensagem acima aparecer sempre, me mostre: ela diz exatamente onde parou.</p>
     <button class="primary" onclick="ESF_ERRO=null;ESF=null;render()">Tentar novamente</button></div>`;
   if(!ESF){coletarEsforcos({dias:120}).then(e=>{ESF=e;ESF_ERRO=null;render()}).catch(e=>{console.warn(e);ESF_ERRO=e||true;render()});return`<div class="empty"><div class="big">Consolidando…</div><div class="small muted">Analisando os últimos 120 dias</div></div>`}
+  if(relVista()==='aa')return telaRelatorioAA();
   const pro=S.pro||proVazio();
   const tec=ESF.filter(e=>['pernada','técnica','braçada','filipina'].some(t=>e.tags.includes(t)));
   const int=ESF.filter(e=>!tec.includes(e));
@@ -25251,6 +25325,7 @@ function telaRelatorio(){
   const motor=motorPerformance(pro,comPct,sem,brk);
   return`
   ${S.laudoAtleta?`<div class="row noprint" style="margin:16px 0 4px"><button class="sm ghost" onclick="voltarLaudo()">‹ Equipe</button></div>`:''}
+  ${relSeletor()}
   ${/* o título do DOCUMENTO está logo abaixo; aqui ficam só as ações */''}
   <div class="row noprint" style="margin:${S.laudoAtleta?'2px':'14px'} 0 0"><div class="grow"></div>
     <button class="sm ghost" onclick="abrirImpressao()">PDF</button>
