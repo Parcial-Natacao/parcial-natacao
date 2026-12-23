@@ -984,8 +984,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.25.26"></script>
-<script src="./inicio-e-grupos.js?v=v2.25.26"></script>
+<script src="./persistencia-segura.js?v=v2.26.0"></script>
+<script src="./inicio-e-grupos.js?v=v2.26.0"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -1006,7 +1006,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.25.26';
+const VER='v2.26.0';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -1614,11 +1614,12 @@ function lembrarDocSemana(t){
   _semDocs[t.id]=t; return true;
 }
 async function gravarTreinoUsuario(t){
+  S._css=null;   /* tempo novo pode mudar a CSS de alguém */
   const r=await gravarComEspera(chaveTreinoUsuario(t.id,t),t);
   lembrarDocSemana(t);
   return r;
 }
-async function transacaoTreinoUsuario(id,fn){return transacao(chaveTreinoUsuario(id),fn)}
+async function transacaoTreinoUsuario(id,fn){S._css=null;return transacao(chaveTreinoUsuario(id),fn)}
 /* ── O DADO CARREGA O DONO ──────────────────────────────────────────────────
    A perda de 14/10 teve uma causa só, por trás de todos os sintomas: o objeto
    de dados pessoais não dizia de quem era. S.pro era um objeto qualquer, e
@@ -4268,7 +4269,15 @@ const ESTILOS=[[/borbol|golfin|\bfly\b|\bbf\b/i,'borboleta'],[/costas?|\bcs\b/i,
  [/peito|\bpt\b|bruç/i,'peito'],[/medley|\bmd\b|4\s*estilos/i,'medley'],[/livre|crawl|\bcr\b|\bfr\b/i,'livre']];
 const RECURSOS=[[/pernad|perna|kick/i,'pernada'],[/braçad|braço|pull/i,'braçada'],[/educativ|técnic|drill/i,'técnica'],
  [/palmar|paddle/i,'palmar'],[/saíd|partida|start/i,'saída'],[/vira|turn/i,'virada'],[/filipin|pullout|submers/i,'filipina'],
- [/progressiv/i,'progressivo'],[/boia|pull\s*buoy/i,'boia']];
+ [/progressiv/i,'progressivo'],[/boia|pull\s*buoy/i,'boia'],
+ /* águas abertas (fase 1): o que a piscina consegue treinar da prova sem parede.
+    Marcações, não exclusões — o tiro continua contando como esforço normal. */
+ [/sighting|mira[rd]|navega[çc]|cabe[çc]a\s*(alta|fora|levantada)|\bpolo\b/i,'sighting'],
+ [/cont[íi]nuo|sem\s*(parar|encostar|tocar|borda|parede)/i,'contínuo'],
+ [/neoprene|wetsuit/i,'neoprene'],
+ [/aliment|\bfeed\b|hidrata|\bgel\b/i,'alimentação'],
+ [/pelot[ãa]o|v[áa]cuo|drafting|sa[íi]da\s*em\s*massa/i,'pelotão']];
+const TAGS_AA=['sighting','contínuo','neoprene','alimentação','pelotão'];
 const CABECA=/^(aquecimen|aquec|warm|ativa|t[ée]cnic|educativ|parte\s*princip|principal|s[ée]rie|conjunto|main|set\b|tiros?\b|velocidad|aer[óo]bi|limiar|soltura|volta[\s-]*[àa]?\s*calma|volta calma|desaquec|pr[ée][\s-]*principal|complemento|final|regenerat|poliment|core|seco|dryland|travessia|simula|prepara|recupera|trote|bloco\s+princip|prova\s*teste|teste\s*de\s*prova)/i;
 
 /* ── UMA LINHA PODE TER MAIS DE UMA SÉRIE (v188) ───────────────────────────
@@ -4284,7 +4293,8 @@ function expandirLinha(l){
   const m=String(l||'').match(/^\s*(\d{1,2})\s*[x\u00d7]\s*\(([^)]+)\)\s*(.*)$/i);
   let mult=1, corpo=String(l||'');
   if(m){ mult=Math.min(+m[1],12)||1; corpo=m[2]+(m[3]?' '+m[3]:''); }
-  const partes=corpo.split(/\s*\+\s*/).map(x=>x.trim()).filter(Boolean);
+  /* o "+" de "CSS+3" é ritmo, não separador de séries */
+  const partes=corpo.split(/(?<!\bcss\s*)\s*\+\s*/i).map(x=>x.trim()).filter(Boolean);
   if(mult===1&&partes.length<2)return null;
   return {mult,partes};
 }
@@ -4489,7 +4499,16 @@ function linhaParaItem(l,tit){
      como se fosse um comentário — 400 m onde eram 800. */
   const mr=obs.match(/^(\d{1,2})\s*[x\u00d7]$/i);
   if(mr){ rodadas=Math.min(rodadas*(+mr[1]||1),12); obs=''; }
-  return{id:uid(),rodadas,reps,dist,estilo,tags,intervalo,pausa:parsePausa(l),parcial,forte,obs,texto:l,vol:rodadas*reps*dist};
+  const css=cssDaLinha(l);
+  return{id:uid(),rodadas,reps,dist,estilo,tags,intervalo,pausa:parsePausa(l),parcial,forte,obs,texto:l,vol:rodadas*reps*dist,...(css!=null?{css}:{})};
+}
+/* "8x100 livre CSS+3" → +3 s/100m sobre a CSS de cada atleta. "CSS" sozinho é 0.
+   O técnico escreve UM treino e cada atleta lê o próprio ritmo-alvo. */
+function cssDaLinha(l){
+  const m=String(l||'').match(/\bcss\b\s*(?:([+\-−–])\s*(\d{1,2}(?:[.,]\d)?))?/i);
+  if(!m)return null;
+  if(!m[1])return 0;
+  return (m[1]==='+'?1:-1)*parseFloat(m[2].replace(',','.'));
 }
 /* ⚠️ `b.itens` SEM GUARDA DERRUBAVA O TREINO INTEIRO. Isto roda dentro do
    try/catch da consolidação: um bloco gravado sem `itens` — por versão antiga,
@@ -4552,6 +4571,119 @@ function pctTiro(dados,e){
 function pbEstimado(dados,dist,estilo){
   const p=(dados&&dados.pbs)||{};
   return !Object.keys(p).some(k=>{const[d,e]=k.split(' ');return +d===dist&&e===estilo});
+}
+/* ── CSS — VELOCIDADE CRÍTICA DE NADO (águas abertas, fase 1) ─────────────
+   A equipe não faz teste de referência, então a CSS sai do que já existe: os
+   tempos de livre FORTES lançados no treino e as provas. Modelo de velocidade
+   crítica (D = D' + CS·t): com DOIS esforços de distâncias diferentes a conta
+   é direta e devolve também o D'. Com UM só, assume-se D' entre 10 e 30 m
+   (faixa usual de nadadores treinados) — e o resultado sai EM FAIXA, rotulado
+   como estimado. Nunca um número mais preciso do que o dado permite.
+   Piscinas não se misturam: um 400 de 50m com um 200 de 25m distorceria a CSS. */
+const CSS_DL=20, CSS_DL_FAIXA=[10,30];
+const CSS_PARES=[[400,200],[800,400],[1500,400],[1000,400],[500,200],[400,100],[300,100],[200,100]];
+const CSS_DIAS_TIRO=150, CSS_DIAS_PROVA=400, CSS_TTL=10*60*1000;
+function cssDeMarcas(lista){
+  const ok=(lista||[]).filter(x=>x&&x.tempo>0&&x.dist>=100);
+  if(!ok.length)return null;
+  const pis=ok.some(x=>(x.pis||'SC25')==='SC25')?'SC25':'LC50';
+  const best={};
+  for(const x of ok){ if((x.pis||'SC25')!==pis)continue; if(!best[x.dist]||x.tempo<best[x.dist].tempo)best[x.dist]=x; }
+  for(const [d2,d1] of CSS_PARES){
+    const a=best[d1],b=best[d2]; if(!a||!b)continue;
+    const dt=b.tempo-a.tempo; if(dt<=0)continue;
+    const pace=dt/(d2-d1)*100, p2=b.tempo/d2*100;
+    /* CSS é sempre um pouco mais lenta que o ritmo médio da distância longa;
+       fora disso um dos dois tempos não foi esforço de verdade */
+    if(pace<p2*0.97||pace>p2*1.35)continue;
+    return{pace:Math.round(pace),faixa:[Math.round(pace*0.98),Math.round(pace*1.02)],tipo:'par',pis,
+      usados:[a,b],dl:Math.round(d2-(d2-d1)/dt*b.tempo)};
+  }
+  const ds=Object.keys(best).map(Number).sort((x,y)=>y-x);
+  for(const d of ds){
+    const x=best[d], pd=x.tempo/d*100, f=dl=>Math.round(pd/(1-dl/d));
+    return{pace:f(CSS_DL),faixa:[f(CSS_DL_FAIXA[0]),f(CSS_DL_FAIXA[1])],tipo:'uma',pis,usados:[x]};
+  }
+  return null;
+}
+/* faixas usuais de treino por CSS, em segundos por 100m sobre ela */
+const CSS_ZONAS=[
+  {n:'Recuperação',de:15,ate:null,dsc:'solto, técnica, volta à calma'},
+  {n:'Aeróbio',de:8,ate:15,dsc:'base, nado longo confortável'},
+  {n:'Ritmo de prova longa',de:3,ate:8,dsc:'travessia, triathlon olímpico e 70.3'},
+  {n:'Limiar (CSS)',de:-2,ate:3,dsc:'séries de 100 a 400 com pausa curta'},
+  {n:'Acima do limiar',de:null,ate:-2,dsc:'tiros curtos, saída forte, fechamento'}];
+function fmtPace(ms){ if(ms==null||isNaN(ms))return'—'; const t=Math.round(ms/1000); return`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`; }
+function ritmoAA(dist,ms){ return(dist>0&&ms>0)?Math.round(ms/dist*100):null; }
+/* os esforços de livre do atleta: provas (com data), tiros fortes lançados nos
+   treinos e, só onde não há nada datado, o PB de Marcas. Lê os mesmos
+   documentos de treino que o técnico e o atleta já leem — sem coleta nova. */
+async function marcasLivreAtleta(atId){
+  const h0=new Date(hoje()+'T00:00:00'), idade=d=>Math.floor((h0-new Date((d||'')+'T00:00:00'))/86400000);
+  const dados=atId===S.u.id?(S.pro||{}):((await DB.get(kPerf(S.u.equipe,atId)))||{});
+  const out=[];
+  for(const r of (dados.resultados||[]))
+    if(r&&r.estilo==='livre'&&r.tempo>0&&r.dist>=100&&r.data&&idade(r.data)>=0&&idade(r.data)<=CSS_DIAS_PROVA)
+      out.push({dist:r.dist,tempo:r.tempo,pis:r.piscina||'SC25',data:r.data,fonte:'prova'});
+  const metas=(S.tridx||[]).filter(m=>(m.para||[]).includes(atId)&&m.data&&idade(m.data)>=0&&idade(m.data)<=CSS_DIAS_TIRO);
+  const docs=await Promise.all(metas.map(m=>Promise.resolve(DB.get(m._pessoal?kPTr(S.u.id,m.id):kTr(S.u.equipe,m.id))).catch(()=>null)));
+  const fora=['pernada','técnica','braçada','filipina','palmar','boia'];
+  docs.forEach((t,ix)=>{
+    if(!t||t.piscina==='AA')return;
+    const data=t.data||metas[ix].data;
+    for(const b of (t.blocos||[]))for(const i of ((b&&b.itens)||[])){
+      if(!i||i.estilo!=='livre'||!(i.dist>=100)||(i.tags||[]).some(x=>fora.includes(x)))continue;
+      if(!(i.forte||/teste|\bcss\b|m[áa]xim/i.test(i.texto||'')))continue;
+      if(/broken|quebrad/i.test((i.texto||'')+' '+((b&&b.titulo)||'')))continue;
+      const rec=t.registros&&t.registros[atId]&&t.registros[atId][i.id]; if(!rec)continue;
+      const ts=[...(rec.tempos||[]),...((rec.rd||[]).flatMap(r=>(r&&r.tempos)||[]))].filter(x=>x>0);
+      for(const x of ts)out.push({dist:i.dist,tempo:x,pis:t.piscina==='LC50'?'LC50':'SC25',data,fonte:'tiro'});
+    }
+  });
+  const tem=new Set(out.map(x=>x.dist+'|'+x.pis));
+  for(const [k,v] of Object.entries(dados.pbs||{})){
+    const [d,e,pp]=k.split(' '), pis=pp||'SC25';
+    if(e!=='livre'||!(+d>=100)||!(v>0)||tem.has(d+'|'+pis))continue;
+    out.push({dist:+d,tempo:v,pis,data:null,fonte:'pb'});
+  }
+  return out;
+}
+let _cssIndo={};
+function cssCache(atId){ const c=S._css&&S._css[atId]; return(c&&Date.now()-c.em<CSS_TTL)?c:null; }
+function pedirCSS(atId){
+  if(!atId||cssCache(atId)||_cssIndo[atId])return;
+  _cssIndo[atId]=true;
+  marcasLivreAtleta(atId).then(l=>cssDeMarcas(l)).then(v=>{ S._css=S._css||{}; S._css[atId]={v,em:Date.now()}; })
+    .catch(e=>{ try{console.warn('[css]',e)}catch(_){} S._css=S._css||{}; S._css[atId]={v:null,em:Date.now(),erro:true}; })
+    .finally(()=>{ delete _cssIndo[atId]; render(); });
+}
+function descrEsforcoCSS(x){
+  return`${x.dist}m em ${fmt(x.tempo,true)} <span class="muted">(${x.fonte==='prova'?'prova':x.fonte==='tiro'?'treino':'PB em Marcas'}${x.data?', '+brData(x.data):''})</span>`;
+}
+/* o cartão da CSS: valor, de onde veio, zonas e como deixá-la medida */
+function blocoCSS(atId,eu){
+  const c=cssCache(atId);
+  if(!c){ pedirCSS(atId); return'<div class="small muted">Calculando a CSS…</div>'; }
+  const v=c.v;
+  if(!v)return`<p class="small" style="margin:0">${c.erro?'Não consegui ler os treinos agora.':'Ainda não há tempo de livre forte para calcular.'} Quando ${eu?'você nadar':'o atleta nadar'} um <b>400</b> e um <b>200 livre fortes</b> e o tempo for lançado no treino, a CSS aparece aqui.</p>`;
+  const linhaZ=z=>{
+    const a=z.de==null?null:v.pace+z.de*1000, b=z.ate==null?null:v.pace+z.ate*1000;
+    const fx=z.ate==null?`${fmtPace(a)} ou mais lento`:z.de==null?`${fmtPace(b)} ou mais rápido`:`${fmtPace(b)} a ${fmtPace(a)}`;
+    return`<tr><td><b>${z.n}</b><div class="xs muted">${z.dsc}</div></td><td class="n" style="text-align:right;white-space:nowrap">${fx}</td></tr>`;
+  };
+  return`<div class="row" style="align-items:baseline;gap:8px;flex-wrap:wrap">
+      <span class="t" style="font-size:30px;font-weight:800">${v.tipo==='uma'?'≈ ':''}${fmtPace(v.pace)}</span>
+      <span class="small muted">por 100m · ${piscinaLabel(v.pis)}</span></div>
+    <p class="small" style="margin:6px 0 0">${v.tipo==='par'
+      ?`Medida por dois esforços fortes de livre: ${v.usados.map(descrEsforcoCSS).join(' e ')}.`
+      :`Estimada por um esforço só, ${descrEsforcoCSS(v.usados[0])}. Por isso é uma faixa: <b>${fmtPace(v.faixa[0])} a ${fmtPace(v.faixa[1])}</b>.`}</p>
+    <table style="margin-top:8px"><tbody>${CSS_ZONAS.map(linhaZ).join('')}</tbody></table>
+    <div class="xs muted" style="margin-top:8px">${v.tipo==='par'?'Atualiza sozinha quando sai um tempo forte melhor.':'Para virar medida: um <b>400</b> e um <b>200 livre fortes</b> na mesma semana, lançados no treino.'} No treino, a série escrita com <b>CSS+3</b> mostra o ritmo-alvo de cada atleta.</div>`;
+}
+function cardCSSAtleta(){
+  const u=S.u; if(!u||!(u.tipo==='aguas'||u.nivel==='Águas Abertas'))return'';
+  const c=cssCache(u.id); if(!c)pedirCSS(u.id);
+  return acc('tr_css','Seu ritmo de referência (CSS)',c&&c.v?`${c.v.tipo==='uma'?'≈ ':''}${fmtPace(c.v.pace)} por 100m`:'velocidade crítica de nado',blocoCSS(u.id,true));
 }
 /* Zonas por %PB (velocidade relativa ao seu melhor tempo — é o que o app mede).
    Aproxima as zonas aeróbias A1/A2/A3 (base→ritmo→potência) e o ritmo de prova.
@@ -4759,6 +4891,7 @@ function telaNovoTreino(){
     <div class="field"><label>Título</label><input id="ntTitulo" autocapitalize="sentences" value="${esc(R.titulo||'')}" placeholder="ex.: Velocidade e filipina"></div>
     <div class="field"><label>Cole o treino <span class="xs muted">(ou anexe um PDF abaixo)</span></label>
       <textarea id="ntTexto" onfocus="S.escrevendo=true" onblur="S.escrevendo=false" oninput="if(S.rascunho)S.rascunho.texto=this.value" placeholder="Aquecimento&#10;400 livre solto&#10;&#10;Principal&#10;8x50 peito saída 1'20 forte&#10;16x25 tiro máximo pausa 45&quot;">${esc(R.texto||'')}</textarea></div>
+    <div class="xs muted" style="margin:-4px 0 10px">Ritmo por atleta: escreva <b>CSS</b>, <b>CSS+5</b> ou <b>CSS-2</b> na série (ex.: <i>8x100 livre CSS+3</i>). Cada atleta vê o próprio ritmo-alvo. Sighting, contínuo, neoprene e alimentação viram marcações de águas abertas.</div>
     <div class="field"><label>Treino em PDF <span class="xs muted">(opcional)</span></label>
       <input type="file" accept="application/pdf,.pdf" onchange="fileTreinoPDF(this)">
       <div id="ntPdfPrev" class="xs muted" style="margin-top:4px">${TREINOPDF?'PDF anexado ✓':(ed&&S.treino.pdf?'PDF já anexado a este treino':'')}</div></div>
@@ -5135,7 +5268,7 @@ function linhaSerie(t,i,at,blocoSolto,tituloBloco){
   const botao=semCrono?''
     :`<button class="sm ghost" style="font-weight:800;font-size:18px;line-height:1;padding:6px 12px${logged?'':';color:var(--water)'}" title="${logged?'editar tempos':'registrar tempo'}" onclick="S.rd=0;abrirLancamento('${i.id}','${at.id}')">${logged?'✎':'+'}</button>`;
   const chips=aa
-    ? (rec.ritmo100!=null?`<div class="chips"><span class="chip">ritmo /100m · ${fmt(rec.ritmo100,true)}</span></div>`:'')
+    ? (rec.ritmo100!=null?`<div class="chips"><span class="chip">ritmo /100m · ${fmt(rec.ritmo100,true)}</span>${rec.distAA&&rec.tempoAA?`<span class="chip">${rec.distAA}m em ${fmt(rec.tempoAA,true)}</span>`:''}${rec.neoprene?'<span class="chip">neoprene</span>':''}${rec.cond?`<span class="chip">${COND_AA[rec.cond]||rec.cond}</span>`:''}</div>`:'')
     : bkSerie
       /* o destaque é o tempo da prova; os trechos ficam ao lado, menores */
       ? (()=>{const bkI=bkSerie, rr=multi?rds:[rec];
@@ -5153,6 +5286,19 @@ function linhaSerie(t,i,at,blocoSolto,tituloBloco){
           ? ` <span style="color:var(--water)">(${pa.map((v,k)=>v==null?'—':fmt(k===0?v:v-pa[k-1],true)).join(' · ')})</span>`
           : (i.parcial&&pa!=null?` <span style="color:var(--water)">(${fmt(pa,true)}+${fmt(x-pa,true)})</span>`:'');
         return`<span class="chip ${x===mel?'best':''}">${ix+1}· ${fmt(x,true)}${extra}</span>`;}).join('')}</div>`:'');
+  const extrasAA=(()=>{
+    const tg=(i.tags||[]).filter(x=>TAGS_AA.includes(x)).map(x=>`<span class="chip">${x}</span>`);
+    let alvo='';
+    if(i.css!=null){
+      const off=i.css?` ${i.css>0?'+':'−'}${Math.abs(i.css)}`:'';
+      const c=cssCache(at.id);
+      if(!c){ pedirCSS(at.id); alvo=`<span class="chip">CSS${off} · calculando…</span>`; }
+      else if(!c.v)alvo=`<span class="chip" title="sem tempo de livre forte para calcular a CSS deste atleta">CSS${off} · sem CSS ainda</span>`;
+      else{ const pc=c.v.pace+i.css*1000, ap=c.v.tipo==='uma'?'≈ ':'';
+        alvo=`<span class="chip best" title="CSS ${fmtPace(c.v.pace)}${off} por 100m">alvo ${ap}${fmtPace(pc)}/100m${i.dist!==100?` · ${i.dist}m em ${ap}${fmtPace(pc*i.dist/100)}`:''}</span>`; }
+    }
+    return(alvo||tg.length)?`<div class="chips" style="margin-top:4px">${alvo}${tg.join('')}</div>`:'';
+  })();
   return`<div class="item ${logged?'sel':''}">
     <div class="row" style="align-items:baseline;flex-wrap:wrap;gap:6px">
       <span class="grow" style="min-width:58%"><b>${esc(i.texto||((i.rodadas>1?i.rodadas+'x ':'')+(i.reps>1?i.reps+'×':'')+i.dist+' '+i.estilo))}</b></span>
@@ -5160,6 +5306,7 @@ function linhaSerie(t,i,at,blocoSolto,tituloBloco){
       ${z?`<span class="z ${z.c}" title="${pct.toFixed(0)}% do PB de ${bkSerie?bkSerie.dist:i.dist}m — média ${bkSerie?`dos ${ts.length} broken(s)`:`dos ${ts.length} tiro(s) da série`}${pctMel?` · melhor ${pctMel.toFixed(0)}%`:''}">${pct.toFixed(0)}%</span>`:''}
       ${botao}
     </div>
+    ${extrasAA}
     ${chips}
   </div>`;
 }
@@ -5664,12 +5811,22 @@ function abrirLancamento(itemId,atletaId){
   const at=(ehGestor()?S.elenco:[S.u]).find(a=>a.id===atletaId)||S.u;
   const rec=(t.registros?.[atletaId]?.[itemId])||{};
   if(t.piscina==='AA'){
+    const dPad=rec.distAA||((item.reps||1)*(item.rodadas||1)*item.dist)||'';
     sheet(`<h2>${item.reps>1?item.reps+'×':''}${item.dist} ${item.estilo}</h2>
       <div class="small muted">${esc(at.nome)} · águas abertas</div>
       ${faixaAtletasLancamento(itemId,atletaId)}
-      <div class="field" style="margin-top:12px"><label>Ritmo médio por 100m</label>
+      <div class="grid2" style="margin-top:12px">
+        <div class="field"><label>Distância nadada (m)</label><input id="aaDist" inputmode="numeric" value="${dPad}"></div>
+        <div class="field"><label>Tempo total</label>${campoTempoCasas('aaTempo',rec.tempoAA!=null?rec.tempoAA:null,1500,true)}</div>
+      </div>
+      <div class="xs muted" style="margin:-4px 0 8px">Com distância e tempo, o ritmo por 100m sai sozinho. Sem o tempo total, informe o ritmo abaixo.</div>
+      <div class="field"><label>Ritmo médio por 100m</label>
         ${campoTempoCasas('aaRitmo',rec.ritmo100!=null?rec.ritmo100:null,100,false)}</div>
-      <div class="xs muted">Uma casa para cada unidade: minuto, segundo, centésimo — ex.: 1 : 45 . 00</div>
+      <div class="field"><label>Neoprene</label><div class="opt">
+        <button type="button" id="aaNeoN" class="${rec.neoprene?'':'on'}" onclick="aaNeo(false)">Sem</button>
+        <button type="button" id="aaNeoS" class="${rec.neoprene?'on':''}" onclick="aaNeo(true)">Com</button></div></div>
+      <div class="field"><label>Condição da água</label><select id="aaCond">
+        <option value="">—</option>${Object.entries(COND_AA).map(([k,v])=>`<option value="${k}" ${rec.cond===k?'selected':''}>${v}</option>`).join('')}</select></div>
       <button class="primary full" style="margin-top:12px" onclick="salvarRitmoAA('${itemId}','${atletaId}')">Salvar</button>`);
     return;
   }
@@ -5859,11 +6016,21 @@ async function delTempo(itemId,atletaId,i,rd){
   toast('Tempo '+(i+1)+' apagado');
   abrirLancamento(itemId,atletaId);
 }
+const COND_AA={parada:'água parada',ondulacao:'ondulação',correnteza:'correnteza'};
+function aaNeo(sim){
+  const s=document.getElementById('aaNeoS'),n=document.getElementById('aaNeoN');
+  if(s)s.classList.toggle('on',!!sim); if(n)n.classList.toggle('on',!sim);
+}
 async function salvarRitmoAA(itemId,atletaId){
-  const ms=lerTempoCasas('aaRitmo',100,false);
+  const elT=document.getElementById('aaTempo');
+  const dist=parseInt((document.getElementById('aaDist')||{}).value,10)||null;
+  const tt=elT?msDeTexto(elT.value,(elT.dataset.casas||'h,min,s,cent').split(',')):null;
+  const ms=ritmoAA(dist,tt)||lerTempoCasas('aaRitmo',100,false);
+  const neo=!!(document.getElementById('aaNeoS')&&document.getElementById('aaNeoS').classList.contains('on'));
+  const cond=((document.getElementById('aaCond')||{}).value)||null;
   const t=await lerTreinoUsuario(S.treino.id)||S.treino;
   t.registros=t.registros||{}; t.registros[atletaId]=t.registros[atletaId]||{};
-  t.registros[atletaId][itemId]={ritmo100:ms,tempos:[],parciais:[],em:Date.now(),por:S.u.nome};
+  t.registros[atletaId][itemId]={ritmo100:ms,distAA:dist,tempoAA:tt||null,neoprene:neo,cond,tempos:[],parciais:[],em:Date.now(),por:S.u.nome};
   t.atualizado=Date.now();
   await gravarTreinoUsuario(t); S.treino=t;
   fecharSheet(); toast(ms!=null?'Ritmo salvo':'Ritmo removido'); render();
@@ -5995,6 +6162,7 @@ function telaTreinosAtleta(){
   ${cardInicioGuiado(lista.length)}
   <button class="ghost full" style="margin-bottom:10px" onclick="abrirMeusGrupos()">Meus grupos e treinos recebidos</button>
   ${cardVinculosAtleta()}
+  ${cardCSSAtleta()}
   ${heroTreino(meus)}
   ${faixaSemana()}
   ${futuros?`<div class="xs muted" style="margin:2px 0 8px">${futuros===1?'Há 1 treino programado':'Há '+futuros+' treinos programados'} para os próximos dias — cada um aparece aqui no seu dia.</div>`:''}
@@ -11067,6 +11235,46 @@ teste('competição','as abas de ano cobrem o que existe e o ano corrente',a=>{
     a.ok(/\bsel\b[^>]*>2027/.test(html),'e a ativa vem marcada');
   } finally { S.compAno=bk; }
 });
+teste('águas abertas','CSS+3 na série vira deslocamento por atleta',a=>{
+  a.eq(cssDaLinha('8x100 livre CSS+3'),3,'CSS+3');
+  a.eq(cssDaLinha('4x200 css - 2'),-2,'css - 2, minúsculo e com espaço');
+  a.eq(cssDaLinha('400 livre CSS'),0,'CSS sozinho é o próprio ritmo');
+  a.eq(cssDaLinha('8x50 peito forte'),null,'sem CSS não há alvo');
+  const b=interpretar('Principal\n8x100 livre CSS+3 sighting a cada 25\n1x600 contínuo sem encostar na borda');
+  const it=b[0].itens;
+  a.eq(it[0].css,3,'o item guarda o deslocamento');
+  a.ok(it[0].tags.includes('sighting'),'sighting vira marcação');
+  a.ok(it[1].tags.includes('contínuo'),'contínuo vira marcação');
+  a.eq(it[1].css,undefined,'item sem CSS não ganha o campo');
+  const dup=interpretar('Principal\n4x100 livre CSS+2 + 200 solto')[0].itens;
+  a.eq(dup.length,2,'o + entre séries continua separando');
+  a.eq(dup[0].css,2,'e o + do CSS não separa');
+});
+teste('águas abertas','CSS medida com 400 e 200 fortes',a=>{
+  const r=cssDeMarcas([{dist:400,tempo:360000,pis:'SC25',fonte:'tiro'},{dist:200,tempo:170000,pis:'SC25',fonte:'tiro'}]);
+  a.eq(r.tipo,'par','dois esforços = medida');
+  a.eq(r.pace,95000,'(360−170)/2 = 1:35 por 100m');
+  a.ok(r.dl>0&&r.dl<40,'D\' plausível');
+});
+teste('águas abertas','CSS com um esforço só sai em faixa',a=>{
+  const r=cssDeMarcas([{dist:400,tempo:360000,pis:'SC25',fonte:'prova'}]);
+  a.eq(r.tipo,'uma','estimada');
+  a.ok(r.faixa[0]<r.pace&&r.pace<r.faixa[1],'faixa em volta do valor');
+  a.ok(r.pace>90000,'mais lenta que o ritmo médio do 400');
+});
+teste('águas abertas','par incoerente não vira CSS e piscinas não se misturam',a=>{
+  /* 400 nadado solto: a CSS sairia lentíssima — cai para estimativa de um esforço */
+  const r=cssDeMarcas([{dist:400,tempo:540000,pis:'SC25'},{dist:200,tempo:170000,pis:'SC25'}]);
+  a.eq(r.tipo,'uma','o par é recusado');
+  const m=cssDeMarcas([{dist:400,tempo:360000,pis:'SC25'},{dist:200,tempo:176000,pis:'LC50'}]);
+  a.eq(m.tipo,'uma','400 de 25m com 200 de 50m não forma par');
+  a.eq(cssDeMarcas([]),null,'sem dado, sem CSS');
+});
+teste('águas abertas','ritmo por 100m sai de distância e tempo',a=>{
+  a.eq(ritmoAA(1500,1500000),100000,'1500 em 25:00 = 1:40/100m');
+  a.eq(ritmoAA(0,1000),null,'sem distância não há ritmo');
+  a.eq(fmtPace(95400),'1:35','ritmo arredondado ao segundo');
+});
 teste('marcas','tiro acima de 110% do PB fica fora das contas',a=>{
   const pro={pbs:{'50 peito SC25':40}};               /* 25 estimado: 18,6 s */
   a.eq(pctTiro(pro,{dist:25,estilo:'peito',tempo:15.2}),null,'15,2 s seria 122%: fora');
@@ -13196,6 +13404,11 @@ function telaAtletaDetalhe(){
     </tbody></table>
   </div>
   ${cardFadigaAtleta(a)}
+  <div class="card"><div class="eyebrow">ritmo de referência (CSS)${info('CSS — velocidade crítica de nado',
+      `É o ritmo por 100m que o atleta sustenta num esforço contínuo longo — a referência usual de treino no triathlon e nas águas abertas.`
+      +`<br><br>Sai dos tempos de <b>livre fortes</b> lançados nos treinos e das provas. Com dois esforços (ex.: 400 e 200) é medida; com um só, sai em faixa e marcada como estimada.`
+      +`<br><br>No treino, escreva <b>CSS+3</b> numa série e cada atleta vê o próprio ritmo-alvo.`)}</div>
+    ${blocoCSS(a.id,false)}</div>
   <div class="card">
     <div class="eyebrow">currículo ABMN do atleta${info('Currículo ABMN do atleta',
       `Importe o <b>Currículo On-Line</b> (PDF) e o app registra as marcas dele.`
@@ -25447,11 +25660,23 @@ Soltura
 600 livre progressivo
 
 Principal
-3x800 livre ritmo de travessia pausa 60"
+3x800 livre CSS+5 sighting a cada 100 pausa 60"
 8x50 livre forte 1'00
 
 Soltura
 300 livre`},
+    {d:-6,tit:'Teste de CSS',niv:'Águas Abertas',para:[ids['Letícia Prado']],
+     fixos:{'1x400 livre forte teste CSS':[370000],'1x200 livre forte teste CSS':[177000]},txt:
+`Aquecimento
+400 livre solto
+
+Principal
+1x400 livre forte teste CSS
+200 livre solto
+1x200 livre forte teste CSS
+
+Soltura
+200 costas`},
     {d:-2,tit:'Técnica de crawl e viradas',niv:'Aperfeiçoamento',para:[ids['Camila Ferraz']],txt:
 `Aquecimento
 300 livre
@@ -25468,7 +25693,7 @@ Soltura
   ];
   const idx=[];
   const rnd=(s=>()=>((s=(s*1664525+1013904223)%4294967296)/4294967296))(20260804);
-  const perfilPB={ [ids['Lucas Andrade']]:30210, [ids['Rafael Nunes']]:32100, [ids['Diego Matos']]:31800 };
+  const perfilPB={ [ids['Lucas Andrade']]:30210, [ids['Rafael Nunes']]:32100, [ids['Diego Matos']]:31800, [ids['Letícia Prado']]:43000 };
   for(const tr of treinos){
     const dt=new Date(); dt.setDate(dt.getDate()+tr.d);
     const data=dt.toISOString().slice(0,10);
@@ -25489,6 +25714,8 @@ Soltura
             const x=Math.round((base/f)*(1+k*(i.forte?.007:.004))*(1+(rnd()-.5)*.012));
             tempos.push(x); if(i.parcial)parciais.push(Math.round(x*(.452+(rnd()-.5)*.008)));
           }
+          /* o teste de CSS da demonstração precisa de tempos coerentes entre si */
+          if(tr.fixos&&tr.fixos[i.texto]){ tempos.length=0; parciais.length=0; tempos.push(...tr.fixos[i.texto]); }
           (t.registros[aid]=t.registros[aid]||{})[i.id]={tempos,parciais,em:Date.now()};
         }
       }
