@@ -31,3 +31,5 @@ Desktop.ini
 # === Temporários ===
 *.log
 *.tmp
+
+__pycache__/

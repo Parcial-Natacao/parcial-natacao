@@ -61,9 +61,10 @@ Depois, abra um **Pull Request** no GitHub para revisão antes do merge em `main
 
 ### ⚠️ Mudou ícone, manifest ou outro arquivo estático?
 
-Incremente **também** a constante `VERSAO` no [`sw.js`](sw.js). O nome do cache
-do service worker deriva dela: sem incrementar, o cache antigo continua sendo
-servido e **o arquivo novo nunca chega ao usuário**. Já aconteceu — o ícone foi
+A constante `VERSAO` do [`sw.js`](sw.js) agora sobe sozinha a cada merge (veja
+"Versão do app"). O nome do cache do service worker deriva dela: sem ela
+mudar, o cache antigo continua sendo servido e **o arquivo novo nunca chega
+ao usuário**. Já aconteceu — o ícone foi
 trocado, a `VERSAO` não, e o app seguiu mostrando o ícone velho.
 
 Para ícones há um segundo detalhe: o iOS guarda o ícone da tela de início fora
@@ -72,9 +73,24 @@ no `manifest.webmanifest` — mudar esse número é o que faz o iPhone buscar de
 novo. Os três lugares (`index.html`, `manifest.webmanifest` e a lista
 `ESSENCIAIS` do `sw.js`) precisam usar o **mesmo** número.
 
-### Versão do app
+### Versão do app — automática, não mexa
 
-O app tem uma constante `VER` no `index.html` (ex.: `'v67'`). **Ao fazer uma mudança visível ao usuário, incremente `VER`** — é o que sinaliza aos usuários que há versão nova (e ajuda no cache-busting do PWA).
+**PR não muda a versão.** Não edite `const VER` no `index.html`, os `?v=` das
+tags `<script>` nem a `VERSAO` do `sw.js`. Depois de cada merge no main, a
+automação [`versao.yml`](.github/workflows/versao.yml) aumenta a versão nos
+quatro lugares e grava no main (script: [`tools/versao.py`](tools/versao.py)).
+
+Antes era manual, e dois PRs abertos ao mesmo tempo **sempre** entravam em
+conflito nessas mesmas linhas.
+
+| quer | escreva no título do PR | exemplo |
+|---|---|---|
+| correção (padrão) | nada | 2.27.0 → 2.27.1 |
+| recurso novo | `[menor]` | 2.27.1 → 2.28.0 |
+| mudança grande | `[maior]` | 2.28.0 → 3.0.0 |
+
+Mudança só em `.md` não gera versão. Se alguém aumentar à mão, a automação
+mantém o número e só alinha os quatro lugares.
 
 ---
 

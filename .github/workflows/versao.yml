@@ -1,0 +1,69 @@
+# Versão automática: depois de cada merge no main, aumenta a versão nos quatro
+# lugares (index.html: VER e as tags ?v=; sw.js: VERSAO) e grava no main.
+#
+# Por quê: cada PR aumentava a versão nas mesmas linhas, e dois PRs abertos ao
+# mesmo tempo sempre entravam em conflito. Agora o PR NÃO mexe na versão.
+#   - padrão: correção (2.27.0 → 2.27.1)
+#   - [menor] no título do PR ou num commit: recurso novo (2.27.1 → 2.28.0)
+#   - [maior] no título do PR ou num commit: mudança grande (2.28.0 → 3.0.0)
+# Se alguém aumentou a versão à mão, ela é mantida e só os quatro lugares são
+# alinhados. Mudança só em documentação (.md) não gera versão.
+name: versão automática
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: versao-main
+  cancel-in-progress: false
+
+jobs:
+  versao:
+    # o commit da própria versão não dispara outra versão
+    if: ${{ !contains(github.event.head_commit.message, '[versão automática]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: calcula e grava a versão
+        env:
+          ANTES_SHA: ${{ github.event.before }}
+        run: |
+          set -e
+          ANTES=""
+          if [ -n "$ANTES_SHA" ] && git cat-file -e "$ANTES_SHA" 2>/dev/null; then
+            ANTES=$(git show "$ANTES_SHA:index.html" | grep -oP "const VER='\Kv[\d.]+" || true)
+            MSGS=$(git log --format=%B "$ANTES_SHA..HEAD")
+          else
+            MSGS=$(git log -1 --format=%B)
+          fi
+          TIPO=correcao
+          if echo "$MSGS" | grep -qi '\[menor\]'; then TIPO=menor; fi
+          if echo "$MSGS" | grep -qi '\[maior\]'; then TIPO=maior; fi
+          NOVA=$(python3 tools/versao.py --antes "$ANTES" --tipo "$TIPO")
+          echo "antes=$ANTES tipo=$TIPO nova=$NOVA"
+          if git diff --quiet; then echo "a versão já está certa"; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "Versão $NOVA [versão automática]"
+          # outro merge pode ter entrado enquanto isto rodava
+          for i in 1 2 3; do
+            if git push; then exit 0; fi
+            git pull --rebase
+          done
+          exit 1
+      - name: publica o site com a versão nova
+        # push feito pelo token do Actions nem sempre dispara o GitHub Pages
+        run: |
+          curl -s -o /dev/null -w "pages build: %{http_code}\n" -X POST \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages/builds" || true
