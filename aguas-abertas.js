@@ -213,9 +213,21 @@ function aaNeopreneTri(dist,idade){ return{proibido:(dist>1500||idade>=60)?24.6:
 
 /* ══ TELA ══════════════════════════════════════════════════════════════════ */
 function aaAlvoU(){ return S.laudoAtleta?((S.elenco||[]).find(a=>a.id===S.laudoAtleta)||null):S.u; }
+/* ⚠️ QUEM DECIDE O RELATÓRIO É A MARCAÇÃO DO TÉCNICO. Se a maior parte dos
+   treinos que o atleta recebeu nos últimos 60 dias foi lançada como Águas
+   Abertas (nível ou tipo), o relatório abre em águas abertas; Master e
+   Condicionamento abrem o relatório de piscina de sempre. Sem treino recebido
+   no período, vale o cadastro do atleta. O seletor no topo continua valendo. */
+function relVistaPelosTreinos(id){
+  const ts=(S.tridx||[]).filter(t=>(t.para||[]).includes(id)&&aaDias(t.data)>=0&&aaDias(t.data)<60);
+  if(!ts.length)return null;
+  const aa=ts.filter(t=>t.nivel==='Águas Abertas'||t.piscina==='AA').length;
+  return aa*2>ts.length?'aa':'piscina';
+}
 function relVista(){
   const id=_alvoId();
   if(S.relVista&&S.relVista.id===id)return S.relVista.v;
+  const pt=relVistaPelosTreinos(id); if(pt)return pt;
   const u=aaAlvoU(); return u&&u.tipo==='aguas'?'aa':'piscina';
 }
 function trocarRelVista(v){ S.relVista={id:_alvoId(),v}; render(); }
