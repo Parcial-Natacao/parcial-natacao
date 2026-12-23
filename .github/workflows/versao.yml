@@ -4,8 +4,9 @@
 # Por quê: cada PR aumentava a versão nas mesmas linhas, e dois PRs abertos ao
 # mesmo tempo sempre entravam em conflito. Agora o PR NÃO mexe na versão.
 #   - padrão: correção (2.27.0 → 2.27.1)
-#   - [menor] no título do PR ou num commit: recurso novo (2.27.1 → 2.28.0)
-#   - [maior] no título do PR ou num commit: mudança grande (2.28.0 → 3.0.0)
+#   - [menor] no TÍTULO do PR: recurso novo (2.27.1 → 2.28.0)
+#   - [maior] no TÍTULO do PR: mudança grande (2.28.0 → 3.0.0)
+#   (só a mensagem do merge é lida — commits do PR não contam)
 # Se alguém aumentou a versão à mão, ela é mantida e só os quatro lugares são
 # alinhados. Mudança só em documentação (.md) não gera versão.
 name: versão automática
@@ -41,10 +42,11 @@ jobs:
           ANTES=""
           if [ -n "$ANTES_SHA" ] && git cat-file -e "$ANTES_SHA" 2>/dev/null; then
             ANTES=$(git show "$ANTES_SHA:index.html" | grep -oP "const VER='\Kv[\d.]+" || true)
-            MSGS=$(git log --format=%B "$ANTES_SHA..HEAD")
-          else
-            MSGS=$(git log -1 --format=%B)
           fi
+          # ⚠️ SÓ A MENSAGEM DO MERGE (que traz o título do PR). Ler todos os
+          # commits do PR fez a v2.27.0 virar v3.0.0: a mensagem de um commit
+          # EXPLICAVA a regra citando "[maior]", e isso contou como pedido.
+          MSGS=$(git log -1 --format=%B HEAD)
           TIPO=correcao
           if echo "$MSGS" | grep -qi '\[menor\]'; then TIPO=menor; fi
           if echo "$MSGS" | grep -qi '\[maior\]'; then TIPO=maior; fi
