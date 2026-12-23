@@ -1004,7 +1004,10 @@ svg.chart{width:100%;height:auto;display:block}
    `VERSAO` e na lista `ESSENCIAIS`. Eles já derivaram uma vez: o index pedia
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
-   `versao` compara as tags com esta constante. ---------------------------- */
+   `versao` compara as tags com esta constante.
+   ⚠️ DESDE A v2.27 ELA SOBE SOZINHA: .github/workflows/versao.yml roda
+   tools/versao.py depois de cada merge no main. PR NÃO MEXE AQUI — era o que
+   fazia dois PRs abertos ao mesmo tempo sempre entrarem em conflito. ---- */
 const VER='v2.27.0';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
