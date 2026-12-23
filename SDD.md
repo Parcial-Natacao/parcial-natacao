@@ -137,6 +137,7 @@ provar que ainda vale.
 | A faixa de dias do mês **descreve, não conclui** | v187 | comparar "dias com dor" com "os outros" é a pergunta certa, mas com poucos dias de cada lado a diferença não separa efeito de acaso — e a causa pode ser a inversa (o treino forte de ontem gera a dor de hoje). A comparação com número entra depois, com mínimo de amostra e dizendo "associação observada" |
 | Outro relógio entra por **arquivo**, nunca por API com segredo | v187 | a API da WHOOP exige client secret e troca de token no servidor; o app não tem servidor, e pôr segredo no HTML é publicá-lo |
 | Um atleta, **uma fonte de VFC** | v187 | RMSSD de relógios diferentes não se mistura na mesma linha de base: trocar de aparelho recomeça a base, não a continua |
+| Relatório de águas abertas **sem nota de 0 a 100** e sem conversão de tabela piscina → mar | v2.26.0 | não há provas registradas para conferir se a nota acerta; a diferença é medida nos nados do próprio atleta (AGUAS-ABERTAS.md) |
 | Sem app nativo por enquanto | — | sincronização automática exigiria HealthKit/Health Connect |
 | Identificadores de armazenamento **não** são renomeados | — | `PFX='parcial_'`, projeto `parcial-cdb0e`, chaves `u_`/`pro_`/`eq_` |
 
@@ -201,6 +202,8 @@ Reencenar, no navegador, com banco simulado:
 - [x] Publicar regras e índices (19/10/2026): `firebase/firestore.rules` publicado
       em Firestore › Regras e os dois índices de `group_members` criados e **Ativados**.
       Falta conferir o piloto no ambiente de destino, conforme roteiro.
+- [ ] Revisar com profissional os limites heurísticos de águas abertas: etapas da
+      primeira prova, expoentes 1,03–1,08 e margens de 3% e 5% da projeção.
 - [ ] Decidir sobre plano Blaze — destravaria PITR (hoje inexistente no Spark) e
       o Storage para anexos.
 
