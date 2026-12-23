@@ -27,7 +27,9 @@ performance" (Performance Score / Readiness / correlações etc.).
   token do Firebase.
 
 **Cadastro e avisos.** Equipes → Cadastros consulta os perfis `u_`, ordena
-por data de cadastro e mostra confirmação do e-mail e situação do vínculo.
+por equipe de treino e mostra confirmação do e-mail, situação do vínculo e
+clube informado no perfil. A edição administrativa de Atleta/PRO e de vínculo
+grava `u_<email>` e as listas de membros afetadas em uma transação.
 O Apps Script existente resume as contas novas em um e-mail ao administrador,
 usando o `createTime` do Firestore como marco entre execuções. Os pedidos de
 aprovação continuam com fila própria. A instalação ou atualização do

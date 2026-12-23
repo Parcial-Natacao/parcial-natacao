@@ -99,6 +99,21 @@ describe('regras do PARCIAL', () => {
     await assertFails(updateDoc(kv(db, 'u_atleta@x.com'), { perfil: 'tecnico' }));
   });
 
+  test('administrador ajusta Atleta e PRO sem mudar o dono', async () => {
+    const db = banco('UID_ADMIN', ADMIN_EMAIL);
+    const ref = kv(db, 'u_atleta@x.com');
+    await assertSucceeds(updateDoc(ref, { perfil: 'pro' }));
+    await assertSucceeds(updateDoc(ref, { perfil: 'atleta' }));
+    await assertFails(updateDoc(ref, { perfil: 'pro', dono: 'OUTRO_UID' }));
+    await assertFails(updateDoc(ref, { perfil: 'tecnico' }));
+    await assertFails(updateDoc(kv(db, 'u_tecnico@x.com'), { perfil: 'pro' }));
+  });
+
+  test('mudança de Atleta para PRO é restrita à administração', async () => {
+    await assertFails(updateDoc(kv(banco('UID_ATLETA', 'atleta@x.com'), 'u_atleta@x.com'), { perfil: 'pro' }));
+    await assertFails(updateDoc(kv(banco('UID_TECNICO', 'tecnico@x.com'), 'u_atleta@x.com'), { perfil: 'pro' }));
+  });
+
   test('7. pendente não aprova a própria conta', async () => {
     const db = banco('UID_PENDENTE', 'pendente@x.com');
     await assertFails(updateDoc(kv(db, 'u_pendente@x.com'), { aprovado: true }));

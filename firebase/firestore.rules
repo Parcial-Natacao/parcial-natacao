@@ -408,7 +408,7 @@ service cloud.firestore {
 
       // ─────────────────────── ATUALIZAÇÃO ──────────────────────
       allow update: if
-        ehAdmin() ||
+        ( ehAdmin() && !ehU() ) ||
         ( ehPro() && ehMeuPro() && resource.data.dono == meuUid()
                               && request.resource.data.dono == meuUid() )
         || ( ehTreinoPessoal() && ehMeuTreinoPessoal()
@@ -420,8 +420,11 @@ service cloud.firestore {
              && ( naoMexeEm('equipe') || request.resource.data.aprovado == false )
              && ( naoMexeEm('aprovado')
                   || request.resource.data.aprovado == false ) )
-        // o dev libera técnicos (sem mexer em dono nem perfil)
-        || ( ehU() && ehDev() && naoMexeEm('dono') && naoMexeEm('perfil') )
+        // O administrador pode ajustar Atleta ↔ PRO, mantendo o dono.
+        // O perfil de técnico continua separado desse ajuste.
+        || ( ehU() && ehDev() && naoMexeEm('dono')
+             && ( naoMexeEm('perfil') || (resource.data.perfil in ['atleta', 'pro']
+                  && request.resource.data.perfil in ['atleta', 'pro']) ) )
         // o técnico aprova / inclui / exclui atletas comuns ou PRO da SUA equipe
         || ( ehU() && resource.data.perfil in ['atleta', 'pro'] && naoMexeEm('dono') && naoMexeEm('perfil')
              && ( tecnicoDe(resource.data.equipe) || tecnicoDe(request.resource.data.equipe) ) )

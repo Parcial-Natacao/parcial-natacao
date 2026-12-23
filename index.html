@@ -432,9 +432,6 @@ button.sel,.opt button.on{background:var(--card-2);color:var(--ink);border-color
   display:flex;align-items:center;justify-content:center;background:var(--card-2);border:1px solid var(--line)}
 .perfil b{font-family:var(--disp);font-size:20px;text-transform:uppercase;display:block;line-height:1.1}
 .perfil.on{border-color:var(--ink);border-width:2px}
-.perfis.pedindo .perfil{border-color:var(--water);box-shadow:0 0 0 3px var(--water-bg);animation:pede-perfil .9s ease-out 2}
-@keyframes pede-perfil{0%,100%{box-shadow:0 0 0 3px var(--water-bg)}50%{box-shadow:0 0 0 7px var(--water-bg)}}
-@media (prefers-reduced-motion:reduce){.perfis.pedindo .perfil{animation:none}}
 .perfil.on .ic{background:var(--ink);color:var(--deck);border-color:var(--ink)}
 table{width:100%;border-collapse:collapse;font-size:var(--t-tabela)}
 th{font-family:var(--disp);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);text-align:left;
@@ -984,8 +981,8 @@ svg.chart{width:100%;height:auto;display:block}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" integrity="sha384-/SBCyt0JELVRyyrOp+QG5CdnpVoAry+uw9hdherLgyZxxePtHjOvQmJU5CHymUhT" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js" integrity="sha384-VO0GH7RfQiDC7I0YL1aFi4lktZJcotqgMxtf2twzlJlYaZC9zvwd99hiQQoEUhEI" crossorigin="anonymous"></script>
 
-<script src="./persistencia-segura.js?v=v2.26.0"></script>
-<script src="./inicio-e-grupos.js?v=v2.26.0"></script>
+<script src="./persistencia-segura.js?v=v2.26.2"></script>
+<script src="./inicio-e-grupos.js?v=v2.26.2"></script>
 <script>
 /* =====================================================================
    Meros360  ·  iPhone-first
@@ -1006,7 +1003,7 @@ svg.chart{width:100%;height:auto;display:block}
    `?v=v211` e o sw guardava `?v=v216`; URL diferente é cache diferente, e os
    dois arquivos externos deixaram de vir do cache sem ninguém notar. O teste
    `versao` compara as tags com esta constante. ---------------------------- */
-const VER='v2.26.0';
+const VER='v2.26.2';
 /* O cabeçalho já existe no HTML acima deste script, então dá para preencher
    aqui mesmo. Antes o número era texto fixo ("v67") e ficou desatualizado por
    várias versões — o usuário achava que o app não estava atualizando. */
@@ -2945,18 +2942,14 @@ function telaEntrada(){
     <div class="brand grande">${APP_MARCA}</div>
   </div>
   <div class="card" style="margin-top:22px">
-    <div class="eyebrow">quem é você</div>
-    <div id="listaPerfis" class="perfis${S.pedePerfil?' pedindo':''}" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
-      ${[['atleta','A','Atleta','Para quem nada por saúde ou lazer. Registre seus treinos de forma simples.'],
-         ['pro','P','Atleta PRO','Para quem compete: acompanhamento diário, todos os tempos, smartwatch, histórico e relatório de análise.'],
-         ['tecnico','T','Técnico','Comanda a equipe, monta os treinos por nível e cronometra as competições.']]
-        .map(([k,i,t,d])=>`<button class="perfil ${S.perfilEscolhido===k?'on':''}" onclick="escolherPerfil('${k}')">
-          <span class="ic">${i}</span><span><b>${t}</b><span class="small muted">${d}</span></span></button>`).join('')}
-    </div>
-    <div class="grid2" style="margin-top:14px">
-      <button class="primary" onclick="irCriarConta()">Criar conta</button>
-      <button onclick="push();S.vista='login';render()">Já tenho conta</button>
-    </div>
+    <h1>Criar conta</h1>
+    <button class="perfil full" onclick="irCriarConta('atleta')">
+      <span><b>Sou atleta</b><span class="small muted">Responda duas perguntas sobre sua rotina para definir seu perfil.</span></span>
+    </button>
+    <button class="perfil full" style="margin-top:10px" onclick="irCriarConta('tecnico')">
+      <span><b>Sou técnico</b><span class="small muted">Organize treinos e acompanhe seus atletas.</span></span>
+    </button>
+    <button class="ghost full" style="margin-top:14px" onclick="push();S.vista='login';render()">Já tenho conta</button>
   </div>
   ${botaoDemo()}`;
 }
@@ -2989,13 +2982,21 @@ function telaReset(){
 }
 
 let TIPO='piscina', CAD_PASSO=1, CAD={}, CAD_ENVIANDO=false;
+function perfilDoCadastro(cad){
+  return cad.competiu==='sim'&&cad.frequencia==='3+'?'pro':'atleta';
+}
+function rotinaRespondida(cad){
+  return ['sim','nao'].includes(cad.competiu)&&['0-1','2','3+'].includes(cad.frequencia);
+}
 function guardarCadastro(){
-  const ids={cdEquipe:'equipe',cdNome:'nome',cdEmail:'email',cdNasc:'nascimento',cdTel:'telefone',cdCpf:'cpf',cdSenha:'senha',cdSenha2:'senha2'};
+  const ids={cdCompetiu:'competiu',cdFrequencia:'frequencia',cdEquipe:'equipe',cdNome:'nome',cdEmail:'email',cdNasc:'nascimento',cdTel:'telefone',cdCpf:'cpf',cdSenha:'senha',cdSenha2:'senha2'};
   Object.entries(ids).forEach(([id,k])=>{const el=document.getElementById(id);if(el)CAD[k]=el.value.trim()}); CAD.tipo=TIPO;
   if(CAD.equipe==='__outra__'){ CAD.equipeOutra=true; CAD.equipeOutraNome=val('cdEquipeOutra'); CAD.equipe=CAD.equipeOutraNome; }
 }
 function passoCadastro(dir){
   guardarCadastro();
+  if(dir>0&&CAD_PASSO===1&&S.perfilEscolhido!=='tecnico'&&!rotinaRespondida(CAD))
+    return toast('Responda sobre competição e frequência de treino para continuar.');
   /* ⚠️ O RÓTULO DIZ “OPCIONAL”, ENTÃO O BOTÃO NÃO PODE BARRAR. Antes, quem
      tocava em Continuar sem escolher equipe levava um erro — o app pedia o que
      a própria tela dizia não ser obrigatório. Sem equipe escolhida, a conta
@@ -3092,7 +3093,13 @@ function escolherEquipeSugerida(nome){
 function telaCadastro(){
   const p=S.perfilEscolhido;
   const atleta=p==='atleta'||p==='pro';
-  const titulo={atleta:'Conta de atleta',pro:'Conta PRO',tecnico:'Conta de técnico'}[p];
+  const titulo=atleta?'Conta de atleta':'Conta de técnico';
+  const perfilFinal=atleta?perfilDoCadastro(CAD):'tecnico';
+  const rotuloPerfil=perfilFinal==='pro'?'Atleta PRO':perfilFinal==='tecnico'?'Técnico':'Atleta';
+  const rotina=atleta?`<div class="field"><label for="cdCompetiu">Você já participou de uma competição de natação?</label>
+    <select id="cdCompetiu">${opcoesDeCadastro([['','Selecione'],['sim','Sim'],['nao','Ainda não']],CAD.competiu)}</select></div>
+    <div class="field"><label for="cdFrequencia">Quantas vezes por semana você nada ou pretende nadar?</label>
+    <select id="cdFrequencia">${opcoesDeCadastro([['','Selecione'],['0-1','Até 1 vez'],['2','2 vezes'],['3+','3 vezes ou mais']],CAD.frequencia)}</select></div>`:'';
   /* No Firebase a lista operacional só pode ser lida depois que o Auth cria a
      conta. Antes disso o técnico usa entrada por nome; atletas usam o catálogo
      público embutido e podem ajustar equipe/técnico depois. */
@@ -3119,7 +3126,7 @@ function telaCadastro(){
   const acessoSemEquipe=atleta
     ? 'Após confirmar o e-mail, você já pode registrar seus treinos. Pode vincular uma equipe ou um técnico a qualquer momento.'
     : 'Após confirmar o e-mail, você já pode entrar. Para atuar como técnico de um grupo, aceite um convite e solicite a verificação do seu registro profissional.';
-  const equipe=`${p==='pro'?`<div class="note ok" style="margin:0 0 12px"><b>Perfil competitivo.</b> Você terá acompanhamento diário, registro completo dos tempos, smartwatch, histórico e relatório de análise. Equipe e técnico continuam opcionais.</div>`:''}${escolhaEquipe}${CAD.semEquipe?`<div class="note ok">${acessoSemEquipe}</div>`:`<div class="field"><label for="cdEquipe">${atleta?'Equipe ou clube <span class="muted">(opcional)</span>':'Equipe'}</label>${campoEquipe}</div>`}`;
+  const equipe=`${rotina}${escolhaEquipe}${CAD.semEquipe?`<div class="note ok">${acessoSemEquipe}</div>`:`<div class="field"><label for="cdEquipe">${atleta?'Equipe ou clube <span class="muted">(opcional)</span>':'Equipe'}</label>${campoEquipe}</div>`}`;
   const pessoal=`<div class="field"><label for="cdNome">Nome completo</label><input id="cdNome" value="${esc(CAD.nome||'')}" autocapitalize="words" autocomplete="name" placeholder="Nome e sobrenome"></div>
     <div class="field"><label for="cdEmail">E-mail</label><input id="cdEmail" value="${esc(CAD.email||'')}" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="seu@email.com">
       ${CAD.sugEmail?`<div class="note" style="border-color:var(--clock);margin-top:8px">
@@ -3149,7 +3156,8 @@ function telaCadastro(){
         +`<br><br>Sem equipe, ou se o técnico vai aprovar você pela lista, deixe em branco.`
         +`<br><br>O técnico da sua equipe vê o número — é ele quem cadastra a liberação. Ele não aparece publicamente.`)}</div></div>`:''}
     ${p!=='tecnico'?`<div class="field"><label>Onde você compete</label><div class="opt"><button type="button" id="tpA" class="${TIPO==='piscina'?'on':''}" onclick="selTipo('piscina')">Piscina</button><button type="button" id="tpB" class="${TIPO==='aguas'?'on':''}" onclick="selTipo('aguas')">Águas abertas</button></div></div>`:''}`;
-  const confirmar=`<div class="cad-resumo"><b>${esc(CAD.nome||'Novo usuário')}</b><span>${esc(CAD.email||'')}</span><span>${CAD.semEquipe?'Sem equipe por enquanto':esc(nomeEquipeExib(CAD.equipe||''))} · ${titulo}</span></div>
+  const confirmar=`<div class="cad-resumo"><b>${esc(CAD.nome||'Novo usuário')}</b><span>${esc(CAD.email||'')}</span><span>${rotuloPerfil} · ${CAD.equipe?esc(nomeEquipeExib(CAD.equipe)):'Sem equipe informada'}</span></div>
+    ${atleta?`<p class="small muted">${perfilFinal==='pro'?'Seu perfil inclui acompanhamento diário, tempos completos e relatório de desempenho.':'Seu perfil inclui registro de treinos e acompanhamento de saúde.'} Você pode revisar suas respostas em Voltar etapa.</p>`:''}
     <div class="grid2">
       <div class="field"><label for="cdSenha">Senha</label><input id="cdSenha" type="password" autocomplete="new-password" placeholder="10+ caracteres">
         <div class="xs muted" style="margin-top:5px">De 10 a 72 caracteres, com letras e números. Uma frase longa é uma boa opção.</div></div>
@@ -3160,28 +3168,19 @@ function telaCadastro(){
   return`
   <div class="row" style="margin:18px 0 4px"><button class="sm ghost" onclick="voltar()">‹ Voltar</button></div>
   <h1>${titulo}</h1>
-  <div class="progress" aria-label="Etapa ${CAD_PASSO} de 3"><span style="width:${CAD_PASSO/3*100}%"></span></div><div class="xs muted" style="margin:6px 0 12px">Etapa ${CAD_PASSO} de 3 · ${['equipe','seus dados','segurança'][CAD_PASSO-1]}</div>
+  <div class="progress" aria-label="Etapa ${CAD_PASSO} de 3"><span style="width:${CAD_PASSO/3*100}%"></span></div><div class="xs muted" style="margin:6px 0 12px">Etapa ${CAD_PASSO} de 3 · ${[atleta?'sua rotina':'equipe','seus dados','segurança'][CAD_PASSO-1]}</div>
   <div class="card">
     ${CAD_PASSO===1?equipe:CAD_PASSO===2?pessoal:confirmar}
     <div class="grid2" style="margin-top:16px">${CAD_PASSO>1?'<button onclick="passoCadastro(-1)">Voltar etapa</button>':'<span></span>'}${CAD_PASSO<3?'<button class="primary" onclick="passoCadastro(1)">Continuar</button>':'<button id="btnCriarConta" class="primary" onclick="enviarCadastro()">Criar conta</button>'}</div>
     ${CAD_PASSO===3?`<div class="xs muted" style="margin-top:10px;text-align:center">Ao criar a conta você concorda com a <a href="./privacidade.html" target="_blank" rel="noopener"><b>Política de Privacidade</b></a>. Dados de saúde (relógio, exames, bioimpedância e check-in) são <b>opcionais</b> e só são tratados com o seu consentimento — o seu técnico não os enxerga.</div>`:''}
   </div>`;
 }
-/* ⚠️ BOTÃO PRIMÁRIO DESABILITADO NA PRIMEIRA TELA PARECE QUEBRADO.
-   "Criar conta" nascia cinza e inerte até alguém escolher um perfil, e a
-   explicação ficava embaixo, em cinza claro. Quem abre o app pela primeira
-   vez lê o botão principal como defeito antes de ler como estado. Agora ele
-   responde sempre: sem perfil escolhido, ACENDE os três cartões e diz o que
-   falta, em vez de não fazer nada. */
-function escolherPerfil(k){ S.perfilEscolhido=k; S.pedePerfil=false; push(); render(); }
-function irCriarConta(){
-  if(!S.perfilEscolhido){
-    S.pedePerfil=true; render();
-    const el=document.getElementById('listaPerfis');
-    if(el)try{ el.scrollIntoView({block:'center',behavior:'smooth'}); }catch(_){}
-    return toast('Escolha um perfil para continuar');
-  }
-  push(); CAD_PASSO=1; CAD={}; S.vista='cadastro'; render();
+function opcoesDeCadastro(opcoes,atual){
+  return opcoes.map(([v,r])=>`<option value="${v}" ${v===atual?'selected':''}>${r}</option>`).join('');
+}
+function irCriarConta(perfil){
+  push(); S.perfilEscolhido=perfil; CAD_PASSO=1; CAD={}; TIPO='piscina';
+  S.vista='cadastro'; render(); window.scrollTo(0,0);
 }
 /* ── OS PACOTES QUE O COLETOR DEIXA ───────────────────────────────
    `backend/garmin.gs` puxa VFC, FC de repouso e sono da API da Garmin e grava
@@ -3581,8 +3580,12 @@ function selTipo(t){TIPO=t;
 async function enviarCadastro(){
   guardarCadastro(); if(!(document.getElementById('cdAceite')||{}).checked)return toast('Confirme os dados para criar a conta');
   if(CAD_ENVIANDO)return;
+  const tecnico=S.perfilEscolhido==='tecnico';
+  if(!tecnico&&!rotinaRespondida(CAD)){
+    CAD_PASSO=1; render(); return toast('Responda sobre competição e frequência de treino para continuar.');
+  }
   CAD_ENVIANDO=true; const b=document.getElementById('btnCriarConta'); if(b){b.disabled=true;b.textContent='Criando conta…'}
-  try{await cadastrar({perfil:S.perfilEscolhido,...CAD})}
+  try{await cadastrar({...CAD,perfil:tecnico?'tecnico':perfilDoCadastro(CAD)})}
   finally{CAD_ENVIANDO=false;const atual=document.getElementById('btnCriarConta');if(atual){atual.disabled=false;atual.textContent='Criar conta'}}
 }
 function telaVerificarEmail(){
@@ -3635,7 +3638,7 @@ function abrirConta(){
     <div class="small muted">${esc(u.email)} · ${anos(u)} anos</div>
     <div class="chips" style="margin:10px 0 4px">
       <span class="tag ${u.perfil==='pro'?'y':u.perfil==='tecnico'?'w':'o'}">${u.perfil==='tecnico'?'técnico':u.perfil==='pro'?'atleta pro':'atleta'}</span>
-      ${nomeAfiliacao(u)?`<span class="tag o">${esc(nomeAfiliacao(u))}</span>`:'<span class="tag">sem equipe</span>'}
+      ${(u.equipeNome||u.equipe||nomeAfiliacao(u))?`<span class="tag o">${esc(u.equipeNome||u.equipe||nomeAfiliacao(u))}</span>`:'<span class="tag">sem equipe</span>'}
       ${u.nivel?`<span class="tag o">${esc(u.nivel)}</span>`:''}
       ${u.tipo?`<span class="tag o">${u.tipo==='aguas'?'águas abertas':'piscina'}</span>`:''}
     </div>
@@ -3828,7 +3831,8 @@ function vistaDaUrl(){
   const r=hashDeRota(); if(r==null)return false;
   const m=r.match(/^\/criar-conta\/(atleta|pro|tecnico)$/);
   if(m){
-    if(!(S.vista==='cadastro'&&S.perfilEscolhido===m[1])){ S.perfilEscolhido=m[1]; CAD_PASSO=1; CAD={}; }
+    const perfil=m[1]==='tecnico'?'tecnico':'atleta'; // Links antigos de PRO abrem o fluxo unificado.
+    if(!(S.vista==='cadastro'&&S.perfilEscolhido===perfil)){ S.perfilEscolhido=perfil; CAD_PASSO=1; CAD={}; TIPO='piscina'; }
     S.vista='cadastro'; return true;
   }
   const v=ROTAS_URL[r]; if(!v)return false;
@@ -7685,7 +7689,7 @@ teste('cadastro','cada tela pública tem endereço, e o endereço abre a tela',a
     S.u=null;
     ir('#/entrar'); a.ok(vistaDaUrl(),'reconhece #/entrar'); a.eq(S.vista,'login','abre o login');
     ir('#/criar-conta'); vistaDaUrl(); a.eq(S.vista,'entrada','#/criar-conta abre a escolha de perfil');
-    ir('#/criar-conta/pro'); vistaDaUrl(); a.eq(S.vista+'/'+S.perfilEscolhido,'cadastro/pro','e com perfil vai direto ao cadastro');
+    ir('#/criar-conta/pro'); vistaDaUrl(); a.eq(S.vista+'/'+S.perfilEscolhido,'cadastro/atleta','link antigo de PRO abre o fluxo unificado');
     CAD={nome:'Já Digitado'}; CAD_PASSO=2; vistaDaUrl();
     a.eq(CAD.nome,'Já Digitado','voltar ao mesmo endereço não apaga o cadastro em andamento');
     a.eq(CAD_PASSO,2,'nem a etapa');
@@ -7961,6 +7965,10 @@ teste('cadastro','equipe opcional: nada vem marcado e Continuar sem equipe avan�
     const h=document.getElementById('app').innerHTML;
     a.ok(!/class="on"[^>]*>Tenho uma equipe/.test(h),'“Tenho uma equipe” não vem selecionado');
     a.ok(!/class="on"[^>]*>Ainda não tenho/.test(h),'nem “Ainda não tenho”');
+    passoCadastro(1);
+    a.eq(CAD_PASSO,1,'pede as respostas antes de avançar');
+    document.getElementById('cdCompetiu').value='nao';
+    document.getElementById('cdFrequencia').value='0-1';
     passoCadastro(1);
     a.eq(CAD_PASSO,2,'Continuar sem escolher avança para a etapa 2');
     a.ok(CAD.semEquipe,'e a conta segue sem equipe');
@@ -12301,37 +12309,25 @@ teste('confirmação','sem endereço guardado a tela não mente',a=>{
 /* ── ATLETA PRO COMPETITIVO (v159) ─────────────────────────────────────────
    PRO é o atleta que compete e usa o acompanhamento completo; não é gestor,
    não depende de convite e pode começar sem equipe ou técnico. */
-teste('cadastro PRO','o botão Criar conta nunca nasce desabilitado',a=>{
-  /* botão primário cinza e inerte na PRIMEIRA tela do app é lido como defeito
-     antes de ser lido como estado. Sem perfil escolhido ele acende os três
-     cartões em vez de não fazer nada. */
-  const _p=S.perfilEscolhido; S.perfilEscolhido=null; S.pedePerfil=false;
-  try{
-    const h=telaEntrada();
-    a.ok(!/class="primary"[^>]*disabled/.test(h),'sem perfil, o botão continua ativo');
-    a.ok(/irCriarConta\(\)/.test(h),'e chama o caminho que pede o perfil');
-    a.ok(!/class="perfis pedindo"/.test(h),'os cartões começam apagados');
-    S.pedePerfil=true;
-    a.ok(/class="perfis pedindo"/.test(telaEntrada()),'e acendem quando o app pede o perfil');
-  } finally { S.perfilEscolhido=_p; S.pedePerfil=false; }});
-teste('cadastro PRO','a escolha explica a diferença para o atleta de lazer',a=>{
+teste('cadastro PRO','atletas usam uma entrada e o técnico tem cadastro próprio',a=>{
   const h=telaEntrada();
-  /* o teste cobrava o `onclick` escrito à mão e quebrou quando ele virou uma
-     função. Agora cobra o COMPORTAMENTO, que é o que importa: PRO é escolha
-     direta de cadastro, sem convite e sem passar por outro perfil. */
-  a.ok(h.includes("escolherPerfil('pro')"),'PRO é uma escolha direta de cadastro');
-  {const _p=S.perfilEscolhido,_r=window.render,_u=window.push;
-   window.render=()=>{}; window.push=()=>{};
-   try{ escolherPerfil('pro'); a.eq(S.perfilEscolhido,'pro','e escolher de fato marca o perfil'); }
-   finally{ S.perfilEscolhido=_p; window.render=_r; window.push=_u; }}
-  a.ok(/Para quem compete/.test(h),'explica a finalidade competitiva');
-  a.ok(/saúde ou lazer/.test(h),'diferencia o atleta comum');});
+  a.ok(h.includes("irCriarConta('atleta')"),'uma entrada para todos os atletas');
+  a.ok(h.includes("irCriarConta('tecnico')"),'cadastro de técnico separado');
+  a.ok(!h.includes("irCriarConta('pro')"),'PRO é definido pelas respostas');});
+teste('cadastro PRO','exige competição anterior e três ou mais treinos por semana',a=>{
+  for(const competiu of ['sim','nao'])for(const frequencia of ['0-1','2','3+'])
+    a.eq(perfilDoCadastro({competiu,frequencia}),competiu==='sim'&&frequencia==='3+'?'pro':'atleta',competiu+' / '+frequencia);
+  a.ok(!rotinaRespondida({competiu:'sim'}),'frequência é necessária');
+  a.ok(!rotinaRespondida({frequencia:'3+'}),'resposta sobre competição é necessária');
+});
 teste('cadastro PRO','não pede código e aceita começar independente',a=>{
   const g={perfil:S.perfilEscolhido,passo:CAD_PASSO,cad:CAD};
-  S.perfilEscolhido='pro'; CAD_PASSO=1; CAD={semEquipe:true};
+  S.perfilEscolhido='atleta'; CAD_PASSO=1; CAD={semEquipe:true,competiu:'sim',frequencia:'3+'};
   const h=telaCadastro();
+  CAD_PASSO=3;
+  const resumo=telaCadastro();
   S.perfilEscolhido=g.perfil; CAD_PASSO=g.passo; CAD=g.cad;
-  a.ok(/Perfil competitivo/.test(h),'confirma os recursos do perfil');
+  a.ok(/Atleta PRO · Sem equipe informada/.test(resumo),'mostra o perfil antes de criar a conta');
   a.ok(/Após confirmar o e-mail, você já pode registrar seus treinos/.test(h),'deixa claro que pode começar sozinho');
   a.ok(!/Código.*PRO/i.test(h),'não exige código desconhecido');});
 teste('cadastro PRO','atleta competitivo não recebe gestão de equipe',a=>{
@@ -13094,28 +13090,36 @@ async function atualizarCadastros(botao){
 }
 function linhasCadastros(){
   const busca=(S.adminBusca||'').trim().toLowerCase();
-  const visiveis=(S.adminUsuarios||[]).filter(u=>!busca||[u.nome,u.email,nomeAfiliacao(u),u.equipeNome,u.perfil].some(x=>String(x||'').toLowerCase().includes(busca)));
+  const visiveis=(S.adminUsuarios||[]).filter(u=>!busca||[u.nome,u.email,nomeAfiliacao(u),nomeEquipeVinculada(u),u.perfil].some(x=>String(x||'').toLowerCase().includes(busca)));
   if(!visiveis.length)return `<p class="small muted">${busca?'Nenhum cadastro encontrado para esta busca.':'Nenhum cadastro encontrado.'}</p>`;
   const linhaU=u=>{
     const perfil={atleta:'Atleta',pro:'Atleta PRO',tecnico:'Técnico'}[u.perfil]||'Usuário';
     const confirmacao={confirmado:'E-mail confirmado',enviado:'Aguardando confirmação do e-mail',falhou:'Falha no envio do e-mail'}[u.confirmacaoEmail?.status]||'Confirmação sem registro';
     const data=Number.isFinite(u.criadoEm)?new Date(u.criadoEm):null;
     const dia=data&&Number.isFinite(data.getTime())?data.toLocaleDateString('pt-BR'):'';
-    const status=u.ativo===false?'Inativo':cadastroPendente(u)?(u.perfil==='tecnico'?'Aguardando administração':'Aguardando técnico da equipe'):u.equipe?'Vínculo liberado':u.perfil==='tecnico'?'Sem equipe':'Independente';
+    const equipe=nomeEquipeVinculada(u), clube=nomeAfiliacao(u);
+    const status=u.ativo===false?'Inativo':cadastroPendente(u)?(u.perfil==='tecnico'?'Aguardando administração':'Aguardando técnico da equipe'):equipe?'Vínculo liberado':u.perfil==='tecnico'?'Sem equipe de treino':'Independente';
     return `<button class="lst full" style="text-align:left" data-email="${esc(u.email)}" onclick="abrirAdminUsuario(this.dataset.email)">
       <span class="grow" style="overflow-wrap:anywhere"><b>${esc(u.nome||u.email)}</b>
         <span class="xs muted" style="display:block">${esc(u.email)} · ${perfil}${dia?' · '+dia:''}</span>
         <span class="xs" style="display:block">${confirmacao} · ${status}</span>
+        ${equipe?`<span class="xs" style="display:block">Equipe de treino: ${esc(equipe)}</span>`:''}
+        ${clube&&(clube!==equipe||u.afiliacao)?`<span class="xs muted" style="display:block">Clube do perfil: ${esc(clube)}</span>`:''}
       </span></button>`;
   };
   /* ⚠️ POR EQUIPE, EM ORDEM ALFABÉTICA, CADA EQUIPE RECOLHE (v2.25.17).
      Antes era uma lista só, por data de cadastro, cortada em 50. Buscando,
      os grupos abrem sozinhos. */
-  const grupos={};
-  for(const u of visiveis){ const g=nomeAfiliacao(u)||(u.perfil==='tecnico'?'Técnicos sem equipe':'Sem equipe'); (grupos[g]=grupos[g]||[]).push(u); }
-  const nomes=Object.keys(grupos).sort((a,b)=>(/^(Sem equipe|Técnicos sem equipe)$/.test(a)?1:0)-(/^(Sem equipe|Técnicos sem equipe)$/.test(b)?1:0)||a.localeCompare(b,'pt-BR'));
+  const grupos=new Map();
+  for(const u of visiveis){
+    const g=nomeEquipeVinculada(u)||(u.perfil==='tecnico'?'Técnicos sem equipe de treino':'Sem equipe de treino');
+    if(!grupos.has(g))grupos.set(g,[]);
+    grupos.get(g).push(u);
+  }
+  const semEquipe=g=>/^(Técnicos s|S)em equipe de treino$/.test(g);
+  const nomes=[...grupos.keys()].sort((a,b)=>Number(semEquipe(a))-Number(semEquipe(b))||a.localeCompare(b,'pt-BR'));
   return nomes.map(g=>{
-    const us=grupos[g].sort((a,b)=>String(a.nome||a.email).localeCompare(String(b.nome||b.email),'pt-BR'));
+    const us=grupos.get(g).sort((a,b)=>String(a.nome||a.email).localeCompare(String(b.nome||b.email),'pt-BR'));
     const id='cad-'+slug(g), aberto=busca||(S.acc&&S.acc[id]);
     return`<details class="recolhe" id="${id}" ${aberto?'open':''} ontoggle="lembraDetails(this)">
       <summary class="blk" style="margin:0"><h3 style="overflow-wrap:anywhere">${esc(g)}</h3><div class="ln"></div><span class="xs muted">${us.length}</span></summary>
@@ -13127,6 +13131,7 @@ function buscarCadastros(campo){
   document.getElementById('adminCadastros').innerHTML=linhasCadastros();
 }
 function abrirAdminUsuario(email){
+  if(!ehDev())return;
   const u=(S.adminUsuarios||[]).find(x=>x.email===email);if(!u)return;
   const eqs=S.equipesDevList||[];
   const conf=u.confirmacaoEmail||null, confRot=conf?.status==='confirmado'?'Confirmado':conf?.status==='enviado'?'Envio aceito pelo Firebase':conf?.status==='falhou'?'Envio recusado pelo Firebase':'Sem diagnóstico (cadastro antigo)';
@@ -13144,12 +13149,14 @@ function abrirAdminUsuario(email){
     <div class="small muted">${esc(u.email)}</div>
     <div class="note ${conf?.status==='falhou'?'warn':conf?.status==='confirmado'?'ok':''}" style="margin:10px 0"><b>E-mail: ${confRot}</b>${conf?.erro?`<div class="xs muted" style="margin-top:3px">Erro: ${esc(conf.erro)}</div>`:''}<div class="xs muted" style="margin-top:3px">Isto confirma o pedido de envio, não a entrega na caixa postal.</div></div>
     <div class="field"><label for="auNome">Nome</label><input id="auNome" value="${esc(u.nome||'')}"></div>
-    <div class="field"><label for="auPerfil">Perfil</label><select id="auPerfil">${[['atleta','Atleta'],['pro','Atleta PRO'],['tecnico','Técnico']].map(([v,n])=>`<option value="${v}" ${u.perfil===v?'selected':''}>${n}</option>`).join('')}</select></div>
-    <div class="field"><label for="auAfiliacao">Equipe ou clube do perfil (opcional)</label><input id="auAfiliacao" value="${esc(nomeAfiliacao(u)||'')}" placeholder="Atleta independente"></div>
-    <div class="field"><label for="auEquipe">Técnico / grupo de treinos no app</label><select id="auEquipe"><option value="">Sem técnico</option>${eqs.map(e=>`<option value="${e.slug}" ${u.equipe===e.slug?'selected':''}>${esc(e.nome)}</option>`).join('')}</select></div>
-    <label class="small" style="display:flex;gap:8px;margin:10px 0"><input id="auAprov" type="checkbox" style="width:auto" ${u.aprovado!==false?'checked':''}>Vínculo de acesso aprovado</label>
+    <div class="field"><label for="auPerfil">Perfil</label><select id="auPerfil" ${u.perfil==='tecnico'?'disabled':''}>${opcoesDeCadastro(u.perfil==='tecnico'?[['tecnico','Técnico']]:[['atleta','Atleta'],['pro','Atleta PRO']],u.perfil)}</select></div>
+    <div class="field"><label for="auAfiliacao">Clube do perfil (opcional)</label><input id="auAfiliacao" value="${esc(nomeAfiliacao(u)||'')}" placeholder="Nenhum clube informado"></div>
+    ${u.perfil==='tecnico'?'<p class="small muted">Gerencie o acesso à equipe em Técnicos.</p>':`<div class="field"><label for="auEquipe">Equipe de treino no app</label><select id="auEquipe"><option value="">Sem equipe de treino</option>
+      ${u.equipe&&!eqs.some(e=>e.slug===u.equipe)?`<option value="${esc(u.equipe)}" selected>${esc(nomeEquipeVinculada(u))}</option>`:''}
+      ${eqs.map(e=>`<option value="${esc(e.slug)}" ${u.equipe===e.slug?'selected':''}>${esc(e.nome)}</option>`).join('')}</select><div class="xs muted">O vínculo define o acesso aos treinos da equipe.</div></div>
+    <label class="small" style="display:flex;gap:8px;margin:10px 0"><input id="auAprov" type="checkbox" style="width:auto" ${u.aprovado===true?'checked':''}>Liberar acesso à equipe de treino</label>`}
     <label class="small" style="display:flex;gap:8px;margin:10px 0 16px"><input id="auAtivo" type="checkbox" style="width:auto" ${u.ativo!==false?'checked':''}>Conta ativa</label>
-    <button class="primary full" onclick="salvarAdminUsuario('${esc(u.email)}')">Salvar alterações</button>`);
+    <button class="primary full" data-email="${esc(u.email)}" onclick="salvarAdminUsuario(this)">Salvar alterações</button>`);
 }
 /* ── O ADMINISTRADOR APAGA A CONTA DE OUTRA PESSOA ───────────────────
    Reaproveita `apagarDadosDaConta`, a mesma rotina do "apagar minha conta"
@@ -13215,13 +13222,101 @@ async function confirmarApagarUsuarioAdmin(email){
   toast('Conta de '+prim(u.nome||email)+' apagada');
 }
 async function registrarAuditoria(acao,alvo,antes,depois){if(!ehAdmin())return;await DB.set(`admin_audit_${Date.now()}_${uid()}`,{acao,alvo,admin:S.u.email,em:Date.now(),antes,depois})}
-async function salvarAdminUsuario(email){
-  if(!ehAdmin())return;const u=await DB.get(kUser(email));if(!u)return toast('Usuário não encontrado');const antes={...u}, novoEq=(document.getElementById('auEquipe')||{}).value;
-  u.nome=val('auNome');u.perfil=(document.getElementById('auPerfil')||{}).value;u.aprovado=!!document.getElementById('auAprov')?.checked;u.ativo=!!document.getElementById('auAtivo')?.checked;
-  const novaAf=val('auAfiliacao');
-  u.afiliacao=novaAf?(novaAf===nomeAfiliacao(antes)&&antes.afiliacao?antes.afiliacao:'admin:'+slug(novaAf)):null;u.afiliacaoNome=novaAf||null;
-  if(u.equipe!==novoEq){if(u.equipe)await transacao(kEqUsers(u.equipe),xs=>(xs||[]).filter(x=>x!==email));u.equipe=novoEq;const eq=(S.equipesDevList||[]).find(e=>e.slug===novoEq);u.equipeNome=eq?eq.nome:'';if(novoEq)await transacao(kEqUsers(novoEq),xs=>{xs=xs||[];if(!xs.includes(email))xs.push(email);return xs})}
-  if(!await DB.set(kUser(email),u))return;await registrarAuditoria('editar_usuario',email,antes,u);fecharSheet();S.adminUsuarios=null;await carregarAdminUsuarios();await carregarPendentesAdmin(true);toast('Usuário atualizado');render();
+function nomeEquipeVinculada(u){
+  return u?.equipe?(S.equipesDevList||[]).find(e=>e.slug===u.equipe)?.nome||u.equipeNome||u.equipe:'';
+}
+/* A conta e o elenco mudam juntos. Uma recusa de gravação (por exemplo,
+   enquanto as regras novas não foram publicadas) deixa ambos intactos. */
+async function alterarCadastroAdmin(email,alteracoes){
+  if(!ehAdmin())throw Error('Somente a administração pode fazer esta alteração.');
+  const k=kUser(email);
+  const preparar=async ler=>{
+    const antes=await ler(k);
+    if(!antes)throw Error('Usuário não encontrado.');
+    const u={...antes,...alteracoes};
+    if(u.perfil!==antes.perfil&&(!['atleta','pro'].includes(antes.perfil)||!['atleta','pro'].includes(u.perfil)))
+      throw Error('É possível ajustar apenas entre Atleta e Atleta PRO.');
+    if('equipe' in alteracoes){
+      if(!['atleta','pro'].includes(antes.perfil))throw Error('Este cadastro é de técnico.');
+      u.equipe=alteracoes.equipe||null;
+      const eq=u.equipe?await ler(kEq(u.equipe)):null;
+      if(u.equipe&&!eq)throw Error('Equipe de treino não encontrada.');
+      u.equipeNome=eq?eq.nome||u.equipe:null;
+      u.aprovado=!!(u.equipe&&u.aprovado);
+    }
+    const gravacoes=[[k,u]];
+    if(antes.perfil!=='tecnico'){
+      for(const eq of new Set([antes.equipe,u.equipe].filter(Boolean))){
+        const deveConstar=u.equipe===eq&&u.aprovado===true&&u.ativo!==false;
+        const lista=await ler(kEqUsers(eq));
+        if(lista!=null&&!Array.isArray(lista))throw Error('A lista de membros da equipe está inválida.');
+        const emails=lista||[];
+        const atualizada=deveConstar?[...new Set([...emails,email])]:emails.filter(e=>e!==email);
+        if(JSON.stringify(atualizada)!==JSON.stringify(emails))gravacoes.push([kEqUsers(eq),atualizada]);
+      }
+    }
+    return {antes,u,gravacoes};
+  };
+  if(!FB){
+    const r=await preparar(chave=>DB.get(chave));
+    for(const [chave,valor] of r.gravacoes)if(!await DB.set(chave,valor))throw Error('Não consegui salvar as alterações.');
+    return r;
+  }
+  return fdb.runTransaction(async tx=>{
+    const ref=chave=>fdb.collection('kv').doc(fkey(chave));
+    const r=await preparar(async chave=>{
+      const snap=await tx.get(ref(chave));
+      return snap.exists?JSON.parse(snap.data().v):null;
+    });
+    for(const [chave,valor] of r.gravacoes){
+      const v=JSON.stringify(valor);
+      if(!checaTamanho(chave,v).ok)throw Error('O cadastro ou a lista de membros excede o tamanho permitido.');
+      tx.set(ref(chave),{v,at:firebase.firestore.FieldValue.serverTimestamp(),...camposSeguranca(chave,valor)});
+    }
+    return r;
+  });
+}
+async function refletirCadastroAdmin(u){
+  if(S.adminUsuarios){
+    S.adminUsuarios=[u,...S.adminUsuarios.filter(x=>x.email!==u.email)].sort((a,b)=>(b.criadoEm||0)-(a.criadoEm||0));
+  }
+  if(S.pendAdmin){
+    S.pendAdmin=S.pendAdmin.filter(x=>x.email!==u.email);
+    if(cadastroPendente(u))S.pendAdmin.push(u);
+  }
+  if(S.equipesDevList){
+    try{await carregarEquipesDevList();}
+    catch(e){console.warn('atualizar equipes após salvar cadastro',e.message);}
+  }
+}
+function erroCadastroAdmin(e){
+  if(e.code==='permission-denied')return 'O Firebase recusou a alteração. Confira se as regras atualizadas foram publicadas.';
+  if(e.code==='unavailable'||e.code==='deadline-exceeded')return 'Não consegui confirmar a alteração. Confira a conexão e atualize os cadastros.';
+  return e.message||'Não consegui salvar as alterações.';
+}
+async function salvarAdminUsuario(botao){
+  if(!ehAdmin()||botao.disabled)return;
+  const email=botao.dataset.email, nome=val('auNome');
+  if(!nome)return toast('Informe o nome do usuário.');
+  const clube=val('auAfiliacao'), anterior=(S.adminUsuarios||[]).find(u=>u.email===email);
+  const dados={nome,perfil:val('auPerfil'),ativo:!!document.getElementById('auAtivo')?.checked};
+  if(clube!==String(nomeAfiliacao(anterior)||'')){
+    dados.afiliacao=clube?'admin:'+slug(clube):null;
+    dados.afiliacaoNome=clube||null;
+  }
+  if(dados.perfil!=='tecnico'){
+    dados.equipe=val('auEquipe')||null;
+    dados.aprovado=!!document.getElementById('auAprov')?.checked;
+  }
+  botao.disabled=true;
+  try{
+    const {antes,u}=await alterarCadastroAdmin(email,dados);
+    await registrarAuditoria('editar_usuario',email,antes,u);
+    await refletirCadastroAdmin(u);
+    fecharSheet(); render();
+    toast(antes.perfil!==u.perfil?(u.perfil==='pro'?'Perfil alterado para Atleta PRO.':'Perfil alterado para Atleta.'):'Cadastro atualizado.');
+  }catch(e){toast(erroCadastroAdmin(e));}
+  finally{botao.disabled=false;}
 }
 function telaEquipes(){
   if(!ehDev())return`<div class="empty"><div class="big">Sem acesso</div></div>`;
@@ -13283,9 +13378,10 @@ function telaEquipes(){
     <div class="eyebrow">vincular atleta existente${info('Vincular atleta existente',
       `Coloca um atleta já cadastrado numa equipe, ou muda a equipe dele.`
       +`<br><br>Use o <b>e-mail com que ele se cadastrou</b> — é a chave do cadastro, não o nome.`)}</div>
-    <div class="field"><label>E-mail do atleta</label><input id="vaEmail" inputmode="email" autocapitalize="off" autocorrect="off" placeholder="atleta@email.com"></div>
-    <div class="field"><label>Equipe</label><select id="vaTeam">${lst.map(e=>`<option value="${e.slug}">${esc(e.nome)}</option>`).join('')}</select></div>
-    <button class="primary full" onclick="vincularAtletaEquipe()">Vincular atleta</button>
+    <div class="field"><label for="vaEmail">E-mail do atleta</label><input id="vaEmail" inputmode="email" autocapitalize="off" autocorrect="off" placeholder="atleta@email.com"></div>
+    <div class="field"><label for="vaTeam">Equipe de treino</label><select id="vaTeam"><option value="">Selecione a equipe</option>${lst.map(e=>`<option value="${esc(e.slug)}">${esc(e.nome)}</option>`).join('')}</select>
+      <div class="xs muted">O atleta recebe acesso aos treinos. O clube do perfil continua como foi informado.</div></div>
+    <button class="primary full" onclick="vincularAtletaEquipe(this)">Vincular atleta</button>
   </div>`:''}
   <div style="height:20px"></div>`;
 }
@@ -13295,17 +13391,18 @@ function escolherLogoEquipe(sg){
   const el=document.getElementById('fLogoDev');
   if(el){ el.value=''; el.click(); }
 }
-async function vincularAtletaEquipe(){
-  if(!ehDev())return;
-  const email=(val('vaEmail')||'').toLowerCase().trim(), sg=(document.getElementById('vaTeam')||{}).value;
+async function vincularAtletaEquipe(botao){
+  if(!ehDev()||botao.disabled)return;
+  const email=val('vaEmail').toLowerCase(), sg=val('vaTeam');
   if(!email||!sg)return toast('Informe o e-mail e a equipe');
-  const u=await DB.get(kUser(email)); if(!u)return toast('Não achei uma conta com esse e-mail');
-  const eq=await DB.get(kEq(sg)); if(!eq)return toast('Equipe inválida');
-  if(u.equipe&&u.equipe!==sg){ const old=(await DB.get(kEqUsers(u.equipe))||[]).filter(x=>x!==email); await DB.set(kEqUsers(u.equipe),old); }
-  u.equipe=sg; u.equipeNome=eq.nome; u.aprovado=true;
-  await DB.set(kUser(email),u);
-  const us=await DB.get(kEqUsers(sg))||[]; if(!us.includes(email)){us.push(email);await DB.set(kEqUsers(sg),us);}
-  S.equipesDevList=null; toast(`${prim(u.nome)} vinculado(a) a ${eq.nome}`); render();
+  botao.disabled=true;
+  try{
+    const {antes,u}=await alterarCadastroAdmin(email,{equipe:sg,aprovado:true});
+    await refletirCadastroAdmin(u);
+    await registrarAuditoria('vincular_atleta',email,antes,u);
+    render(); toast(`${prim(u.nome)} vinculado(a) a ${u.equipeNome}.`);
+  }catch(e){toast(erroCadastroAdmin(e));}
+  finally{botao.disabled=false;}
 }
 async function criarEquipeDevTela(){
   if(!ehDev())return;
@@ -13516,6 +13613,15 @@ async function incluirNaEquipe(){
   if(!ehGestor())return;
   const email=emailDoTexto(val('incEmail'));
   if(!email)return toast(ehDev()?'Digite o nome e toque no atleta, ou informe o e-mail':'Informe o e-mail do atleta');
+  if(ehDev()){
+    try{
+      const {antes,u}=await alterarCadastroAdmin(email,{equipe:S.u.equipe,aprovado:true});
+      await refletirCadastroAdmin(u);
+      await registrarAuditoria('vincular_atleta',email,antes,u);
+      await carregarDados(); render(); toast(prim(u.nome)+' incluído(a) na equipe');
+    }catch(e){toast(erroCadastroAdmin(e));}
+    return;
+  }
   const u=await DB.get(kUser(email)); if(!u)return toast('Não achei uma conta com esse e-mail');
   if(u.perfil==='tecnico')return toast('Esse cadastro é de técnico');
   if(u.equipe===S.u.equipe)return toast(prim(u.nome)+' já está na sua equipe');
@@ -13597,9 +13703,11 @@ function cardVinculosAtleta(){
   const novos=(S.grupos||[]).filter(g=>g.temTecnico),tecnico=!temTec?(novos.length?'Técnico habilitado em '+novos.map(g=>g.nome).join(', '):'Sem técnico — seus treinos continuam disponíveis')
     : pend?`Pedido enviado para ${S.u.equipeNome||'o técnico'} — aguardando aprovação`
     :(S.tecnico?`Treinos com ${S.tecnico.nome}`:`Técnico vinculado por ${S.u.equipeNome||'uma equipe'}`);
+  const titulo=temTec?(S.u.equipeNome||S.u.equipe):af||(novos.length?'Treinos com técnico':'Atleta independente');
   return`<div class="card tight" style="margin-top:10px">
     <div class="row" style="align-items:flex-start;gap:10px">
-      <div class="grow" style="min-width:0"><b>${af?esc(af):'Atleta independente'}</b>
+      <div class="grow" style="min-width:0"><b>${esc(titulo)}</b>
+        ${temTec&&af&&af!==titulo?`<div class="xs muted">Clube do perfil: ${esc(af)}</div>`:''}
         <div class="xs muted" style="margin-top:3px;overflow-wrap:anywhere">${esc(tecnico)}</div></div>
       <button class="sm ghost" onclick="abrirVinculos()">Configurar</button>
     </div>

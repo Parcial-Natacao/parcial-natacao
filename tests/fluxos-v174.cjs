@@ -36,9 +36,17 @@ async function auth(email){
   async function open(k){const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',acceptDownloads:true});contexts.push(ctx);const p=await ctx.newPage();p.on('pageerror',e=>pageErrors.push({user:k,message:e.message}));p.on('dialog',d=>d.accept());await p.goto('http://127.0.0.1:8018/?qa=v174#/entrar',{waitUntil:'domcontentloaded'});await p.locator('#lgEmail').fill(users[k].email);await p.locator('#lgSenha').fill('SomenteQA2026!');await p.getByRole('button',{name:'Entrar',exact:true}).click();await p.waitForFunction(()=>!!S.u&&S.vista==='app');await p.waitForFunction(()=>S.grupos!==null&&S.grupos!==undefined);pages[k]=p;return p;}
   for(const perfil of ['atleta','pro','tecnico'])await test('cadastro real '+perfil+' sem equipe e confirmação no emulador',async()=>{
     const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});contexts.push(ctx);const q=await ctx.newPage();q.on('pageerror',e=>pageErrors.push({user:'cadastro-'+perfil,message:e.message}));
-    await q.goto('http://127.0.0.1:8018/#/criar-conta/'+perfil);
+    await q.goto('http://127.0.0.1:8018/#/criar-conta'+(perfil==='pro'?'/pro':''));
+    if(perfil!=='pro')await q.getByRole('button',{name:perfil==='tecnico'?/^Sou técnico/:/^Sou atleta/}).click();
+    if(perfil!=='tecnico'){
+      await q.locator('#cdCompetiu').selectOption('sim');
+      await q.locator('#cdFrequencia').selectOption(perfil==='pro'?'3+':'2');
+    }else assert.equal(await q.locator('#cdCompetiu').count(),0);
     await q.getByRole('button',{name:'Ainda não tenho equipe',exact:true}).click();await q.getByRole('button',{name:'Continuar',exact:true}).click();
     const email='cadastro-'+perfil+'@example.test';await q.locator('#cdNome').fill('Cadastro Fictício');await q.locator('#cdEmail').fill(email);await q.locator('#cdNasc').fill('1990-01-01');await q.locator('#cdTel').fill('67999990000');await q.getByRole('button',{name:'Continuar',exact:true}).click();
+    const rotulo={atleta:'Atleta',pro:'Atleta PRO',tecnico:'Técnico'}[perfil];
+    assert.match(await q.locator('.cad-resumo').innerText(),new RegExp(rotulo+' · Sem equipe informada'));
+    if(perfil==='pro')await capture(q,'mobile-cadastro-pro.png');
     await q.locator('#cdSenha').fill('SomenteQA2026!');await q.locator('#cdSenha2').fill('SomenteQA2026!');await q.locator('#cdAceite').check();await q.getByRole('button',{name:'Criar conta',exact:true}).click();await q.waitForFunction(()=>S.vista==='verificar'&&!CAD_ENVIANDO);
     assert.equal(await q.evaluate(()=>S.u),null,'Confirmação do e-mail ainda é exigida');
     const codes=await(await fetch('http://127.0.0.1:9099/emulator/v1/projects/'+project+'/oobCodes')).json();const code=codes.oobCodes.findLast(x=>x.email===email&&x.requestType==='VERIFY_EMAIL');assert.ok(code,'Código de confirmação ausente');
@@ -47,6 +55,7 @@ async function auth(email){
     await q.evaluate(()=>carregarGrupos());
     assert.deepEqual(await q.evaluate(()=>({perfil:S.u.perfil,equipe:S.u.equipe,aprovado:S.u.aprovado})),{perfil,equipe:null,aprovado:false});
     if(perfil==='tecnico')await q.getByRole('heading',{name:'Meus grupos de treinos',exact:true}).waitFor();else await q.getByRole('button',{name:'+ Piscina',exact:true}).waitFor();
+    pages['cadastro-'+perfil]=q;
   });
   const p=await open('athlete');
   await test('sem equipe: primeiro acesso orientado e piscina acessível',async()=>{await p.getByRole('heading',{name:'Como você quer começar?'}).waitFor();await p.getByRole('button',{name:'Adicionar meu treino',exact:true}).waitFor();await p.getByRole('button',{name:'Gerar um treino',exact:true}).waitFor();});
@@ -76,6 +85,48 @@ async function auth(email){
     await ad.setViewportSize({width:1280,height:900});
     await capture(ad,'desktop-cadastros.png');
     await ad.setViewportSize({width:390,height:844});
+  });
+  await test('admin altera perfil e vincula atleta mantendo o clube e o UID',async()=>{
+    const email='cadastro-atleta@example.test', atleta=pages['cadastro-atleta'];
+    assert.ok(atleta,'Conta de atleta criada no cenário de cadastro');
+    const antigo=await atleta.evaluate(()=>S.u.id);
+    await env.withSecurityRulesDisabled(async ctx=>{
+      const db=ctx.firestore();
+      for(const [slug,nome] of [['qa-azul','Raia Azul QA'],['qa-verde','Raia Verde QA']]){
+        await setDoc(doc(db,'kv','eq_'+slug),{v:JSON.stringify({slug,nome}),equipe:slug});
+      }
+    });
+    await ad.evaluate(async()=>{await carregarEquipesDevList(); render();});
+    const linha=ad.locator('#adminCadastros button').filter({hasText:email});
+    await linha.click();
+    assert.deepEqual(await ad.locator('#auPerfil option').allTextContents(),['Atleta','Atleta PRO']);
+    await ad.locator('#auPerfil').selectOption('pro');
+    await ad.locator('#auAfiliacao').fill('Clube do Perfil QA');
+    await ad.getByRole('button',{name:'Salvar alterações',exact:true}).click();
+    await linha.getByText(/· Atleta PRO ·/).waitFor();
+    await atleta.evaluate(()=>sincronizar(false));
+    await atleta.getByRole('button',{name:/Relatório/}).waitFor();
+    for(const [slug,nome] of [['qa-azul','Raia Azul QA'],['qa-verde','Raia Verde QA']]){
+      await ad.locator('#vaEmail').fill(email);
+      await ad.locator('#vaTeam').selectOption(slug);
+      await ad.getByRole('button',{name:'Vincular atleta',exact:true}).click();
+      await linha.getByText('Equipe de treino: '+nome,{exact:true}).waitFor();
+      assert.equal(await linha.locator('xpath=ancestor::details/summary/h3').textContent(),nome);
+    }
+    await linha.getByText('Clube do perfil: Clube do Perfil QA',{exact:true}).waitFor();
+    const persistido=await ad.evaluate(async email=>({
+      u:await DB.get(kUser(email)), antiga:await DB.get(kEqUsers('qa-azul')), nova:await DB.get(kEqUsers('qa-verde'))
+    }),email);
+    assert.equal(persistido.u.id,antigo);
+    assert.equal(persistido.u.perfil,'pro');
+    assert.equal(persistido.u.equipe,'qa-verde');
+    assert.equal(persistido.u.afiliacaoNome,'Clube do Perfil QA');
+    assert.equal(persistido.u.aprovado,true);
+    assert.deepEqual(persistido.antiga,[]);
+    assert.deepEqual(persistido.nova,[email]);
+    await atleta.evaluate(()=>sincronizar(false));
+    assert.match(await atleta.evaluate(()=>cardVinculosAtleta()),/Raia Verde QA/);
+    await capture(ad,'mobile-cadastros-vinculados.png');
   });
   await test('O administrador acessa grupo de outra pessoa sem tomar propriedade',async()=>{await ad.evaluate(()=>abrirMeusGrupos());await ad.evaluate(id=>abrirGrupo(id),gid);await ad.getByRole('button',{name:'Convidar atleta ou técnico',exact:true}).waitFor();assert.notEqual(await ad.evaluate(()=>S.grDetalhe.g.ownerUid),users.admin.localId);});
   await test('responsável vê gestão mas não publicação de técnico',async()=>{await p.evaluate(id=>abrirGrupo(id),gid);await p.getByRole('button',{name:'Convidar atleta ou técnico',exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:'Enviar treino para o grupo',exact:true}).count(),0);});
