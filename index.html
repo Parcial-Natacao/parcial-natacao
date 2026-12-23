@@ -4641,6 +4641,20 @@ const CSS_ZONAS=[
   {n:'Limiar (CSS)',de:-2,ate:3,dsc:'séries de 100 a 400 com pausa curta'},
   {n:'Acima do limiar',de:null,ate:-2,dsc:'tiros curtos, saída forte, fechamento'}];
 const metrosDoRegistro=rec=>((rec&&rec.metros)||[]).map(x=>+x||0);
+/* minutos prescritos em nado por tempo ("1x 35'" = 35; "2x15 min" = 30) */
+function minTreino(t){
+  let m=0;
+  for(const b of ((t&&t.blocos)||[]))for(const i of ((b&&b.itens)||[]))if(i&&i.porTempo)m+=(+i.minutos||0)*(i.reps||1);
+  return m;
+}
+/* o volume do cartão: metros prescritos e, se houver, os minutos do nado por
+   tempo. "0.5k" sozinho num treino de 35 minutos contínuos diz o contrário do treino. */
+function volCartao(t){
+  const v=+(t&&t.vol)||0, mn=+(t&&t.min)||0, p=[];
+  if(v>0||!mn)p.push((v/1000).toFixed(1)+'k');
+  if(mn)p.push(mn+' min');
+  return p.join(' + ');
+}
 const fmtMetros=m=>Math.round(m).toLocaleString('pt-BR')+' m';
 /* metragem anotada nos nados por tempo de um atleta (a prescrição não tem) */
 function metrosPorTempo(t,atId){
@@ -4876,7 +4890,7 @@ function novoTreinoDia(ds){ push(); S.sub='novo'; S.editando=false; S.treino=nul
 function novoTreinoPro(){ push(); S.sub='novo'; S.editando=false; S.treino=null; S.selMulti=[S.u.id]; TREINOPDF=null; S.rascunho=null; render(); }
 const cardTreinoTec=t=>`<button class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0" onclick="abrirTreino('${t.id}')">
   <div class="av">${brCurta(t.data).slice(0,2)}</div>
-  <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${(t.vol/1000).toFixed(1)}k · ${t.nAtletas||0} atleta(s)</div></div>
+  <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${volCartao(t)} · ${t.nAtletas||0} atleta(s)</div></div>
   <span class="tag o">${esc(t.nivel||'')}</span></button>`;
 const treinoDaEquipe=t=>!!(t&&!t._pessoal&&!t._extra&&t.criadoPor&&S.u&&t.criadoPor!==S.u.id);
 const cardTreinoAtleta=t=>(equipeTrancada()&&treinoDaEquipe(t))
@@ -4886,7 +4900,7 @@ const cardTreinoAtleta=t=>(equipeTrancada()&&treinoDaEquipe(t))
       <span class="tag" role="img" aria-label="trancado" title="aguardando liberação">${ICONE_CADEADO}</span></div>`
   : `<button class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0" onclick="abrirTreino('${t.id}')">
   <div class="av">${brCurta(t.data).slice(0,2)}</div>
-  <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${(t.vol/1000).toFixed(1)}k</div></div>
+  <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${volCartao(t)}</div></div>
   <span class="tag o">abrir</span></button>`;
 function telaTreinosTec(){
   if(S.sub==='novo')return telaNovoTreino();
@@ -5060,7 +5074,7 @@ async function recalcularMetragem(){
     const chaveIdx=pessoal?kPTrIdx(S.u.id):kTrIdx(S.u.equipe);
     const idx=(await DB.get(chaveIdx))||[];
     const i=idx.findIndex(x=>x.id===t.id);
-    if(i>=0){ idx[i]={...idx[i],vol:volTreino(t)}; await gravarComEspera(chaveIdx,idx); S.tridx=null; await carregarDados(); S.treino=t; }
+    if(i>=0){ idx[i]={...idx[i],vol:volTreino(t)}; if(minTreino(t))idx[i].min=minTreino(t); else delete idx[i].min; await gravarComEspera(chaveIdx,idx); S.tridx=null; await carregarDados(); S.treino=t; }
   }catch(_){}
   toast(`Metragem corrigida: ${(d.antes/1000).toFixed(1)}k → ${(d.depois/1000).toFixed(1)}k`);
   render();
@@ -5172,7 +5186,7 @@ async function salvarTreino(){
   const chaveIdx=pessoal?kPTrIdx(S.u.id):kTrIdx(S.u.equipe);
   if(await gravarComEspera(pessoal?kPTr(S.u.id,id):kTr(S.u.equipe,id),t)===false)return;
   const idx=(await DB.get(chaveIdx)||[]).filter(x=>x.id!==id);
-  idx.unshift({id,data,titulo,nivel,vol:volTreino(t),para:t.para,nAtletas:t.para.length,_pessoal:pessoal});
+  idx.unshift({id,data,titulo,nivel,vol:volTreino(t),...(minTreino(t)?{min:minTreino(t)}:{}),para:t.para,nAtletas:t.para.length,_pessoal:pessoal});
   idx.sort((a,b)=>b.data.localeCompare(a.data));
   if(await gravarComEspera(chaveIdx,idx)===false)return;
   S.treino=t; S.sub='detalhe'; S.editando=false; S.rascunho=null; TREINOPDF=null; S.pilha.pop();
@@ -6181,7 +6195,7 @@ function heroTreino(metas){
       <span class="hero-data">${brData(t.data)}</span>
     </div>
     <b class="hero-tit">${esc(t.titulo||'Treino')}</b>
-    <div class="hero-meta">${(t.vol/1000).toFixed(1)}k${blocos?` · ${blocos} bloco${blocos>1?'s':''}`:''}${t.nivel?` · nível ${esc(t.nivel)}`:''}</div>
+    <div class="hero-meta">${volCartao(t)}${blocos?` · ${blocos} bloco${blocos>1?'s':''}`:''}${t.nivel?` · nível ${esc(t.nivel)}`:''}</div>
     <span class="hero-cta">${feito?'Rever treino':'Abrir treino'}</span>
   </button>`;
 }
@@ -11424,6 +11438,13 @@ teste('águas abertas','nado por tempo: 1x 35\' é minuto, não metro',a=>{
   a.ok(it[2].porTempo&&it[2].minutos===35,'35\' no começo da linha');
   a.ok(!it[3].porTempo&&it[3].dist===50,'8x50 saída 1\' continua sendo 8x50');
   a.ok(!it[4].porTempo&&it[4].dist===400,'400 pausa 1\' continua sendo 400');
+});
+teste('águas abertas','o cartão do treino mostra os minutos do nado por tempo',a=>{
+  const t={blocos:interpretar('Aquecimento\n300 livre\n\nPrincipal\n1x 35\' contínuo\n2x10 min livre\n\nSoltura\n200 costas')};
+  a.eq(minTreino(t),55,'35 + 2×10 minutos');
+  a.eq(volCartao({vol:500,min:55}),'0.5k + 55 min','metros e minutos juntos');
+  a.eq(volCartao({vol:0,min:35}),'35 min','só tempo: sem 0.0k');
+  a.eq(volCartao({vol:2400}),'2.4k','treino comum não muda');
 });
 teste('águas abertas','metragem do nado por tempo entra no volume e no nado aberto',a=>{
   const t={piscina:'AA',data:'2026-12-20',blocos:interpretar('Principal\n1x35\''),registros:{}};
@@ -26015,7 +26036,7 @@ Soltura
       }
     }
     await DB.set(kTr(eqs,t.id),t);
-    idx.push({id:t.id,data,titulo:tr.tit,nivel:tr.niv,vol:volTreino(t),para:tr.para,nAtletas:tr.para.length});
+    idx.push({id:t.id,data,titulo:tr.tit,nivel:tr.niv,vol:volTreino(t),...(minTreino(t)?{min:minTreino(t)}:{}),para:tr.para,nAtletas:tr.para.length});
   }
   idx.sort((a,b)=>b.data.localeCompare(a.data));
   await DB.set(kTrIdx(eqs),idx);
