@@ -4279,14 +4279,25 @@ const ESTILOS=[[/borbol|golfin|\bfly\b|\bbf\b/i,'borboleta'],[/costas?|\bcs\b/i,
  [/peito|\bpt\b|bruç/i,'peito'],[/medley|\bmd\b|4\s*estilos/i,'medley'],[/livre|crawl|\bcr\b|\bfr\b/i,'livre']];
 const RECURSOS=[[/pernad|perna|kick/i,'pernada'],[/braçad|braço|pull/i,'braçada'],[/educativ|técnic|drill/i,'técnica'],
  [/palmar|paddle/i,'palmar'],[/saíd|partida|start/i,'saída'],[/vira|turn/i,'virada'],[/filipin|pullout|submers/i,'filipina'],
- [/progressiv/i,'progressivo'],[/boia|pull\s*buoy/i,'boia'],
- /* águas abertas (fase 1): o que a piscina consegue treinar da prova sem parede.
-    Marcações, não exclusões — o tiro continua contando como esforço normal. */
+ [/progressiv/i,'progressivo'],[/boia|pull\s*buoy/i,'boia']];
+/* ⚠️ ÁGUAS ABERTAS SÓ QUANDO O TÉCNICO MARCA "ÁGUAS ABERTAS". O Bruno foi
+   claro: treino de Master e Condicionamento é lido como sempre foi. Tudo o
+   que é de águas abertas na LEITURA do texto — estas marcações, o "CSS+3" e o
+   nado por tempo ("1x 35'") — só liga com _LEITURA_AA, e ela só é verdadeira
+   quando o treino é de Águas Abertas (nível ou tipo). Teste: "piscina intacta". */
+let _LEITURA_AA=false;
+const ehTreinoAA=t=>!!t&&(t.nivel==='Águas Abertas'||t.piscina==='AA');
+const RECURSOS_AA=[
  [/sighting|mira[rd]|navega[çc]|cabe[çc]a\s*(alta|fora|levantada)|\bpolo\b/i,'sighting'],
  [/cont[íi]nuo|sem\s*(parar|encostar|tocar|borda|parede)/i,'contínuo'],
  [/neoprene|wetsuit/i,'neoprene'],
  [/aliment|\bfeed\b|hidrata|\bgel\b/i,'alimentação'],
  [/pelot[ãa]o|v[áa]cuo|drafting|sa[íi]da\s*em\s*massa/i,'pelotão']];
+function tagsDaLinha(l){
+  const tags=[]; for(const[re,v]of RECURSOS){if(re.test(l))tags.push(v)}
+  if(_LEITURA_AA)for(const[re,v]of RECURSOS_AA){if(re.test(l))tags.push(v)}
+  return tags;
+}
 const TAGS_AA=['sighting','contínuo','neoprene','alimentação','pelotão'];
 const CABECA=/^(aquecimen|aquec|warm|ativa|t[ée]cnic|educativ|parte\s*princip|principal|s[ée]rie|conjunto|main|set\b|tiros?\b|velocidad|aer[óo]bi|limiar|soltura|volta[\s-]*[àa]?\s*calma|volta calma|desaquec|pr[ée][\s-]*principal|complemento|final|regenerat|poliment|core|seco|dryland|travessia|simula|prepara|recupera|trote|bloco\s+princip|prova\s*teste|teste\s*de\s*prova)/i;
 
@@ -4304,7 +4315,7 @@ function expandirLinha(l){
   let mult=1, corpo=String(l||'');
   if(m){ mult=Math.min(+m[1],12)||1; corpo=m[2]+(m[3]?' '+m[3]:''); }
   /* o "+" de "CSS+3" é ritmo, não separador de séries */
-  const partes=corpo.split(/(?<!\bcss\s*)\s*\+\s*/i).map(x=>x.trim()).filter(Boolean);
+  const partes=corpo.split(_LEITURA_AA?/(?<!\bcss\s*)\s*\+\s*/i:/\s*\+\s*/).map(x=>x.trim()).filter(Boolean);
   if(mult===1&&partes.length<2)return null;
   return {mult,partes};
 }
@@ -4341,7 +4352,11 @@ function multNoTexto(l){
   }
   return 1;
 }
-function interpretar(txt){
+function interpretar(txt,opts){
+  const ant=_LEITURA_AA; _LEITURA_AA=!!(opts&&opts.aa);
+  try{ return _interpretar(txt); } finally{ _LEITURA_AA=ant; }
+}
+function _interpretar(txt){
   const blocos=[]; let atual={id:uid(),titulo:'TREINO',itens:[]}; let mult=1;
   /* CONTEXTO do bloco: o título MAIS as linhas soltas já lidas nele. O "3x
      BROKEN" costuma vir sozinho numa linha, entre o título e a série — e a
@@ -4484,7 +4499,7 @@ function linhaParaItem(l,tit){
   const bk=parseBroken(l,tit);
   if(bk){
     let estilo='livre'; for(const[re,v]of ESTILOS){if(re.test(l)){estilo=v;break}}
-    const tags=[]; for(const[re,v]of RECURSOS){if(re.test(l))tags.push(v)}
+    const tags=tagsDaLinha(l);
     const rod=bk.rodadas||1;   /* "3x BROKEN" vale no título do bloco também */
     return{id:uid(),rodadas:rod,reps:1,dist:bk.dist,estilo,tags,intervalo:null,
       pausa:bk.desc*1000,broken:bk,parcial:false,forte:true,obs:'',texto:l,vol:rod*bk.dist};
@@ -4493,13 +4508,13 @@ function linhaParaItem(l,tit){
      O atleta nada o tempo todo, parando o mínimo, e o que se anota é a
      METRAGEM. Sem esta leitura "1x35'" virava uma série de 35 METROS. A
      prescrição não tem metragem (vol 0); a metragem nasce do registro. */
-  const mtA=l.match(/(\d{1,2})\s*[x×]\s*(\d{1,3})\s*(?:['′’](?!\s*\d)|min\b|minutos?\b)/i);
-  const mtB=mtA?null:l.match(/^\s*(?:nado\s*(?:cont[íi]nuo\s*)?(?:de\s*)?)?(\d{1,3})\s*(?:['′’](?!\s*\d)|min\b|minutos?\b)/i);
+  const mtA=!_LEITURA_AA?null:l.match(/(\d{1,2})\s*[x×]\s*(\d{1,3})\s*(?:['′’](?!\s*\d)|min\b|minutos?\b)/i);
+  const mtB=(mtA||!_LEITURA_AA)?null:l.match(/^\s*(?:nado\s*(?:cont[íi]nuo\s*)?(?:de\s*)?)?(\d{1,3})\s*(?:['′’](?!\s*\d)|min\b|minutos?\b)/i);
   if(mtA||mtB){
     const reps=mtA?Math.min(+mtA[1]||1,12):1, minutos=+(mtA?mtA[2]:mtB[1]);
     if(minutos>=3&&minutos<=300){
       let estilo='livre'; for(const[re,v]of ESTILOS){if(re.test(l)){estilo=v;break}}
-      const tags=[]; for(const[re,v]of RECURSOS){if(re.test(l))tags.push(v)}
+      const tags=tagsDaLinha(l);
       if(!tags.includes('contínuo'))tags.push('contínuo');
       const css=cssDaLinha(l);
       return{id:uid(),rodadas:1,reps,dist:0,minutos,porTempo:true,estilo,tags,intervalo:null,pausa:parsePausa(l),
@@ -4515,7 +4530,7 @@ function linhaParaItem(l,tit){
   else{const md=l.match(/(?:^|[^\d.,:'])(\d{2,5})\s*(m\b|mts?\b|metros)?/i); if(md&&+md[1]>=25)dist=+md[1];else return null}
   if(!dist||dist<20)return null;
   let estilo='livre'; for(const[re,v]of ESTILOS){if(re.test(l)){estilo=v;break}}
-  const tags=[]; for(const[re,v]of RECURSOS){if(re.test(l))tags.push(v)}
+  const tags=tagsDaLinha(l);
   let intervalo=null;
   const mi=l.match(/(?:sa[íi]da|int\.?|s\/|@|c\/)\s*(\d{1,2})\s*[:'′h]\s*(\d{2})/i)||l.match(/(\d{1,2})\s*[:'′h]\s*(\d{2})(?!\d)/);
   if(mi)intervalo=(+mi[1]*60+ +mi[2])*1000;
@@ -4526,7 +4541,7 @@ function linhaParaItem(l,tit){
      como se fosse um comentário — 400 m onde eram 800. */
   const mr=obs.match(/^(\d{1,2})\s*[x\u00d7]$/i);
   if(mr){ rodadas=Math.min(rodadas*(+mr[1]||1),12); obs=''; }
-  const css=cssDaLinha(l);
+  const css=_LEITURA_AA?cssDaLinha(l):null;
   return{id:uid(),rodadas,reps,dist,estilo,tags,intervalo,pausa:parsePausa(l),parcial,forte,obs,texto:l,vol:rodadas*reps*dist,...(css!=null?{css}:{})};
 }
 /* "8x100 livre CSS+3" → +3 s/100m sobre a CSS de cada atleta. "CSS" sozinho é 0.
@@ -4641,6 +4656,20 @@ const CSS_ZONAS=[
   {n:'Limiar (CSS)',de:-2,ate:3,dsc:'séries de 100 a 400 com pausa curta'},
   {n:'Acima do limiar',de:null,ate:-2,dsc:'tiros curtos, saída forte, fechamento'}];
 const metrosDoRegistro=rec=>((rec&&rec.metros)||[]).map(x=>+x||0);
+/* minutos prescritos em nado por tempo ("1x 35'" = 35; "2x15 min" = 30) */
+function minTreino(t){
+  let m=0;
+  for(const b of ((t&&t.blocos)||[]))for(const i of ((b&&b.itens)||[]))if(i&&i.porTempo)m+=(+i.minutos||0)*(i.reps||1);
+  return m;
+}
+/* o volume do cartão: metros prescritos e, se houver, os minutos do nado por
+   tempo. "0.5k" sozinho num treino de 35 minutos contínuos diz o contrário do treino. */
+function volCartao(t){
+  const v=+(t&&t.vol)||0, mn=+(t&&t.min)||0, p=[];
+  if(v>0||!mn)p.push((v/1000).toFixed(1)+'k');
+  if(mn)p.push(mn+' min');
+  return p.join(' + ');
+}
 const fmtMetros=m=>Math.round(m).toLocaleString('pt-BR')+' m';
 /* metragem anotada nos nados por tempo de um atleta (a prescrição não tem) */
 function metrosPorTempo(t,atId){
@@ -4876,7 +4905,7 @@ function novoTreinoDia(ds){ push(); S.sub='novo'; S.editando=false; S.treino=nul
 function novoTreinoPro(){ push(); S.sub='novo'; S.editando=false; S.treino=null; S.selMulti=[S.u.id]; TREINOPDF=null; S.rascunho=null; render(); }
 const cardTreinoTec=t=>`<button class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0" onclick="abrirTreino('${t.id}')">
   <div class="av">${brCurta(t.data).slice(0,2)}</div>
-  <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${(t.vol/1000).toFixed(1)}k · ${t.nAtletas||0} atleta(s)</div></div>
+  <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${volCartao(t)} · ${t.nAtletas||0} atleta(s)</div></div>
   <span class="tag o">${esc(t.nivel||'')}</span></button>`;
 const treinoDaEquipe=t=>!!(t&&!t._pessoal&&!t._extra&&t.criadoPor&&S.u&&t.criadoPor!==S.u.id);
 const cardTreinoAtleta=t=>(equipeTrancada()&&treinoDaEquipe(t))
@@ -4886,7 +4915,7 @@ const cardTreinoAtleta=t=>(equipeTrancada()&&treinoDaEquipe(t))
       <span class="tag" role="img" aria-label="trancado" title="aguardando liberação">${ICONE_CADEADO}</span></div>`
   : `<button class="card tight lst" style="border:1px solid var(--card-borda);border-radius:var(--r);margin:10px 0" onclick="abrirTreino('${t.id}')">
   <div class="av">${brCurta(t.data).slice(0,2)}</div>
-  <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${(t.vol/1000).toFixed(1)}k</div></div>
+  <div class="grow"><b>${esc(t.titulo)}</b><div class="xs muted">${brData(t.data)} · ${volCartao(t)}</div></div>
   <span class="tag o">abrir</span></button>`;
 function telaTreinosTec(){
   if(S.sub==='novo')return telaNovoTreino();
@@ -4942,7 +4971,7 @@ function telaNovoTreino(){
     <div class="field"><label>Título</label><input id="ntTitulo" autocapitalize="sentences" value="${esc(R.titulo||'')}" placeholder="ex.: Velocidade e filipina"></div>
     <div class="field"><label>Cole o treino <span class="xs muted">(ou anexe um PDF abaixo)</span></label>
       <textarea id="ntTexto" onfocus="S.escrevendo=true" onblur="S.escrevendo=false" oninput="if(S.rascunho)S.rascunho.texto=this.value" placeholder="Aquecimento&#10;400 livre solto&#10;&#10;Principal&#10;8x50 peito saída 1'20 forte&#10;16x25 tiro máximo pausa 45&quot;">${esc(R.texto||'')}</textarea></div>
-    <div class="xs muted" style="margin:-4px 0 10px">Ritmo por atleta: escreva <b>CSS</b>, <b>CSS+5</b> ou <b>CSS-2</b> na série (ex.: <i>8x100 livre CSS+3</i>). Cada atleta vê o próprio ritmo-alvo. Sighting, contínuo, neoprene e alimentação viram marcações de águas abertas. Nado por tempo: <i>1x 35'</i> — o atleta anota os metros.</div>
+    <div class="xs muted" style="margin:-4px 0 10px"><b>Só em treino de Águas Abertas:</b> ritmo por atleta, escreva <b>CSS</b>, <b>CSS+5</b> ou <b>CSS-2</b> na série (ex.: <i>8x100 livre CSS+3</i>). Cada atleta vê o próprio ritmo-alvo. Sighting, contínuo, neoprene e alimentação viram marcações de águas abertas. Nado por tempo: <i>1x 35'</i> — o atleta anota os metros.</div>
     <div class="field"><label>Treino em PDF <span class="xs muted">(opcional)</span></label>
       <input type="file" accept="application/pdf,.pdf" onchange="fileTreinoPDF(this)">
       <div id="ntPdfPrev" class="xs muted" style="margin-top:4px">${TREINOPDF?'PDF anexado ✓':(ed&&S.treino.pdf?'PDF já anexado a este treino':'')}</div></div>
@@ -5027,7 +5056,7 @@ function casarItens(antigos,novos){
    guardado com o que a leitura de hoje diria. */
 function metragemRelida(t){
   if(!t||!t.textoBruto)return null;
-  const b=interpretar(t.textoBruto);
+  const b=interpretar(t.textoBruto,{aa:ehTreinoAA(t)});
   try{ aplicarParciais(b,t.piscina,t.parcial25!==false); }catch(_){}
   return {blocos:b,vol:b.reduce((a,x)=>a+(x.itens||[]).reduce((y,i)=>y+(i.vol||0),0),0)};
 }
@@ -5060,7 +5089,7 @@ async function recalcularMetragem(){
     const chaveIdx=pessoal?kPTrIdx(S.u.id):kTrIdx(S.u.equipe);
     const idx=(await DB.get(chaveIdx))||[];
     const i=idx.findIndex(x=>x.id===t.id);
-    if(i>=0){ idx[i]={...idx[i],vol:volTreino(t)}; await gravarComEspera(chaveIdx,idx); S.tridx=null; await carregarDados(); S.treino=t; }
+    if(i>=0){ idx[i]={...idx[i],vol:volTreino(t)}; if(minTreino(t))idx[i].min=minTreino(t); else delete idx[i].min; await gravarComEspera(chaveIdx,idx); S.tridx=null; await carregarDados(); S.treino=t; }
   }catch(_){}
   toast(`Metragem corrigida: ${(d.antes/1000).toFixed(1)}k → ${(d.depois/1000).toFixed(1)}k`);
   render();
@@ -5156,7 +5185,7 @@ async function salvarTreino(){
   if(!texto.trim()&&!pdf)return toast('Cole o treino ou anexe um PDF');
   if(!S.selMulti.length)return toast('Escolha ao menos um atleta');
   const id=editando?S.treino.id:uid();
-  const blocos=interpretar(texto);
+  const blocos=interpretar(texto,{aa:nivel==='Águas Abertas'||piscina==='AA'});
   aplicarParciais(blocos,piscina,parcial25);
   /* ⚠️ sem isto, editar um treino troca o id de cada item e os tempos já
      lançados ficam órfãos dentro do documento — somem da tela sem aviso */
@@ -5172,7 +5201,7 @@ async function salvarTreino(){
   const chaveIdx=pessoal?kPTrIdx(S.u.id):kTrIdx(S.u.equipe);
   if(await gravarComEspera(pessoal?kPTr(S.u.id,id):kTr(S.u.equipe,id),t)===false)return;
   const idx=(await DB.get(chaveIdx)||[]).filter(x=>x.id!==id);
-  idx.unshift({id,data,titulo,nivel,vol:volTreino(t),para:t.para,nAtletas:t.para.length,_pessoal:pessoal});
+  idx.unshift({id,data,titulo,nivel,vol:volTreino(t),...(minTreino(t)?{min:minTreino(t)}:{}),para:t.para,nAtletas:t.para.length,_pessoal:pessoal});
   idx.sort((a,b)=>b.data.localeCompare(a.data));
   if(await gravarComEspera(chaveIdx,idx)===false)return;
   S.treino=t; S.sub='detalhe'; S.editando=false; S.rascunho=null; TREINOPDF=null; S.pilha.pop();
@@ -5340,7 +5369,7 @@ function linhaSerie(t,i,at,blocoSolto,tituloBloco){
           ? ` <span style="color:var(--water)">(${pa.map((v,k)=>v==null?'—':fmt(k===0?v:v-pa[k-1],true)).join(' · ')})</span>`
           : (i.parcial&&pa!=null?` <span style="color:var(--water)">(${fmt(pa,true)}+${fmt(x-pa,true)})</span>`:'');
         return`<span class="chip ${x===mel?'best':''}">${ix+1}· ${fmt(x,true)}${extra}</span>`;}).join('')}</div>`:'');
-  const extrasAA=(()=>{
+  const extrasAA=!ehTreinoAA(t)?'':(()=>{
     const tg=(i.tags||[]).filter(x=>TAGS_AA.includes(x)).map(x=>`<span class="chip">${x}</span>`);
     let alvo='';
     if(i.css!=null){
@@ -6181,7 +6210,7 @@ function heroTreino(metas){
       <span class="hero-data">${brData(t.data)}</span>
     </div>
     <b class="hero-tit">${esc(t.titulo||'Treino')}</b>
-    <div class="hero-meta">${(t.vol/1000).toFixed(1)}k${blocos?` · ${blocos} bloco${blocos>1?'s':''}`:''}${t.nivel?` · nível ${esc(t.nivel)}`:''}</div>
+    <div class="hero-meta">${volCartao(t)}${blocos?` · ${blocos} bloco${blocos>1?'s':''}`:''}${t.nivel?` · nível ${esc(t.nivel)}`:''}</div>
     <span class="hero-cta">${feito?'Rever treino':'Abrir treino'}</span>
   </button>`;
 }
@@ -11386,13 +11415,13 @@ teste('águas abertas','CSS+3 na série vira deslocamento por atleta',a=>{
   a.eq(cssDaLinha('4x200 css - 2'),-2,'css - 2, minúsculo e com espaço');
   a.eq(cssDaLinha('400 livre CSS'),0,'CSS sozinho é o próprio ritmo');
   a.eq(cssDaLinha('8x50 peito forte'),null,'sem CSS não há alvo');
-  const b=interpretar('Principal\n8x100 livre CSS+3 sighting a cada 25\n1x600 contínuo sem encostar na borda');
+  const b=interpretar('Principal\n8x100 livre CSS+3 sighting a cada 25\n1x600 contínuo sem encostar na borda',{aa:true});
   const it=b[0].itens;
   a.eq(it[0].css,3,'o item guarda o deslocamento');
   a.ok(it[0].tags.includes('sighting'),'sighting vira marcação');
   a.ok(it[1].tags.includes('contínuo'),'contínuo vira marcação');
   a.eq(it[1].css,undefined,'item sem CSS não ganha o campo');
-  const dup=interpretar('Principal\n4x100 livre CSS+2 + 200 solto')[0].itens;
+  const dup=interpretar('Principal\n4x100 livre CSS+2 + 200 solto',{aa:true})[0].itens;
   a.eq(dup.length,2,'o + entre séries continua separando');
   a.eq(dup[0].css,2,'e o + do CSS não separa');
 });
@@ -11416,8 +11445,17 @@ teste('águas abertas','par incoerente não vira CSS e piscinas não se misturam
   a.eq(m.tipo,'uma','400 de 25m com 200 de 50m não forma par');
   a.eq(cssDeMarcas([]),null,'sem dado, sem CSS');
 });
+teste('águas abertas','treino de piscina é lido como sempre: nada de águas abertas liga sem a marcação',a=>{
+  const txt='Aquecimento\n10\' solto\n400 livre contínuo\n\nPrincipal\n8x100 livre CSS+3 sighting\n1x35\'\n4x50 forte + 200 solto';
+  const pis=interpretar(txt).flatMap(b=>b.itens), aa=interpretar(txt,{aa:true}).flatMap(b=>b.itens);
+  a.ok(!pis.some(i=>i.porTempo),'sem marcação, nada vira nado por tempo');
+  a.ok(!pis.some(i=>i.css!=null),'sem marcação, CSS não é lido');
+  a.ok(!pis.some(i=>(i.tags||[]).some(x=>TAGS_AA.includes(x))),'sem marcação, nenhuma etiqueta de águas abertas');
+  a.ok(aa.some(i=>i.porTempo)&&aa.some(i=>i.css===3),'com a marcação, os três ligam');
+  a.ok(ehTreinoAA({nivel:'Águas Abertas'})&&ehTreinoAA({piscina:'AA'})&&!ehTreinoAA({nivel:'Master'})&&!ehTreinoAA({nivel:'Condicionamento',piscina:'SC25'}),'quem decide é o nível ou o tipo do treino');
+});
 teste('águas abertas','nado por tempo: 1x 35\' é minuto, não metro',a=>{
-  const it=interpretar('Principal\n1x 35\' contínuo\n2x15 min livre CSS+8\n35\' nado contínuo\n8x50 livre saída 1\'\n400 livre pausa 1\'')[0].itens;
+  const it=interpretar('Principal\n1x 35\' contínuo\n2x15 min livre CSS+8\n35\' nado contínuo\n8x50 livre saída 1\'\n400 livre pausa 1\'',{aa:true})[0].itens;
   a.ok(it[0].porTempo&&it[0].minutos===35&&it[0].reps===1,'1x 35\' = 35 minutos');
   a.eq(it[0].vol,0,'prescrição por tempo não inventa metragem');
   a.ok(it[1].porTempo&&it[1].reps===2&&it[1].minutos===15&&it[1].css===8,'2x15 min com CSS+8');
@@ -11425,15 +11463,22 @@ teste('águas abertas','nado por tempo: 1x 35\' é minuto, não metro',a=>{
   a.ok(!it[3].porTempo&&it[3].dist===50,'8x50 saída 1\' continua sendo 8x50');
   a.ok(!it[4].porTempo&&it[4].dist===400,'400 pausa 1\' continua sendo 400');
 });
+teste('águas abertas','o cartão do treino mostra os minutos do nado por tempo',a=>{
+  const t={blocos:interpretar('Aquecimento\n300 livre\n\nPrincipal\n1x 35\' contínuo\n2x10 min livre\n\nSoltura\n200 costas',{aa:true})};
+  a.eq(minTreino(t),55,'35 + 2×10 minutos');
+  a.eq(volCartao({vol:500,min:55}),'0.5k + 55 min','metros e minutos juntos');
+  a.eq(volCartao({vol:0,min:35}),'35 min','só tempo: sem 0.0k');
+  a.eq(volCartao({vol:2400}),'2.4k','treino comum não muda');
+});
 teste('águas abertas','metragem do nado por tempo entra no volume e no nado aberto',a=>{
-  const t={piscina:'AA',data:'2026-12-20',blocos:interpretar('Principal\n1x35\''),registros:{}};
+  const t={piscina:'AA',data:'2026-12-20',blocos:interpretar('Principal\n1x35\'',{aa:true}),registros:{}};
   const i=t.blocos[0].itens[0]; t.registros.A1={[i.id]:{metros:[2100],neoprene:true}};
   a.eq(metrosPorTempo(t,'A1'),2100,'2.100 m entram no volume do dia');
   const n=nadoAAdoTreino(t,'A1');
   a.eq(n.dist,2100,'vira um nado de 2,1 km');
   a.eq(Math.round(n.ritmo),100000,'35 min / 21 = 1:40 por 100m');
   a.eq(n.roupa,'neo','com neoprene marcado');
-  const t2={piscina:'AA',data:'2026-12-20',blocos:interpretar('Principal\n1x2000 livre'),registros:{}};
+  const t2={piscina:'AA',data:'2026-12-20',blocos:interpretar('Principal\n1x2000 livre',{aa:true}),registros:{}};
   t2.registros.A1={[t2.blocos[0].itens[0].id]:{distAA:2400,tempoAA:2490000,ritmo100:103750}};
   a.eq(nadoAAdoTreino(t2,'A1').dist,2400,'a distância anotada vence a prescrita');
 });
@@ -13667,11 +13712,11 @@ function telaAtletaDetalhe(){
     </tbody></table>
   </div>
   ${cardFadigaAtleta(a)}
-  <div class="card"><div class="eyebrow">ritmo de referência (CSS)${info('CSS — velocidade crítica de nado',
+  ${!(a.nivel==='Águas Abertas'||a.tipo==='aguas')?'':`<div class="card"><div class="eyebrow">ritmo de referência (CSS)${info('CSS — velocidade crítica de nado',
       `É o ritmo por 100m que o atleta sustenta num esforço contínuo longo — a referência usual de treino no triathlon e nas águas abertas.`
       +`<br><br>Sai dos tempos de <b>livre fortes</b> lançados nos treinos e das provas. Com dois esforços (ex.: 400 e 200) é medida; com um só, sai em faixa e marcada como estimada.`
       +`<br><br>No treino, escreva <b>CSS+3</b> numa série e cada atleta vê o próprio ritmo-alvo.`)}</div>
-    ${blocoCSS(a.id,false)}</div>
+    ${blocoCSS(a.id,false)}</div>`}
   <div class="card">
     <div class="eyebrow">currículo ABMN do atleta${info('Currículo ABMN do atleta',
       `Importe o <b>Currículo On-Line</b> (PDF) e o app registra as marcas dele.`
@@ -25989,7 +26034,7 @@ Soltura
   for(const tr of treinos){
     const dt=new Date(); dt.setDate(dt.getDate()+tr.d);
     const data=dt.toISOString().slice(0,10);
-    const t={id:uid(),data,titulo:tr.tit,nivel:tr.niv,textoBruto:tr.txt,blocos:interpretar(tr.txt),
+    const t={id:uid(),data,titulo:tr.tit,nivel:tr.niv,textoBruto:tr.txt,blocos:interpretar(tr.txt,{aa:tr.niv==='Águas Abertas'||tr.pis==='AA'}),
       para:tr.para,registros:{},autor:'Marcelo Tavares',atualizado:Date.now(),...(tr.pis?{piscina:tr.pis}:{})};
     if(tr.d!==0){
       for(const aid of tr.para){
@@ -26015,7 +26060,7 @@ Soltura
       }
     }
     await DB.set(kTr(eqs,t.id),t);
-    idx.push({id:t.id,data,titulo:tr.tit,nivel:tr.niv,vol:volTreino(t),para:tr.para,nAtletas:tr.para.length});
+    idx.push({id:t.id,data,titulo:tr.tit,nivel:tr.niv,vol:volTreino(t),...(minTreino(t)?{min:minTreino(t)}:{}),para:tr.para,nAtletas:tr.para.length});
   }
   idx.sort((a,b)=>b.data.localeCompare(a.data));
   await DB.set(kTrIdx(eqs),idx);
