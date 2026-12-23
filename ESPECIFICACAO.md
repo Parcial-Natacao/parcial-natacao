@@ -9,7 +9,8 @@ Escrito para que outra sessão de trabalho retome o projeto sem contexto prévio
 
 Equipe de natação masters. O técnico monta os treinos e cronometra; os atletas
 recebem, lançam tempos e acompanham. Quem treina com objetivo competitivo
-escolhe o perfil ampliado (PRO), com análise de desempenho cruzando treinos,
+recebe o perfil ampliado (PRO) se já competiu e nada ou pretende nadar pelo
+menos três vezes por semana, com análise de desempenho cruzando treinos,
 competições e dados de relógio esportivo. Ele pode treinar de forma independente
 ou vincular um técnico.
 
@@ -23,6 +24,9 @@ Não existe histórico consolidado para orientar carga.
 
 ### 2.1 Atleta
 - Perfil simples para quem nada por saúde ou lazer.
+- Atleta e PRO usam o mesmo cadastro. As respostas sobre competição e
+  frequência semanal definem o perfil inicial, mostrado antes de criar a
+  conta. Quem nunca competiu ou nada até duas vezes por semana começa em Atleta.
 - Cadastro aberto; CPF é opcional. **Equipe/clube** e **técnico no app** são
   vínculos independentes e opcionais.
 - Sem equipe ou sem técnico, entra normalmente e registra os próprios treinos.
@@ -41,6 +45,9 @@ Não existe histórico consolidado para orientar carga.
 - Perfil competitivo para quem acompanha o treino diariamente e registra os
   tempos de todas as sessões. O cadastro é aberto, sem código; equipe/clube e
   técnico são vínculos independentes e opcionais, como no atleta comum.
+- A administração pode ajustar entre Atleta e PRO no cadastro existente.
+  A troca mantém o UID, o histórico e a equipe. A atuação como técnico segue
+  seu próprio fluxo de cadastro e aprovação.
 - Tudo do atleta, mais:
   - **Marcas** — melhores tempos por prova e piscina; histórico de
     competições. Quando o técnico lança uma parcial completa numa prova, o
