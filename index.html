@@ -3336,12 +3336,23 @@ function conciliacaoDoDia(data,rec){
   const escAA=doDia.some(t=>t.piscina==='AA'||t.nivel==='Águas Abertas'), escPis=doDia.some(t=>!(t.piscina==='AA'||t.nivel==='Águas Abertas'));
   const aberto=x=>typeof aaAberta==='function'&&aaAberta(x.tipo);
   const cand=rel.filter(x=>(!escAA&&!escPis)||(escAA&&aberto(x))||(escPis&&!aberto(x))), outros=rel.filter(x=>!cand.includes(x));
-  const base=esc_+soma(outros), ks=cand.map(x=>x.k);
-  if(!cand.length)return{status:'ok',m:base,rel,cand:ks};
   const v=concilDoDia(rec);
+  /* ⚠️ COM OS DOIS HORÁRIOS, O APP DECIDE (decisão do Bruno, 24/12/2026):
+     início a até 1 h do treino escrito é a mesma sessão; a mais de 2 h, outra
+     sessão. Entre 1 h e 2 h, ou sem um dos horários, o atleta responde. A
+     resposta do atleta vale acima do horário. */
+  const min=h=>{const m=/^(\d{2}):(\d{2})/.exec(h||''); return m?(+m[1])*60+(+m[2]):null;};
+  const ehAA=t=>t.piscina==='AA'||t.nivel==='Águas Abertas';
+  const auto=x=>{ const i=min(x.ini), hs=doDia.filter(t=>ehAA(t)===aberto(x)).map(t=>min(t.hora)).filter(h=>h!=null);
+    if(i==null||!hs.length)return null;
+    const d=Math.min(...hs.map(h=>Math.abs(h-i))); return d<=60?'mesma':(d>120?'diferentes':null); };
+  const autoDif=v?[]:cand.filter(x=>auto(x)==='diferentes'), autoMesma=v?[]:cand.filter(x=>auto(x)==='mesma');
+  const resto=cand.filter(x=>!autoDif.includes(x)&&!autoMesma.includes(x));
+  const base=esc_+soma(outros)+soma(autoDif), ks=resto.map(x=>x.k), auto_=autoDif.length||autoMesma.length;
+  if(!resto.length)return{status:auto_?'auto':'ok',m:base,rel,cand:autoMesma.map(x=>x.k),autoDif:autoDif.map(x=>x.k)};
   if(v==='mesma')return{status:'mesma',m:base,rel,cand:ks};
-  if(v==='diferentes')return{status:'diferentes',m:base+soma(cand),rel,cand:ks};
-  return{status:'conflito',m:base,alt:base+soma(cand),rel,cand:ks,parcial:true};
+  if(v==='diferentes')return{status:'diferentes',m:base+soma(resto),rel,cand:ks};
+  return{status:'conflito',m:base,alt:base+soma(resto),rel,cand:ks,parcial:true};
 }
 function metragemDoDia(data,rec){
   const r=(rec!==undefined)?rec:((S.pro&&S.pro.garmin)||[]).find(x=>x&&x.data===data);
@@ -5069,8 +5080,8 @@ function telaTreinosTec(){
 function telaNovoTreino(){
   const ed=S.treino&&S.sub==='novo'&&S.editando;
   if(!S.rascunho)S.rascunho=ed
-    ?{data:S.treino.data,nivel:S.treino.nivel||'',piscina:S.treino.piscina||'SC25',parcial25:S.treino.parcial25===false?'0':'1',titulo:S.treino.titulo||'',texto:S.treino.textoBruto||''}
-    :{data:hoje(),nivel:'',piscina:'SC25',parcial25:'1',titulo:'',texto:''};
+    ?{data:S.treino.data,hora:S.treino.hora||'',nivel:S.treino.nivel||'',piscina:S.treino.piscina||'SC25',parcial25:S.treino.parcial25===false?'0':'1',titulo:S.treino.titulo||'',texto:S.treino.textoBruto||''}
+    :{data:hoje(),hora:'',nivel:'',piscina:'SC25',parcial25:'1',titulo:'',texto:''};
   const R=S.rascunho;
   return`
   <div class="row" style="margin:16px 0 4px"><button class="sm ghost" onclick="voltar()">‹ Voltar</button></div>
@@ -5080,6 +5091,9 @@ function telaNovoTreino(){
       <div class="field"><label>Data</label><input type="date" id="ntData" value="${R.data||hoje()}"></div>
       <div class="field"><label>Nível</label><select id="ntNivel">${NIVEIS.map(n=>`<option ${R.nivel===n?'selected':''}>${n}</option>`).join('')}</select></div>
     </div>
+    <div class="field"><label for="ntHora">Horário <span class="xs muted">opcional</span>${info('Horário do treino',
+      'Com o horário, o app sabe sozinho se o nado do relógio do atleta é este treino (início a até 1 h) ou outra sessão (mais de 2 h de diferença). Sem horário, o atleta responde no dia.')}</label>
+      <input type="time" id="ntHora" value="${esc(R.hora||'')}"></div>
     <div class="grid2">
       <div class="field"><label>Tipo de treino</label>
         <select id="ntPiscina">
@@ -5122,7 +5136,7 @@ function telaNovoTreino(){
 /* guarda o que já foi digitado no formulário antes de um re-render */
 function salvarRascunho(){
   const tx=document.getElementById('ntTexto'); if(!tx)return;
-  S.rascunho={data:val('ntData'),nivel:document.getElementById('ntNivel').value,
+  S.rascunho={data:val('ntData'),hora:val('ntHora')||'',nivel:document.getElementById('ntNivel').value,
     piscina:document.getElementById('ntPiscina').value,parcial25:document.getElementById('ntParcial25').value,
     titulo:val('ntTitulo'),texto:tx.value};
 }
@@ -5322,14 +5336,15 @@ async function salvarTreino(){
      documento do treino, que também guarda os registros de TODOS os atletas. */
   let pdfRef=pdf;
   if(fst&&ehDataURL(pdf)&&!pessoal){ const u=await subirAnexo(anexoTreino(S.u.equipe,id),pdf); if(u)pdfRef=u; }
-  const t={id,data,titulo,nivel,piscina,parcial25,textoBruto:texto,blocos,pdf:pdfRef,para:[...S.selMulti],
+  const hora=/^\d{2}:\d{2}$/.test(val('ntHora')||'')?val('ntHora'):null;
+  const t={id,data,...(hora?{hora}:{}),titulo,nivel,piscina,parcial25,textoBruto:texto,blocos,pdf:pdfRef,para:[...S.selMulti],
     registros:editando?(S.treino.registros||{}):{},autor:S.u.nome,
     criadoPor:editando?(S.treino.criadoPor||null):S.u.id,atualizado:Date.now(),_pessoal:pessoal,
     origem:editando&&S.treino.origem?{...S.treino.origem,editadoEm:Date.now()}:null};
   const chaveIdx=pessoal?kPTrIdx(S.u.id):kTrIdx(S.u.equipe);
   if(await gravarComEspera(pessoal?kPTr(S.u.id,id):kTr(S.u.equipe,id),t)===false)return;
   const idx=(await DB.get(chaveIdx)||[]).filter(x=>x.id!==id);
-  idx.unshift({id,data,titulo,nivel,vol:volTreino(t),...(minTreino(t)?{min:minTreino(t)}:{}),para:t.para,nAtletas:t.para.length,_pessoal:pessoal});
+  idx.unshift({id,data,...(hora?{hora}:{}),titulo,nivel,piscina,vol:volTreino(t),...(minTreino(t)?{min:minTreino(t)}:{}),para:t.para,nAtletas:t.para.length,_pessoal:pessoal});
   idx.sort((a,b)=>b.data.localeCompare(a.data));
   if(await gravarComEspera(chaveIdx,idx)===false)return;
   S.treino=t; S.sub='detalhe'; S.editando=false; S.rascunho=null; TREINOPDF=null; S.pilha.pop();
@@ -7510,7 +7525,7 @@ function leituraDoMes(x,sinais){
     (x.pct!=null&&x.pctAnt!=null&&x.pct<x.pctAnt)&&
     (sinais.some(s=>s.k==='vfc'&&s.estado==='contra')||!!(x.dor&&x.dor.dias>=3));
   if(dissociacao)
-    return {nivel:'atencao',txt:'A carga subiu, o desempenho nos tiros caiu e o corpo deu sinal contrário no mesmo mês. É o conjunto que costuma preceder excesso de treino. <b>Com base no seu histórico, vale verificar a possibilidade de overtraining</b> e conversar com o seu técnico antes de subir a carga. Diagnóstico preciso é clínico; o app mostra o padrão, não conclui.'};
+    return {nivel:'atencao',txt:'A carga subiu, o desempenho nos tiros caiu e o corpo deu sinal contrário no mesmo mês. <b>Vale conversar com o técnico antes de subir a carga</b> e, se persistir, procurar avaliação profissional. O app mostra o padrão, não faz diagnóstico.'};
   /* ⚠️ AGUDO:CRÔNICO ACIMA DE 1,5 É VETO, NÃO VOTO. Com 4 sinais a favor e
      ele contra, o placar dizia “o mês comporta progredir a carga” — e o
      próprio extrato marcava 1,67 como alerta duas linhas abaixo. Pico de carga
@@ -11754,6 +11769,20 @@ teste('revisão P0','A6 · piscina 2.000 escrito e 2.000 do relógio: a conferir
   VOLDIA={}; const g2=_revDia(5,[_nadoRel('m','lap_swimming',2000,40),_nadoRel('t','lap_swimming',2000,40)]);
   a.eq(metragemDoDia(d,g2).cent*100,4000,'duas atividades do relógio = duas sessões');
 });
+teste('revisão P0','horário do treino: até 1 h é a mesma sessão, mais de 2 h é outra, no meio pergunta; resposta do atleta vale acima',a=>{
+  _atleta(); const d=_dAtras(1);
+  S.tridx=[{id:'w',data:d,hora:'06:00',piscina:'SC25',para:['A1']}]; VOLDIA={[d]:2000}; SESSOES=[{data:d,load:300,dur:50}];
+  const at=(k,ini)=>({..._nadoRel(k,'lap_swimming',2000,40,{rpe:6}),ini});
+  let g=_revDia(1,[at('a','06:40')]); S.pro.garmin=[g];
+  let c=conciliacaoDoDia(d,g); a.eq(c.status,'auto','40 min: o app decide'); a.eq(c.m,2000,'mesma sessão: 2.000');
+  a.eq(loadDiario(7)[1],300,'carga sem somar o relógio');
+  g=_revDia(1,[at('b','17:00')]); S.pro.garmin=[g];
+  c=conciliacaoDoDia(d,g); a.eq(c.m,4000,'11 h depois: outra sessão, 4.000'); a.eq(loadDiario(7)[1],540,'300 + 240 UA');
+  g=_revDia(1,[at('c','07:30')]); a.eq(conciliacaoDoDia(d,g).status,'conflito','1 h 30: pergunta ao atleta');
+  g=_revDia(1,[at('d',null)]); a.eq(conciliacaoDoDia(d,g).status,'conflito','sem hora do relógio: pergunta');
+  g=_revDia(1,[at('e','17:00')],'mesma'); a.eq(conciliacaoDoDia(d,g).m,2000,'o atleta disse "mesma": vale a resposta');
+  S.tridx=[{id:'w',data:d,piscina:'SC25',para:['A1']}]; a.eq(conciliacaoDoDia(d,_revDia(1,[at('f','17:00')])).status,'conflito','treino sem horário: pergunta');
+});
 teste('revisão P0','B · atleta fictício com marcadores: resumo, Enviar, texto de águas abertas e IA sem dado de Saúde',async a=>{
   const bkE=enviar; let txt='';
   try{
@@ -12492,8 +12521,10 @@ teste('extrato','a dissociacao e nomeada, sem virar diagnostico',a=>{
   const x={cobertura:1,comparavel:true,deltaCarga:40,pct:94,pctAnt:98,dor:{dias:3,nivel:4}};
   const l=leituraDoMes(x,[{k:'vfc',estado:'contra',txt:''}]);
   a.eq(l.nivel,'atencao','acusa');
-  a.ok(/possibilidade de overtraining/.test(l.txt),'sugere verificar');
-  a.ok(/clinico|clínico/.test(l.txt),'e diz que diagnostico e clinico');});
+  /* texto descritivo, sem nome de diagnóstico (decisão do Bruno, 24/12/2026) */
+  a.ok(!/overtraining/i.test(l.txt),'não nomeia diagnóstico');
+  a.ok(/conversar com o técnico/.test(l.txt)&&/avaliação profissional/.test(l.txt),'sugere conversar e, se persistir, avaliação');
+  a.ok(/não faz diagnóstico/.test(l.txt),'e diz que não diagnostica');});
 teste('extrato','carga so acusa salto acima de 30%',a=>{
   const s1=sinaisDoMes({deltaCarga:12,hrv:{},sono:{},acwr:null});
   a.eq(s1[0].estado,'favor','+12% e progressao normal');
