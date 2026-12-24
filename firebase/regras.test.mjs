@@ -487,3 +487,32 @@ describe('P2.4 · previsão interna em documento próprio (A06)', () => {
     await assertSucceeds(deleteDoc(kv(at(), 'prv_UID_ATLETA_pqr')));
   });
 });
+
+describe('P2.4 · PR 4 · fila de cortes e entradas congeladas', () => {
+  const at = () => banco('UID_ATLETA', 'atleta@x.com');
+  const tec = () => banco('UID_TECNICO', 'tecnico@x.com');
+  const fora = () => banco('UID_OUTRO', 'outro@x.com');
+  const agp = (dono, status = 'pendente') => ({ v: '{"dueAt":1}', dono, categoria: 'agenda_prev', status, dueAt: 1, donoEmail: null, equipe: null, perfil: null, aprovado: null });
+  test('T76r. dono cria item pendente na fila e apaga; não cria já "feito"; ninguém altera', async () => {
+    await assertSucceeds(setDoc(kv(at(), 'agp_UID_ATLETA_a'), agp('UID_ATLETA')));
+    await assertFails(setDoc(kv(at(), 'agp_UID_ATLETA_b'), agp('UID_ATLETA', 'feito')));
+    await assertFails(updateDoc(kv(at(), 'agp_UID_ATLETA_a'), { status: 'feito' }));
+    await assertSucceeds(deleteDoc(kv(at(), 'agp_UID_ATLETA_a')));
+  });
+  test('T76s. fila e congelado de outro atleta: nem leitura nem escrita', async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      await setDoc(kv(ctx.firestore(), 'agp_UID_ATLETA_c'), agp('UID_ATLETA'));
+      await setDoc(kv(ctx.firestore(), 'cong_UID_ATLETA_c'), { v: '{}', dono: 'UID_ATLETA', categoria: 'cong_prev' });
+    });
+    await assertFails(getDoc(kv(fora(), 'agp_UID_ATLETA_c')));
+    await assertFails(getDoc(kv(tec(), 'cong_UID_ATLETA_c')));
+    await assertFails(setDoc(kv(fora(), 'agp_UID_ATLETA_d'), agp('UID_ATLETA')));
+    await assertSucceeds(getDoc(kv(at(), 'cong_UID_ATLETA_c')));
+  });
+  test('T76t. ninguém escreve congelado pelo app, nem o dono', async () => {
+    await assertFails(setDoc(kv(at(), 'cong_UID_ATLETA_e'), { v: '{}', dono: 'UID_ATLETA', categoria: 'cong_prev' }));
+    await env.withSecurityRulesDisabled(async ctx => { await setDoc(kv(ctx.firestore(), 'cong_UID_ATLETA_f'), { v: '{}', dono: 'UID_ATLETA' }); });
+    await assertFails(updateDoc(kv(at(), 'cong_UID_ATLETA_f'), { v: '{"x":1}' }));
+    await assertFails(deleteDoc(kv(at(), 'cong_UID_ATLETA_f')));
+  });
+});

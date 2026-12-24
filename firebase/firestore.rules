@@ -292,9 +292,18 @@ service cloud.firestore {
       // (a segunda gravação da mesma chave é update e cai). O técnico não lê.
       function ehPrev() { return chave.matches('prv_.*'); }
       function ehMinhaChavePrev() { return logado() && chave.matches('prv_' + meuUid() + '_.+'); }
+      // ⚠️ CORTES NO SERVIDOR (P2.4, PR 4). agp_<uid>_*: fila de cortes que o
+      // dono cria (sempre pendente) e apaga; ninguém altera pelo app — quem
+      // marca feito é a conta de serviço do Apps Script, que não passa pelas
+      // regras. cong_<uid>_*: entradas congeladas no corte; só o dono lê e
+      // ninguém escreve pelo app.
+      function ehAgp() { return chave.matches('agp_.*'); }
+      function ehMinhaAgp() { return logado() && chave.matches('agp_' + meuUid() + '_.+'); }
+      function ehCong() { return chave.matches('cong_.*'); }
+      function ehMeuCong() { return logado() && chave.matches('cong_' + meuUid() + '_.+'); }
       function ehOutro() { return !ehPro() && !ehTreinoPessoal() && !ehU() && !ehEq() && !ehTime()
         && !ehDespedida() && !ehGarmin() && !ehPedido() && !ehVinculo() && !ehConexao()
-        && !ehFila() && !ehSaida() && !ehMeet() && !ehMeetIdx() && !ehPrev(); }
+        && !ehFila() && !ehSaida() && !ehMeet() && !ehMeetIdx() && !ehPrev() && !ehAgp() && !ehCong(); }
       function ehCatalogo() { return chave == 'dev_equipes'; }
 
       // ── Competição compartilhada entre equipes (v2.23) ─────────────────────
@@ -384,6 +393,8 @@ service cloud.firestore {
         || ( ehCatalogo() && logado() )
         // previsão interna: o dono lê (e confere a ausência antes de criar)
         || ( ehPrev() && ehMinhaChavePrev() && ( resource == null || resource.data.dono == meuUid() ) )
+        || ( ehAgp() && ehMinhaAgp() && ( resource == null || resource.data.dono == meuUid() ) )
+        || ( ehCong() && ehMeuCong() && ( resource == null || resource.data.dono == meuUid() ) )
         // competição compartilhada: quem participa lê; técnico de qualquer
         // equipe lê para decidir entrar. O índice delas, só técnico.
         || ( ehMeet() && ( participoDoMeet() || tecnicoAprovado() ) )
@@ -429,6 +440,8 @@ service cloud.firestore {
         || ( ehMeetIdx() && tecnicoAprovado() )
         || ( ehPrev() && ehMinhaChavePrev() && request.resource.data.dono == meuUid()
              && request.resource.data.categoria == 'prev' )
+        || ( ehAgp() && ehMinhaAgp() && request.resource.data.dono == meuUid()
+             && request.resource.data.categoria == 'agenda_prev' && request.resource.data.status == 'pendente' )
         || ( ehOutro() && ehAdmin() );
 
       // ─────────────────────── ATUALIZAÇÃO ──────────────────────
@@ -503,6 +516,7 @@ service cloud.firestore {
         || ( ehMeet() && logado() && resource.data.dono == meuUid() )
         // o dono apaga as próprias previsões ao apagar a conta (LGPD)
         || ( ehPrev() && ehMinhaChavePrev() && resource.data.dono == meuUid() )
+        || ( ehAgp() && ehMinhaAgp() && resource.data.dono == meuUid() )
         || ( ehOutro() && ehAdmin() );
     }
   }

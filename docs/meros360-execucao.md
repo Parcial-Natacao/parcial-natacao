@@ -584,7 +584,29 @@ Base: `Meros360-Claude-Code-P2.4.md`. Decisão do Bruno: a projeção continua f
 
 **Contagens:** regras 102 → 107 no emulador; app 609.
 
-### PR 4 · Agendamento no servidor (A02, A14): **não implementado**
+### PR 4 · Agendamento no servidor (A02): **implementado em 25/12** (decisão do Bruno: Apps Script)
+- **App:** ao salvar o horário de uma prova, grava `agp_<uid>_<código>` com o corte em UTC (`dueAt`) de cada horizonte, e apaga os itens da agenda antiga. A gravação é silenciosa: se a regra ainda não estiver publicada, não grava e não mostra erro.
+- **Apps Script** (`backend/previsoes.gs`, instalação em `backend/PREVISOES.md`):
+  - a cada 5 minutos, congela no corte resultados, PBs e tomadas de tempo conhecidos até ali, num documento `cong_` criado uma vez só;
+  - passados 15 minutos, grava "perdido por infraestrutura";
+  - não calcula previsão e não escreve no `pro_`.
+- **App aberto depois do corte:** calcula os candidatos a partir das entradas congeladas, com `fonte: 'servidor'`, `congeladoEm` e `atrasoMs`, e com a mesma chave de sempre, então app e servidor nunca geram duas emissões.
+- **Motivos distintos:** cadastro tardio, resultado já conhecido, app aberto só depois da largada, falha de infraestrutura e falta de congelamento.
+- `PREV_DOCS` foi ligado: a regra de `prv_` foi publicada pelo Bruno em 25/12 e conferida no console.
+
+**Testes:**
+- App: T76/T78, T77, T79 e T81 aprovados, com 613 casos ao todo.
+- Regras: 110 no emulador (fila e congelado: só o dono; ninguém altera pelo app).
+- Script: 8 casos em `node backend/previsoes.test.mjs`.
+- Navegador: na demonstração, salvar 09:30 em São Paulo gerou dois itens na fila, com os cortes às 12:30 UTC.
+
+**Ações do Bruno:**
+1. Publicar a regra nova (`agp_` e `cong_`).
+2. Colar `previsoes.gs` no projeto do Apps Script e rodar `previsoesVerFila` e depois `previsoesInstalarGatilho`.
+
+**Pendente:** T80 e A14, as provas da equipe. Precisam de decisão de produto (sugestão: só com confirmação do atleta).
+
+### (histórico) PR 4 · proposta
 Depende de decisão e autorização do Bruno: onde rodar, conta de serviço e possível custo. A proposta, com as opções, os custos estimados e a recomendação (Apps Script, congelando só as entradas no corte), está em `docs/meros360-agendamento-proposta.md`. T76–T81 ficam como não executados.
 
 ### PR 5 · Revisão metodológica (A08, A10–A13)
@@ -619,7 +641,7 @@ Ver `docs/meros360-execucao-P2.5.md`: causa raiz, antes e depois, série de refe
 | P0 a P2.3 | concluídos; aguardam auditoria independente |
 | P2.4 PR 1 (segurança) e PR 2 (tempo) | concluídos, publicados e conferidos |
 | P2.4 PR 3, PR 5 e PR 6 | concluídos neste PR |
-| P2.4 PR 4 | proposta escrita; aguarda decisão do Bruno |
+| P2.4 PR 4 | implementado; aguarda publicação da regra e instalação do script pelo Bruno |
 | P2.5 | concluído neste PR |
 
 **Testes no fechamento:** app com 609 casos, todos passando; regras com 107 no emulador, todos passando.

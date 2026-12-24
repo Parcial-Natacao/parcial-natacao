@@ -1362,6 +1362,7 @@ function camposSeguranca(k,v){
      este recado e o Apps Script avisa o fabricante */
   else if(k.startsWith('saida_')){ o.dono=val.uid||k.slice(6).split('_')[0]||null; o.categoria='saida'; }
   else if(k.startsWith('prv_')){ o.dono=val.dono||k.slice(4).split('_')[0]||null; o.categoria='prev'; }
+  else if(k.startsWith('agp_')){ o.dono=val.uid||k.slice(4).split('_')[0]||null; o.categoria='agenda_prev'; o.status='pendente'; o.dueAt=Number.isFinite(val.dueAt)?val.dueAt:null; }
   else if(k.startsWith('pt_')){ o.dono=(k.slice(3).split('_')[0]||null);o.geradorVersao=val.origem?.tipo==='gerador'?(val.origem.versao||null):null; }
   else if(k.startsWith('u_')){
     o.dono=val.id||null;                       /* uid do Firebase, para casar com request.auth.uid */
@@ -12081,6 +12082,50 @@ teste('P2.5 · assinatura','P25-18/19 · recuperação geral, sem escore reativa
   a.ok(/repetição|tomada/.test(h)&&!/\btiro/.test(h.replace(/<[^>]+>/g,'')),'tomada de tempo, não tiro');
   a.ok(/Direta \(mesma distância, estilo e piscina\)/.test(h)&&/Ritmo competitivo/.test(h),'quadro de exposição no cartão (tela e PDF usam o mesmo HTML)');
 });
+/* ── P2.4 · PR 4 — CORTES NO SERVIDOR (T76–T79, T81) ───────────────────────── */
+const _cong=(X,h,extra)=>({versao:'cong-v1',status:'congelado',corteMs:X.L-(h==='7d'?7:1)*864e5,congeladoEm:X.L-(h==='7d'?7:1)*864e5+120000,atrasoMs:120000,
+  entradas:{resultados:[{chave:'r1',data:'2026-11-20',dist:50,estilo:'peito',piscina:'SC25',tempo:31000,conhecidoEm:1}],pbs:{'50 peito SC25':30000},
+    tiros:[{id:'t:i:0',data:'2027-01-05',tid:'t',dist:50,estilo:'peito',pis:'SC25',tags:[],tempo:31200,teste:true,equipamento:false,saida:'parede'}]},...(extra||{})});
+teste('P2.4 · servidor','T76/T78 · app fechado no corte e aberto dias depois: emite das entradas congeladas, com atraso registrado',async a=>{
+  const X=_p22(), k24=kCong('A1','mc1','pr1',1,'24h'), k7=kCong('A1','mc1','pr1',1,'7d');
+  X.ctx.congs={[k24]:_cong(X,'24h'),[k7]:_cong(X,'7d')};
+  X.pro.resultados.push({chave:'depois',data:'2027-01-09',dist:50,estilo:'peito',piscina:'SC25',tempo:28000,conhecidoEm:X.L-3600e3});
+  await executarPrevisoes(X.L-3*3600e3,X.ctx);
+  const r=X.pro.prevReg.filter(x=>x.horizonte==='24h');
+  a.ok(r.length>=6&&r.every(x=>x.fonte==='servidor'),'emitidas a partir do servidor');
+  a.eq(r.find(x=>x.modelo==='ultima').valorMs,31000,'só o que estava congelado (o resultado de depois não entra)');
+  a.eq(r.find(x=>x.modelo==='base-teste-v1').valorMs,31200,'teste congelado vira a base');
+  a.ok(r[0].atrasoMs===120000&&r[0].congeladoEm,'atraso e momento do congelamento registrados');
+  a.ok(X.pro.prevReg.some(x=>x.horizonte==='7d'&&x.fonte==='servidor'),'o corte de 7 dias também');
+});
+teste('P2.4 · servidor','T77 · cortes de 7 dias e 24 horas independentes',async a=>{
+  const X=_p22(), k7=kCong('A1','mc1','pr1',1,'7d'); X.ctx.congs={[k7]:_cong(X,'7d')};
+  await executarPrevisoes(X.L-864e5+60000,X.ctx);   /* 24 h aberto agora; 7 d só no servidor */
+  a.ok(X.pro.prevReg.some(x=>x.horizonte==='7d'&&x.fonte==='servidor'),'7 dias do servidor');
+  a.ok(X.pro.prevReg.some(x=>x.horizonte==='24h'&&!x.fonte&&x.status!=='perdido'),'24 horas do app, no corte');
+});
+teste('P2.4 · servidor','T79 · servidor fora da tolerância e ausência de congelamento: motivos distintos',async a=>{
+  let X=_p22(); X.ctx.congs={[kCong('A1','mc1','pr1',1,'24h')]:{status:'perdido',motivo:'rotina do servidor executada depois dos 15 min de tolerância'}};
+  await executarPrevisoes(X.L-3600e3,X.ctx);
+  a.ok(/^infraestrutura/.test(X.pro.prevReg.find(x=>x.horizonte==='24h').motivo),'falha de infraestrutura tem motivo próprio');
+  X=_p22(); X.ctx.congs={}; await executarPrevisoes(X.L-3600e3,X.ctx);
+  a.ok(/sem congelamento do servidor/.test(X.pro.prevReg.find(x=>x.horizonte==='24h').motivo),'sem congelamento: outro motivo');
+  X=_p22(); X.ctx.congs={[kCong('A1','mc1','pr1',1,'24h')]:_cong(X,'24h')}; await executarPrevisoes(X.L+60000,X.ctx);
+  a.ok(X.pro.prevReg.every(x=>x.status==='perdido'),'aberto só depois da largada: nada emitido, mesmo com congelado');
+});
+teste('P2.4 · servidor','T81 · relatório não grava; a fila não leva dado de saúde; o técnico não vê',async a=>{
+  const bk=[S.u];
+  try{
+    _atleta(); S.u={...S.u,id:'A1',equipe:'t'};
+    const mc={id:'mcF',data:maisDias(hoje(),20),piscina:'SC25',tz:'America/Sao_Paulo',provas:[]}, pr={id:'pF',dist:50,estilo:'peito',hora:'10:00',agendaVer:1}; mc.provas.push(pr);
+    const n=await registrarFilaProva(mc,pr); a.eq(n,2,'dois itens na fila (7 dias e 24 horas)');
+    const it=await DB.get(kAgp('A1','mcF','pF',1,'24h'));
+    a.ok(it&&it.dueAt===agendaDe(mc,pr).largadaMs-864e5&&it.status==='pendente','item com o corte em UTC');
+    a.ok(!/hrv|sono|exame|bioimp|gordura/i.test(JSON.stringify(it)),'sem dado de saúde na fila');
+    a.ok(!/agp_|cong_/.test(JSON.stringify(montarSnapshotTecnico())),'o resumo do técnico não leva fila nem congelado');
+    for(const h of PREV_HORIZONTES)await DB.set(kAgp('A1','mcF','pF',1,h.id),null);
+  } finally { [S.u]=bk; }
+});
 /* ── P2.4 · PR 3 — IDEMPOTÊNCIA E TAMANHO (T72–T75; T72 também no emulador) ── */
 teste('P2.4 · persistência','T72 · duas gravações simultâneas da mesma chave: uma emissão',async a=>{
   const rec={k:'A1|mc1|pr1|unica|1|24h|ultima|p22-v1|prospectivo',valorMs:30500,criadoEm:1};
@@ -12106,7 +12151,7 @@ teste('P2.4 · persistência','T74 · migração repetida dos registros para doc
   try{
     const s1=await sincronizarPrevisoes('A9',l.map(x=>({...x}))), s2=await sincronizarPrevisoes('A9',l.map(x=>({...x})));
     a.eq(s1.criados,3,'três criados'); a.eq(s2.criados,0,'segunda vez: nenhum'); a.eq(s2.existentes,3,'reconhece os três');
-    a.eq(PREV_DOCS,false,'desligado até a regra de prv_ ser publicada');
+    a.eq(PREV_DOCS,true,'ligado: a regra de prv_ foi publicada em 25/12/2026');
   } finally { for(const x of l)await DB.set(kPrev('A9',x.k),null); }
 });
 teste('P2.4 · persistência','T75 · carga sintética crescente: tamanho por registro e folga do documento',a=>{
@@ -18893,6 +18938,7 @@ async function salvarProvaAtleta(){
   const np={id:uid(),dist:b.d,estilo:b.e,serie:val('mpSerie')?+val('mpSerie'):null,raia:val('mpRaia')?+val('mpRaia'):null,inscricao:val('mpInsc')?parseTempo(val('mpInsc')):null,criadoEm:Date.now()};
   if(/^\d{2}:\d{2}$/.test(val('mpHora')||''))aplicarAgenda(mc,np,val('mpHora'),'unica');
   mc.provas.push(np);
+  if(np.hora)setTimeout(()=>registrarFilaProva(mc,np).catch(()=>{}),0);
   await salvarUsuario(); fecharSheet(); toast('Prova adicionada'); render();
 }
 async function apagarProvaAtleta(id){
@@ -25348,7 +25394,7 @@ const LARGADA_DESVIO_MAX_MS=2*3600e3;   /* versão p22: além disso, o horizonte
    espelho local e cada registro diz se já está no servidor (`sinc`).
    A07. `orcamentoPro` mede o tamanho de cada campo do `pro_` contra o limite
    de 1 MiB do Firestore, para decidir com número quando mover algo. */
-const PREV_DOCS=false;
+const PREV_DOCS=true;   /* regra de prv_ publicada pelo Bruno em 25/12/2026 */
 function hashCurto(str){ let h1=0x811c9dc5,h2=7; for(let i=0;i<str.length;i++){ const ch=str.charCodeAt(i); h1=Math.imul(h1^ch,16777619)>>>0; h2=(Math.imul(h2,31)+ch)>>>0; } return h1.toString(36)+h2.toString(36); }
 const kPrev=(uid,k)=>`prv_${uid}_${hashCurto(String(k))}`;
 /* cria uma vez; se já existe, devolve o que está lá (nunca sobrescreve) */
@@ -25400,6 +25446,46 @@ function orcamentoPro(pro){
   const campos=Object.keys(pro||{}).map(k=>[k,b(pro[k])]).sort((x,y)=>y[1]-x[1]);
   const total=b(pro||{});
   return{total,pct:100*total/LIM_DOC,campos,limite:LIM_DOC,aviso:total>LIM_AVISO,seguro:total<=LIM_SEGURO};
+}
+/* ══ P2.4 · PR 4 — CORTES NO SERVIDOR (A02; Apps Script, decisão do Bruno) ═══
+   Ao salvar o horário de uma prova, o app grava na fila um item por horizonte
+   (agp_<uid>_<código>, com o instante do corte em UTC). O Apps Script
+   (backend/previsoes.gs) congela, no corte, as entradas conhecidas num
+   documento imutável cong_<uid>_<código>. Quando o app abre depois do corte,
+   calcula os candidatos a partir das entradas congeladas — com a mesma chave
+   de sempre, então app e servidor nunca geram duas emissões. */
+const kAgp=(uid,ev,pr,ver,h)=>`agp_${uid}_${hashCurto([ev,pr,ver,h].join('|'))}`;
+const kCong=(uid,ev,pr,ver,h)=>`cong_${uid}_${hashCurto([ev,pr,ver,h].join('|'))}`;
+/* sem aviso na tela: enquanto a regra de agp_ não estiver publicada, a fila
+   simplesmente não grava, e o app segue como antes (registro com o app aberto) */
+async function gravarSilencioso(k,v){
+  if(!FB)return (await DB.set(k,v))!==false;
+  try{ await fdb.collection('kv').doc(fkey(k)).set(Object.assign({v:JSON.stringify(v),at:firebase.firestore.FieldValue.serverTimestamp()},camposSeguranca(k,v))); return true; }
+  catch(e){ try{console.warn('[fila de cortes]',e.message)}catch(_){} return false; }
+}
+async function registrarFilaProva(mc,pr,agoraMs){
+  if(!S.u||!mc||!pr)return 0;
+  agoraMs=agoraMs||Date.now();
+  /* agenda antiga: os itens pendentes dela saem da fila */
+  for(const v of (pr.agendaHist||[]))for(const h of PREV_HORIZONTES)try{ await apagarChave(kAgp(S.u.id,mc.id,pr.id,v.ver,h.id)); }catch(_){}
+  const ag=agendaDe(mc,pr); if(!ag||!ag.largadaMs)return 0;
+  let n=0;
+  for(const h of PREV_HORIZONTES){
+    const dueAt=ag.largadaMs-h.ms; if(dueAt<=agoraMs)continue;
+    const it={uid:S.u.id,equipe:S.u.equipe||null,evento:mc.id,prova:pr.id,d:pr.dist,e:pr.estilo,pis:mc.piscina||'SC25',fase:pr.fase||'unica',
+      agendaVer:ag.ver,agenda:ag.chave,horizonte:h.id,largadaMs:ag.largadaMs,dueAt,cong:kCong(S.u.id,mc.id,pr.id,ag.ver,h.id),status:'pendente',criadoEm:agoraMs};
+    if(await gravarSilencioso(kAgp(S.u.id,mc.id,pr.id,ag.ver,h.id),it))n++;
+  }
+  return n;
+}
+/* candidatos a partir das entradas congeladas pelo servidor */
+function candidatosCongelados(pro,o,corte,h,u,cong){
+  const E=cong.entradas||{}, proF={resultados:E.resultados||[],pbs:E.pbs||{},prevReg:pro.prevReg||[]};
+  const tiros=(E.tiros||[]).map(x=>({...x,conhecidoEm:corte,pisDecl:x.pis}));
+  const cp=tiros.filter(x=>!x.equipamento).map(x=>({...x,pct:pctTiro({pbs:proF.pbs},x)}));
+  const rs=refsSimples(proF,o,corte), lg=candidatoLegado(proF,o,corte,cp);
+  return{rs,cands:{'legado-v1':lg,ultima:rs.ultima,melhorTemporada:rs.melhorTemporada,mediana3:rs.mediana3,
+    ...candidatosP23(proF,o,null,corte,tiros.filter(x=>x.teste),avaliarPrevisoes(pro,u),h,u.id)}};
 }
 /* ══ P2.2 · REGISTRO AUTOMÁTICO E AVALIAÇÃO DAS PREVISÕES (24/12/2026) ══════
    Mede o erro que o app TERIA cometido com o que se sabia antes da largada.
@@ -25484,6 +25570,14 @@ async function _executarPrevisoes(agoraMs,ctx){
   if(abertos&&!comPct&&typeof coletarEsforcos==='function'){
     try{ const e=ESF||await coletarEsforcos({dias:120}); comPct=e.filter(x=>!['pernada','técnica','braçada','filipina'].some(t=>(x.tags||[]).includes(t))).map(x=>({...x,pct:pctTiro(pro,x)})); }catch(_){ comPct=null; }
   }
+  /* entradas congeladas pelo servidor, para os cortes que passaram da tolerância */
+  const congs={};
+  if(!ctx.semServidor)for(const o of objs)for(const h of PREV_HORIZONTES){
+    const corte=o.ag.largadaMs-h.ms; if(agoraMs<=corte+PREV_TOL_MS)continue;
+    if((pro.prevReg||[]).some(r=>r.evento===o.mc.id&&r.prova===o.pr.id&&r.horizonte===h.id&&r.agendaVer===o.ag.ver))continue;
+    const k=kCong(u.id,o.mc.id,o.pr.id,o.ag.ver,h.id);
+    try{ const v=ctx.congs?ctx.congs[k]:await DB.get(k); if(v)congs[k]=v; }catch(_){}
+  }
   /* daqui em diante, nada de await: checar e gravar acontece de uma vez */
   pro.prevReg=dedupPrev(pro.prevReg||[]);
   const avals=avaliarPrevisoes(pro,u);
@@ -25497,10 +25591,23 @@ async function _executarPrevisoes(agoraMs,ctx){
     /* este horizonte desta agenda já foi tratado (emitido, abstido ou perdido) */
     if(pro.prevReg.some(r=>r.evento===o.mc.id&&r.prova===o.pr.id&&r.horizonte===h.id&&r.agendaVer===o.ag.ver&&(r.fase||'unica')===(o.pr.fase||'unica')))continue;
     let perdido=null;
+    const cong=congs[kCong(u.id,o.mc.id,o.pr.id,o.ag.ver,h.id)]||null;
     if(o.pr.criadoEm&&o.pr.criadoEm>corte)perdido='objetivo cadastrado depois do corte';
     else if(o.pr.tempo&&o.pr.conhecidoEm&&o.pr.conhecidoEm<=corte)perdido='resultado já conhecido antes do corte';
-    else if(agoraMs>corte+PREV_TOL_MS)perdido='rotina não executada até 15 min depois do corte';
+    else if(agoraMs>=o.ag.largadaMs)perdido='app aberto só depois da largada';
+    else if(agoraMs>corte+PREV_TOL_MS&&cong&&cong.status==='perdido')perdido='infraestrutura: '+(cong.motivo||'servidor fora da tolerância');
+    else if(agoraMs>corte+PREV_TOL_MS&&!cong)perdido='sem congelamento do servidor e app fechado até 15 min depois do corte';
     if(perdido){ add({...base,k:kPerdido,modelo:'*',status:'perdido',motivo:perdido,criadoEm:agoraMs}); continue; }
+    if(agoraMs>corte+PREV_TOL_MS&&cong&&cong.status==='congelado'){
+      /* app aberto depois do corte: calcula das entradas que o servidor congelou */
+      const F=candidatosCongelados(pro,o,corte,h.id,u,cong);
+      for(const [modelo,c] of Object.entries(F.cands))
+        add({...base,k:prevChave(u.id,o,h.id,modelo),modelo,status:c.valorMs!=null?'emitida':'abstencao',valorMs:c.valorMs,motivo:c.motivo||null,
+          low:null,high:null,legado:!!c.legado,criadoEm:agoraMs,fonte:'servidor',congeladoEm:cong.congeladoEm||null,atrasoMs:cong.atrasoMs||null,versaoCong:cong.versao||null,
+          entradas:{nResultados:F.rs.n,ultimaData:F.rs.ultimaData,nTiros:c.nTiros!=null?c.nTiros:null},
+          ...(c.testeId?{testeId:c.testeId,testeData:c.testeData||null}:{}),...(c.fator!=null?{fator:c.fator,nPares:c.n,q1:c.q1,q3:c.q3,pares:c.pares,metodo:CALIB_VER}:{})});
+      continue;
+    }
     const rs=refsSimples(pro,o,corte), lg=candidatoLegado(pro,o,corte,comPct);
     const cands={'legado-v1':lg,ultima:rs.ultima,melhorTemporada:rs.melhorTemporada,mediana3:rs.mediana3,
       ...candidatosP23(pro,o,base,corte,testes||[],avals,h.id,u.id)};
@@ -25645,6 +25752,7 @@ async function salvarAgendaProva(provaId){
   aplicarFuso(mc,val('agTz'));
   aplicarAgenda(mc,pr,val('agHora'),val('agFase'));
   await salvarUsuario(); fecharSheet();
+  for(const p of (mc.provas||[]))registrarFilaProva(mc,p).catch(()=>{});
   const ag=agendaDe(mc,pr); toast(!pr.hora?'Prova sem horário: sem previsão':(ag&&ag.erro?MOTIVO_HORA[ag.erro]:'Horário salvo')); render();
 }
 /* ══ P2.3 · CALIBRAÇÃO ADAPTATIVA INDIVIDUAL, EM AVALIAÇÃO INTERNA ══════════
