@@ -9303,7 +9303,7 @@ teste('composição','eixo sai do radar e o passo angular acompanha',a=>{
   const sem=fingerprintDims(90,1.5,70,{gordura:7.7,score:null,usavelParaScore:false},t,{score:70,txt:'x'});
   a.ok(com.some(d=>d.eixo==='Composição'),'com dado válido o eixo existe');
   a.ok(!sem.some(d=>d.eixo==='Composição'),'sem dado válido o eixo sai');
-  a.ok(sem.some(d=>d.eixo==='Especificidade'),'especificidade presente');});
+  a.ok(!sem.some(d=>d.eixo==='Especificidade'),'especificidade não é mais eixo (P2.5): virou o quadro de exposição');});
 teste('composição','nenhum eixo satura em 100',a=>{
   const d=fingerprintDims(100,0,100,null,{dir:'↑',mag:99},{score:100,txt:'x'});
   a.ok(d.every(x=>x.score==null||x.score<=90||x.eixo!=='Tendência'),'tendência limitada');
@@ -11891,6 +11891,98 @@ teste('relatório','com a nota suspensa, o cartão de evidência ainda deixa tro
     const m=motorPerformance(pro,cp,[],[]); h=cardProntidaoComp(pro,m,cp);
     a.ok(/evidência para 100m peito/.test(h),'o cartão segue a escolha'); a.eq(m.provaRef&&m.provaRef.d,100,'e o resto do relatório também');
   } finally { [S.provaPC,ESF]=bk; }
+});
+/* ── P2.5 · ASSINATURA DE SPRINT E ESPECIFICIDADE (P25-01 a P25-20) ──────── */
+const _rep=(t,z,extra)=>({data:_dAtras(2),tid:'s1',dist:50,estilo:'peito',pis:'SC25',pisDecl:'SC25',zona:z,saida:'parede',tempo:t,tags:[],...(extra||{})});
+const _serie4=()=>[_rep(39600,'A1'),_rep(36340,'A3'),_rep(41490,'A1'),_rep(36220,'A3')];
+const _proPB=(pbs)=>({pbs:pbs||{'50 peito SC25':30000}});
+teste('P2.5 · assinatura','P25-04 · 4×50 peito: médias, zonas e velocidade relativa da média',a=>{
+  const r=resumoTempos(_serie4(),30000);
+  a.eq(r.n,4,'4 repetições'); a.eq(r.metros,200,'200 m'); a.quase(r.media,38412.5,1e-9,'média 38,4125 s');
+  a.quase(r.zonas.A1.media,40545,1e-9,'A1 40,545 s'); a.quase(r.zonas.A3.media,36280,1e-9,'A3 36,28 s'); a.eq(r.zonas.A3.amplitude,120,'amplitude A3 0,12 s');
+  a.eq(`${r.zonas.A1.n}/${r.zonas.A3.n}`,'2/2','2 A1 e 2 A3');
+  a.quase(r.velRelMedia,78.10,0.005,'velocidade relativa da média ≈ 78,10%');
+  a.ok(Math.abs(r.mediaVelRel-r.velRelMedia)>0.1,'média das velocidades individuais é outro número, com outro rótulo');
+});
+teste('P2.5 · assinatura','P25-05 · A1/A3 abaixo de 92%: exposição direta presente, ritmo competitivo zero',a=>{
+  const x=exposicaoProva(_serie4(),{d:50,e:'peito',pis:'SC25'},hoje(),_proPB(),{pbSaida:'parede'});
+  a.eq(x.direta.n,4,'4 diretas'); a.eq(x.direta.metros,200,'200 m'); a.eq(x.direta.sessoes,1,'1 sessão');
+  a.eq(`${x.direta.zonas.A1}/${x.direta.zonas.A3}`,'2/2','zonas declaradas');
+  a.eq(x.competitivo.status,'ok','dados completos'); a.eq(x.competitivo.n,0,'nenhuma ≥92%'); a.eq(x.competitivo.avaliadas,4,'4 avaliadas');
+});
+teste('P2.5 · assinatura','P25-06/07/08 · 50 × 100 peito, peito × livre, SC25 × LC50',a=>{
+  const s=_serie4(), pro=_proPB({'50 peito SC25':30000,'100 peito SC25':66000,'50 peito LC50':31000});
+  const x100=exposicaoProva(s,{d:100,e:'peito',pis:'SC25'},hoje(),pro);
+  a.eq(x100.direta.n,0,'para o 100: nada direto'); a.eq(x100.relacionada.n,4,'4 relacionadas'); a.eq(x100.relacionada.porMotivo.distancia,4,'por distância');
+  a.eq(x100.competitivo.status,'indisponivel','sem ritmo de 100 inventado');
+  const xl=exposicaoProva(s,{d:50,e:'livre',pis:'SC25'},hoje(),pro); a.eq(xl.direta.n+xl.relacionada.n,0,'livre: nada');
+  const xlc=exposicaoProva(s,{d:50,e:'peito',pis:'LC50'},hoje(),pro);
+  a.eq(xlc.direta.n,0,'piscina longa: nada direto'); a.eq(xlc.relacionada.porMotivo.piscina,4,'relacionada por piscina, sem conversão');
+});
+teste('P2.5 · assinatura','P25-09/10/11 · piscina ou estilo ausente, PB ausente, tempo sem repetição individual',a=>{
+  const sem=[_rep(36000,'A3',{pisDecl:null}),_rep(36000,'A3',{estilo:undefined})];
+  const x=exposicaoProva(sem,{d:50,e:'peito',pis:'SC25'},hoje(),_proPB());
+  a.eq(x.desconhecida.n,1,'piscina não declarada: desconhecida'); a.eq(x.direta.n,0,'nada imputado'); a.eq(x.relacionada.n,0,'estilo ausente não conta');
+  const sp=exposicaoProva(_serie4(),{d:50,e:'peito',pis:'SC25'},hoje(),{pbs:{}});
+  a.eq(sp.competitivo.status,'indisponivel','sem PB: ritmo indisponível'); a.eq(sp.direta.n,4,'volume preservado');
+  const st=exposicaoProva([_rep(null,'A3'),_rep(null,'A3')],{d:50,e:'peito',pis:'SC25'},hoje(),_proPB(),{pbSaida:'parede'});
+  a.ok(/sem tempo individual/.test(st.competitivo.motivo),'sem tempo individual: nenhuma repetição elegível inventada');
+});
+teste('P2.5 · assinatura','P25-12 · limiar de 92% exato e vizinho, sem arredondar antes',a=>{
+  const pro=_proPB({'50 peito SC25':23000}), al={d:50,e:'peito',pis:'SC25'};
+  a.eq(exposicaoProva([_rep(25000,'A3')],al,hoje(),pro,{pbSaida:'parede'}).competitivo.n,1,'92,000% entra');
+  a.eq(exposicaoProva([_rep(25001,'A3')],al,hoje(),pro,{pbSaida:'parede'}).competitivo.n,0,'91,996% não entra');
+});
+teste('P2.5 · assinatura','P25-13 · constância só em grupos homogêneos (A1 e A3 não se misturam)',a=>{
+  const al={d:50,e:'peito',pis:'SC25'};
+  a.eq(constanciaProva(_serie4(),al).cv,null,'2 A1 + 2 A3: nenhum grupo de 3');
+  const a3=[_rep(36340,'A3'),_rep(36220,'A3'),_rep(36400,'A3')]; const c=constanciaProva(a3,al);
+  a.eq(c.grupos,1,'um grupo homogêneo'); a.quase(c.cv,100*dpAmostral([36340,36220,36400])/mediaDe([36340,36220,36400]),1e-9,'CV amostral');
+});
+teste('P2.5 · assinatura','P25-14/15 · sessões distintas no mesmo dia; saída ou equipamento incompatível',a=>{
+  const al={d:50,e:'peito',pis:'SC25'};
+  const x=exposicaoProva([_rep(36000,'A3',{tid:'m'}),_rep(36000,'A3',{tid:'t'})],al,hoje(),_proPB(),{pbSaida:'parede'});
+  a.eq(x.direta.sessoes,2,'duas sessões no mesmo dia'); a.eq(x.direta.dias,1,'um dia');
+  const inc=exposicaoProva([_rep(25000,'A3',{equipamento:true}),_rep(25000,'A3',{saida:'bloco'})],al,hoje(),_proPB({'50 peito SC25':23000}),{pbSaida:'parede'});
+  a.eq(inc.competitivo.status,'indisponivel','sem protocolo comparável, sem ritmo');
+  const real=exposicaoProva(_serie4(),al,hoje(),_proPB());
+  a.ok(/parede.*bloco/.test(real.competitivo.motivo),'no app real: tomada da parede × PB do bloco = indisponível, com o motivo');
+});
+teste('P2.5 · assinatura','P25-16/17 · limites da janela, registro futuro, sem registros × zero observado',a=>{
+  const al={d:50,e:'peito',pis:'SC25'}, D='2027-01-28';
+  const l=[_rep(36000,'A3',{data:'2027-01-01'}),_rep(36000,'A3',{data:'2026-12-31'}),_rep(36000,'A3',{data:'2027-01-29'})];
+  const x=exposicaoProva(l,al,D,_proPB()); a.eq(x.janela.ini,'2027-01-01','janela de 28 dias inclui o primeiro dia'); a.eq(x.direta.n,1,'fora da janela e futuro não entram');
+  a.ok(exposicaoProva([],al,D,_proPB()).semRegistros,'sem registros');
+  const z=exposicaoProva([_rep(36000,'A3',{data:'2027-01-10',estilo:'livre'})],al,D,_proPB()); a.ok(!z.semRegistros&&z.direta.n===0,'com registros, zero observado');
+});
+teste('P2.5 · assinatura','P25-01/02/03 · seis provas sem recarregar, troca de prova no relatório e recálculo depois de editar',a=>{
+  const bk=[S.provaPC,ESF];
+  try{
+    const reps=[..._serie4(),_rep(28000,'A3',{estilo:'livre'}),_rep(28100,'A3',{estilo:'livre'}),_rep(28050,'A3',{estilo:'livre'}),_rep(28200,'A3',{estilo:'livre'}),_rep(28300,'A3',{estilo:'livre'}),
+      _rep(80000,'A1',{dist:100,pis:'LC50',pisDecl:'LC50'})];
+    const pro=_atleta({pbs:{'50 peito SC25':30000,'50 peito LC50':31000,'50 livre SC25':25000,'50 livre LC50':26000,'100 peito SC25':66000,'100 peito LC50':68000},alvos:['50 peito','50 livre','100 peito']});
+    const cp=reps.map(x=>({...x,pct:pctTiro(pro,x)}));
+    const seis=[[50,'peito','SC25'],[50,'peito','LC50'],[50,'livre','SC25'],[50,'livre','LC50'],[100,'peito','SC25'],[100,'peito','LC50']];
+    const res=seis.map(([d,e,pis])=>{const x=exposicaoProva(reps,{d,e,pis},hoje(),pro); return `${x.chave}:${x.direta.n}/${x.relacionada.n}`;});
+    a.eq(res.join(' '),'50|peito|SC25:4/1 50|peito|LC50:0/5 50|livre|SC25:5/0 50|livre|LC50:0/5 100|peito|SC25:0/5 100|peito|LC50:1/4','contagens respondem à prova escolhida');
+    ESF=reps; S.provaPC=null;
+    const ops=opcoesProva(pro), m1=motorPerformance(pro,cp,[],[]);
+    const outra=ops.find(o=>chaveProva(o)!==chaveProva(provaEmFoco(pro))); S.provaPC=chaveProva(outra);
+    const m2=motorPerformance(pro,cp,[],[]);
+    a.ok(m1.exposicao.chave!==m2.exposicao.chave,'trocar a prova troca a exposição');
+    a.ok(m1.fingerprint[0].txt!==m2.fingerprint[0].txt,'e o texto da velocidade');
+    a.ok(/invalidarCss\(\)/.test(gravarReg.toString())&&/ESF=null/.test(gravarReg.toString()),'editar série zera a consolidação: recalcula sem dado velho');
+  } finally { [S.provaPC,ESF]=bk; }
+});
+teste('P2.5 · assinatura','P25-18/19 · recuperação geral, sem escore reativado; radar sem polígono enganoso; termos',a=>{
+  const d=fingerprintDims(null,2.0,60,null,{dir:'↑',mag:1},null,{alvo:{d:50,e:'peito',pis:'SC25'}});
+  a.ok(!d.some(x=>/Especificidade|Preparação/.test(x.eixo)),'sem especificidade nem preparação como eixo');
+  a.ok(/geral/.test(d.find(x=>x.eixo==='Recuperação').txt),'recuperação diz que é geral');
+  a.ok(/indisponível/.test(d[0].txt),'velocidade sem dado: indisponível com motivo');
+  const h=cardFingerprint({fingerprint:d,exposicao:exposicaoProva(_serie4(),{d:50,e:'peito',pis:'SC25'},hoje(),_proPB())});
+  a.ok(!/<polygon points="[^"]*" fill="var\(--water\)"/.test(h),'com eixo faltando, sem polígono preenchido');
+  a.ok(/repetição|tomada/.test(h)&&!/\btiro/.test(h.replace(/<[^>]+>/g,'')),'tomada de tempo, não tiro');
+  a.ok(/Direta \(mesma distância, estilo e piscina\)/.test(h)&&/Ritmo competitivo/.test(h),'quadro de exposição no cartão (tela e PDF usam o mesmo HTML)');
 });
 /* ── P2.4 · PR 2 — INTEGRIDADE TEMPORAL (T66–T71) ───────────────────────────── */
 teste('P2.4 · tempo','T66 · teste feito na segunda e lançado na sexta não entra no corte de quarta',a=>{
@@ -23071,7 +23163,7 @@ async function coletarEsforcos(opts){
       if(bkI){
         for(const s of series){
           const tp=tempoBroken(s,bkI.n);   /* cronômetro se houver, senão a soma */
-          if(tp!=null)out.push({data:t.data,pis:t.piscina==='LC50'?'LC50':'SC25',dist:bkI.dist,estilo:i.estilo,tags:i.tags,
+          if(tp!=null)out.push({data:t.data,tid:t.id||null,pis:t.piscina==='LC50'?'LC50':'SC25',pisDecl:(t.piscina==='LC50'||t.piscina==='SC25')?t.piscina:null,zona:zonaDeclarada(i,b),dist:bkI.dist,estilo:i.estilo,tags:i.tags,
             tempo:tp,p1:(s.tempos||[])[0]??null,forte:true,vol:i.vol,
             broken:true,trecho:bkI.trecho,trechos:(s.tempos||[]).slice(0,bkI.n),desc:bkI.desc});
         }
@@ -23085,7 +23177,7 @@ async function coletarEsforcos(opts){
            piscina de 25m (uma virada) era comparado com prova de 50m longa
            (nenhuma virada) como se fossem a mesma coisa -- e a virada e parte
            grande do tempo num sprint. */
-        out.push({data:t.data,tid:t.id||null,pis:t.piscina==='LC50'?'LC50':'SC25',dist:i.dist,estilo:i.estilo,tags:i.tags,tempo:x,p1,forte:i.forte,vol:i.vol})});
+        out.push({data:t.data,tid:t.id||null,pis:t.piscina==='LC50'?'LC50':'SC25',pisDecl:(t.piscina==='LC50'||t.piscina==='SC25')?t.piscina:null,zona:zonaDeclarada(i,b),saida:'parede',dist:i.dist,estilo:i.estilo,tags:i.tags,tempo:x,p1,forte:i.forte,vol:i.vol})});
     }
     }catch(e){ falhas.push(meta.id); try{console.warn('[consolidação] treino',meta.id,e)}catch(_){} }
   }
@@ -26702,6 +26794,114 @@ function cardMudancas(pro,comPct){
     ${m.porque.length?`<div class="note" style="margin-top:10px"><b>Por quê:</b> ${m.porque.join(' ')} <span class="muted">(leitura de apoio, não causa comprovada)</span></div>`:''}
   </div>`;
 }
+/* ══ P2.5 · ASSINATURA DE SPRINT E ESPECIFICIDADE (25/12/2026) ══════════════
+   CAUSA RAIZ do radar que "não mudava" com a prova escolhida: a Velocidade era
+   a média das melhores tomadas de TODAS as provas-alvo, sem piscina, e a
+   Constância juntava todas as distâncias, estilos e piscinas do período. Só a
+   Especificidade olhava a prova, e mesmo ela somava distância vizinha e não
+   via a piscina. Além disso, eixo sem dado era desenhado no centro e fechava
+   um polígono que parecia nota zero.
+   Agora:
+   · chave canônica da prova: distância + estilo + piscina (SC25/LC50);
+   · Velocidade e Constância da prova escolhida; Recuperação e Tendência
+     continuam gerais e dizem isso;
+   · Especificidade sai do radar (era uma nota 0–100 com pesos sem base, e a
+     política proíbe reintroduzir escore por outro nome) e vira um painel
+     descritivo: exposição direta, relacionada e ao ritmo competitivo, com
+     janela, denominadores, zonas declaradas e última exposição;
+   · zona só a declarada na série (A1, A2, A3); sem declaração, desconhecida
+     — o app não deduz esforço pelo tempo;
+   · ritmo competitivo só com tempo individual, protocolo de saída igual ao
+     do PB e PB da mesma prova e piscina; 92% é descrição operacional legada,
+     não limiar fisiológico; sem comparabilidade, indisponível. */
+const ESPEC_JANELA_D=28, ESPEC_LIMIAR_PCT=92, ESPEC_VER='espec-v2';
+function zonaDeclarada(i,b){
+  const txt=((i&&i.texto)||'')+' '+((b&&b.titulo)||'');
+  const zs=[...new Set((txt.match(/\bA[1-3]\b/gi)||[]).map(z=>z.toUpperCase()))];
+  return zs.length===1?zs[0]:null;   /* mais de uma zona na série: por repetição não se sabe */
+}
+const chaveProvaCanon=(d,e,pis)=>`${d}|${e}|${pis||'?'}`;
+/* uma repetição cronometrada classificada para a prova-alvo */
+function classeExposicao(x,alvo){
+  if(!x||x.estilo!==alvo.e)return null;                    /* outro estilo: não conta */
+  const pis=x.pisDecl!==undefined?x.pisDecl:x.pis;
+  if(!pis)return'desconhecida';                            /* piscina não declarada */
+  if(x.dist===alvo.d&&pis===alvo.pis)return'direta';
+  return'relacionada';
+}
+function exposicaoProva(efs,alvo,D,pro,opts){
+  opts=opts||{}; D=D||hoje();
+  const ini=maisDias(D,-(ESPEC_JANELA_D-1));
+  const dentro=(efs||[]).filter(x=>x&&x.data&&x.data>=ini&&x.data<=D&&!x.broken);
+  const vazio=()=>({n:0,metros:0,sessoes:new Set(),dias:new Set(),ult:null,zonas:{}});
+  const g={direta:vazio(),relacionada:vazio(),desconhecida:vazio()}, porMotivo={distancia:0,piscina:0};
+  for(const x of dentro){
+    const c=classeExposicao(x,alvo); if(!c)continue;
+    const s=g[c]; s.n++; s.metros+=x.dist||0; s.sessoes.add(x.tid||x.data); s.dias.add(x.data);
+    if(!s.ult||x.data>s.ult)s.ult=x.data;
+    const z=x.zona||'desconhecida'; s.zonas[z]=(s.zonas[z]||0)+1;
+    if(c==='relacionada'){ if(x.dist!==alvo.d)porMotivo.distancia++; else porMotivo.piscina++; }
+  }
+  const fecha=s=>({n:s.n,metros:s.metros,sessoes:s.sessoes.size,dias:s.dias.size,ult:s.ult,zonas:s.zonas});
+  /* ritmo competitivo: subconjunto da direta, com PB da mesma prova e piscina,
+     tempo individual e saída igual à do PB */
+  const pb=pro?pbDe(pro,alvo.d,alvo.e,alvo.pis):null, pbSaida=opts.pbSaida||'bloco';
+  const diretas=dentro.filter(x=>classeExposicao(x,alvo)==='direta');
+  let comp;
+  if(!(pb>0))comp={status:'indisponivel',motivo:'sem PB desta prova nesta piscina'};
+  else if(!diretas.length)comp={status:'indisponivel',motivo:'sem repetição direta na janela'};
+  else{
+    const individuais=diretas.filter(x=>x.tempo>0);
+    const comparaveis=individuais.filter(x=>(x.saida||'parede')===pbSaida&&!x.equipamento);
+    if(!individuais.length)comp={status:'indisponivel',motivo:'sem tempo individual das repetições'};
+    else if(!comparaveis.length)comp={status:'indisponivel',motivo:pbSaida==='bloco'?'as tomadas saem da parede e o PB sai do bloco: protocolos diferentes':'protocolo das tomadas diferente do PB'};
+    else{
+      const acima=comparaveis.filter(x=>100*pb/x.tempo>=ESPEC_LIMIAR_PCT);
+      comp={status:'ok',n:acima.length,avaliadas:comparaveis.length,ult:acima.length?acima.map(x=>x.data).sort().pop():null};
+    }
+  }
+  return{versao:ESPEC_VER,alvo,chave:chaveProvaCanon(alvo.d,alvo.e,alvo.pis),janela:{ini,fim:D,dias:ESPEC_JANELA_D},
+    semRegistros:!dentro.length,direta:fecha(g.direta),relacionada:{...fecha(g.relacionada),porMotivo},desconhecida:fecha(g.desconhecida),competitivo:comp};
+}
+/* médias de uma série: a velocidade relativa da MÉDIA não é a média das
+   velocidades individuais — os dois saem com rótulos distintos */
+function resumoTempos(reps,pbMs){
+  const ts=(reps||[]).map(x=>x.tempo).filter(x=>x>0); if(!ts.length)return null;
+  const media=mediaDe(ts), porZ={};
+  for(const x of reps)if(x.tempo>0)(porZ[x.zona||'desconhecida']=porZ[x.zona||'desconhecida']||[]).push(x.tempo);
+  const zonas=Object.fromEntries(Object.entries(porZ).map(([z,v])=>[z,{n:v.length,media:mediaDe(v),amplitude:Math.max(...v)-Math.min(...v)}]));
+  return{n:ts.length,metros:(reps||[]).reduce((t,x)=>t+(x.tempo>0?x.dist||0:0),0),media,zonas,
+    velRelMedia:pbMs>0?100*pbMs/media:null, mediaVelRel:pbMs>0?mediaDe(ts.map(t=>100*pbMs/t)):null};
+}
+/* Velocidade do radar: melhores 20% das tomadas da prova escolhida (mesma
+   distância, estilo e piscina), em % da velocidade do PB da mesma piscina */
+function velocidadeProva(comPct,alvo,dias){
+  const h0=new Date(hoje()+'T00:00:00');
+  const l=(comPct||[]).filter(x=>x.dist===alvo.d&&x.estilo===alvo.e&&(x.pisDecl!==undefined?x.pisDecl:x.pis)===alvo.pis&&!x.broken&&x.pct!=null
+    &&(h0-new Date(x.data+'T00:00:00'))/864e5>=0&&(h0-new Date(x.data+'T00:00:00'))/864e5<(dias||120)).map(x=>x.pct).sort((a,b)=>b-a);
+  if(!l.length)return{valor:null,n:0};
+  const k=Math.max(1,Math.ceil(l.length*0.2));
+  return{valor:mediaDe(l.slice(0,k)),n:l.length,k};
+}
+/* Constância da prova: CV amostral dentro de grupos homogêneos (mesma
+   sessão, distância, estilo, piscina e zona declarada); sem zona, só o bloco
+   até 8% do mais rápido do grupo, como antes. Mínimo de 3 por grupo. */
+function constanciaProva(comPct,alvo,dias){
+  const h0=new Date(hoje()+'T00:00:00'), g={};
+  for(const x of (comPct||[])){
+    if(x.dist!==alvo.d||x.estilo!==alvo.e||(x.pisDecl!==undefined?x.pisDecl:x.pis)!==alvo.pis||x.broken)continue;
+    const k=(h0-new Date(x.data+'T00:00:00'))/864e5; if(!(k>=0&&k<(dias||120)))continue;
+    const ch=[x.tid||x.data,x.data,x.zona||'?'].join('|'); (g[ch]=g[ch]||[]).push(x.tempo);
+  }
+  let soma=0,w=0,grupos=0;
+  for(const [ch,ts0] of Object.entries(g)){
+    let a=ts0.filter(t=>t>0).sort((p,q)=>p-q); if(ch.endsWith('|?'))a=a.filter(t=>t<=a[0]*1.08);
+    if(a.length<3)continue;
+    const m=mediaDe(a), sd=dpAmostral(a); if(!(m>0)||sd==null)continue;
+    soma+=(sd/m*100)*a.length; w+=a.length; grupos++;
+  }
+  return w?{cv:soma/w,grupos,n:w}:{cv:null,grupos:0,n:0};
+}
 /* ── SPRINT FINGERPRINT (radar) — só dimensões observáveis ───────────────────*/
 /* Velocidade = seus MELHORES tiros nas provas-alvo (%PB), não a média. */
 function velocFingerprint(pro,comPct){
@@ -27134,40 +27334,52 @@ function prontidaoCompetitiva(pro,comPct,motor,d,e,pis){
     rotulo:score>=75?'pronto para competir':score>=55?'parcialmente pronto':'pouco pronto',
     direcao:pt.direcao};
 }
-function fingerprintDims(velPct,manutCV,pront,composicao,tend,espec){
+function fingerprintDims(velPct,manutCV,pront,composicao,tend,espec,ctx){
+  ctx=ctx||{};
   const cl=v=>Math.max(0,Math.min(100,v));
   const qCV=manutCV==null?'':(manutCV<2?'ótima':manutCV<3.5?'boa':manutCV<5?'ok':'a melhorar');
-  /* FASE 12 — nada satura em 0 ou 100. Uma tendência de +5% virava "Tendência
-     = 100", que lê como perfeição e não é: é a direção da capacidade, e ela
-     não tem teto. O eixo vai a 90 e para, porque 100 num radar afirma que não
-     há mais o que melhorar naquela dimensão. */
+  /* FASE 12 — nada satura em 0 ou 100: a Tendência vai a 90 e para. */
   const tScore=tend?Math.round(Math.max(8,Math.min(90,50+(tend.mag||0)*8))):null;
+  const nome=ctx.alvo?`${ctx.alvo.d}m ${ctx.alvo.e} ${ctx.alvo.pis}`:'provas-alvo';
   return[
-    {eixo:'Velocidade', score: velPct!=null?Math.round(cl(velPct)):null, txt: velPct!=null?velPct.toFixed(0)+'% da velocidade do PB (melhores 20% das provas-alvo)':'s/ dado'},
-    /* ⚠️ CV MEDE DISPERSÃO, NÃO DIREÇÃO (auditoria P0, T11): 30–31–32 e 32–31–30
-       têm o mesmo CV, mas numa a velocidade cai e na outra sobe. O eixo diz
-       constância; a queda de velocidade fica no custo do segundo 25. */
-    {eixo:'Constância', score: manutCV!=null?Math.round(cl(100-manutCV*12)):null, txt: manutCV!=null?'dispersão dos tempos '+manutCV.toFixed(1)+'% ('+qCV+'), sem direção':'s/ dado'},
-    {eixo:'Recuperação', score: pront!=null?Math.round(cl(pront)):null, txt: pront!=null?'recuperação '+pront:'s/ dado'},
-    /* Especificidade entra no lugar que a Composição deixou: ela é MEDIDA do
-       próprio treino, não estimada de tabela, e é a dimensão que faltava —
-       dava para estar rápido, constante e descansado e mesmo assim chegar à
-       prova sem ter nadado no ritmo dela. */
-    {eixo:'Especificidade', score: espec&&espec.score!=null?Math.round(cl(espec.score)):null,
-      txt: espec?espec.txt:'s/ dado'},
-    /* Composição só entra quando a gordura% foi MEDIDA e é plausível. Um eixo
-       pontuando 87/100 a partir de um valor que o próprio relatório marcou como
-       suspeito é pior que eixo nenhum: dá ao palpite a mesma aparência de
-       medida que os outros quatro. Sem dado utilizável, o eixo sai do radar —
-       não fica em zero, que seria afirmar composição ruim. */
+    {eixo:'Velocidade', score: velPct!=null?Math.round(cl(velPct)):null,
+      txt: velPct!=null?`${velPct.toFixed(0)}% da velocidade do PB · melhores 20% das tomadas de tempo de ${nome}${ctx.vel&&ctx.vel.n?` (${ctx.vel.k} de ${ctx.vel.n})`:''} · tomadas saem da parede, o PB sai do bloco`
+        :`indisponível: sem tomada de tempo de ${nome} com PB na mesma piscina`},
+    /* ⚠️ CV MEDE DISPERSÃO, NÃO DIREÇÃO (auditoria P0, T11) */
+    {eixo:'Constância', score: manutCV!=null?Math.round(cl(100-manutCV*12)):null,
+      txt: manutCV!=null?`dispersão dos tempos ${manutCV.toFixed(1)}% (${qCV}), sem direção${ctx.cons?` · ${ctx.cons.grupos} série(s) homogênea(s) de ${nome}, ${ctx.cons.n} tomadas`:''}`
+        :`indisponível: nenhuma série homogênea de 3 tomadas ou mais de ${nome}`},
+    {eixo:'Recuperação', score: pront!=null?Math.round(cl(pront)):null, txt: pront!=null?'recuperação '+pront+' · geral, não depende da prova':'s/ dado'},
     ...(POLITICA_REL.gorduraNoRadar&&composicao&&composicao.usavelParaScore
       ?[{eixo:'Composição', score: composicao.score, txt:`~${composicao.gordura}% gordura`}]
       :[]),
-    {eixo:'Tendência', score: tScore, txt: tend?('capacidade '+tend.dir+(tend.detalhe?` (${tend.detalhe})`:'')):'s/ dado'}
+    {eixo:'Tendência', score: tScore, txt: tend?('capacidade '+tend.dir+(tend.detalhe?` (${tend.detalhe})`:'')+' · geral, todas as provas'):'s/ dado'}
   ];
 }
+/* painel descritivo da exposição à prova (no lugar do antigo eixo) */
+function blocoExposicao(x){
+  if(!x)return'';
+  const n=`${x.alvo.d}m ${x.alvo.e} ${x.alvo.pis}`, z=o=>Object.entries(o.zonas||{}).map(([k,v])=>`${k==='desconhecida'?'zona não declarada':k} ${v}`).join(' · ');
+  const lin=(rot,o,extra)=>`<tr><td class="small">${rot}</td><td class="n">${o.n}</td><td class="n">${o.metros}</td><td class="n">${o.sessoes}</td><td class="xs muted" style="padding-left:6px">${o.n?`${z(o)}${o.ult?` · última ${brCurta(o.ult)}`:''}`:''}${extra||''}</td></tr>`;
+  const c=x.competitivo;
+  return`<div class="eyebrow" style="margin-top:12px">exposição a ${esc(n)} · ${brCurta(x.janela.ini)} a ${brCurta(x.janela.fim)} (${x.janela.dias} dias)</div>
+    ${x.semRegistros?`<div class="small muted" style="margin-top:4px">Sem nenhuma repetição cronometrada registrada nesta janela. Sem registro não quer dizer sem treino.</div>`:`
+    <table style="margin-top:4px;width:100%"><thead><tr><th>exposição</th><th class="n">repetições</th><th class="n">metros</th><th class="n">sessões</th><th></th></tr></thead><tbody>
+      ${lin('Direta (mesma distância, estilo e piscina)',x.direta)}
+      ${lin('Relacionada (mesmo estilo, outra distância ou piscina)',x.relacionada,x.relacionada.n?` · ${x.relacionada.porMotivo.distancia} por distância, ${x.relacionada.porMotivo.piscina} por piscina`:'')}
+      ${x.desconhecida.n?lin('Piscina não declarada',x.desconhecida):''}
+    </tbody></table>
+    <div class="small" style="margin-top:6px">Ritmo competitivo (≥${ESPEC_LIMIAR_PCT}% da velocidade do PB): ${c.status==='ok'?`<b>${c.n}</b> de ${c.avaliadas} repetição(ões) diretas comparáveis${c.ult?`, última ${brCurta(c.ult)}`:''}`:`<b>indisponível</b> — ${esc(c.motivo)}`}.</div>`}
+    <div class="xs muted" style="margin-top:4px">Descrição, sem nota: a exposição não vira escore nem diz se você está pronto. Repetição abaixo de ${ESPEC_LIMIAR_PCT}% continua sendo exposição à prova. Zona só a escrita na série; outro estilo não conta; outra piscina não é convertida. ${ESPEC_LIMIAR_PCT}% é um corte operacional do app, não um limiar fisiológico.</div>`;
+}
 function cardFingerprint(m){
-  const dims=m&&m.fingerprint; if(!dims||dims.filter(d=>d.score!=null).length<3)return'';
+  const dims=m&&m.fingerprint; if(!dims)return'';
+  /* com menos de 3 eixos medidos não há gráfico, mas o cartão fica: a tabela
+     diz o que falta e o quadro de exposição continua (P2.5) */
+  if(dims.filter(d=>d.score!=null).length<3)return`<div class="card" data-dom="perf"><div class="eyebrow">assinatura de sprint</div>
+    <div class="small muted" style="margin-top:4px">Sem eixos medidos suficientes para o gráfico (mínimo 3).</div>
+    <table style="margin-top:6px"><tbody>${dims.map(d=>`<tr><td>${d.eixo}</td><td class="n" style="font-weight:700">${d.score!=null?d.score:'—'}</td><td class="xs muted" style="padding-left:8px">${d.txt}</td></tr>`).join('')}</tbody></table>
+    ${m.exposicao?blocoExposicao(m.exposicao):''}</div>`;
   /* o passo angular vem do NÚMERO DE EIXOS. Estava fixo em 72° (cinco eixos), e
      agora a composição pode sair do radar quando o dado não é confiável — com
      quatro eixos e passo de 72° o polígono não fecharia. */
@@ -27181,7 +27393,10 @@ function cardFingerprint(m){
      campos é fina demais para desenhar um gráfico. */
   const rings=[0.25,0.5,0.75,1].map(f=>`<polygon points="${poly(R*f)}" fill="none" stroke="var(--line-forte)" stroke-width="1"/>`).join('');
   const axes=dims.map((d,i)=>{const[x,y]=pt(i,R);return`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line-forte)" stroke-width="1"/>`;}).join('');
-  const dataPoly=`<polygon points="${poly(d=>R*(d.score||0)/100)}" fill="var(--water)" fill-opacity="0.28" stroke="var(--water)" stroke-width="2"/>`;
+  /* ⚠️ EIXO SEM DADO NÃO VAI AO CENTRO (P2.5): fechar o polígono por ele
+     desenharia uma nota zero que não existe. Com eixo faltando, só os pontos. */
+  const completo=dims.every(d=>d.score!=null);
+  const dataPoly=completo?`<polygon points="${poly(d=>R*d.score/100)}" fill="var(--water)" fill-opacity="0.28" stroke="var(--water)" stroke-width="2"/>`:'';
   const dots=dims.map((d,i)=>{const[x,y]=pt(i,R*(d.score||0)/100);return d.score!=null?`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="var(--water)"/>`:'';}).join('');
   const labels=dims.map((d,i)=>{const[x,y]=pt(i,R+9);const dx=x-cx,dy=y-cy;
     const an=Math.abs(dx)<8?'middle':dx>0?'start':'end';
@@ -27195,15 +27410,16 @@ function cardFingerprint(m){
   return`<div class="card" data-dom="perf"><div class="eyebrow">assinatura de sprint${info('Assinatura de sprint',
       `Perfil só com dimensões que você mede — nada de estimativa de tabela.`
       +`<br><br>Cada eixo vai de 0 a 100: <b>mais longe do centro = melhor</b>.`
-      +`<br><br><b>Velocidade</b> = % da velocidade do PB dos melhores 20% dos tiros das provas-alvo (PB ÷ tempo × 100: mais rápido = maior).`
-      +`<br><br><b>Constância</b> = dispersão dos tempos numa série (menor variação = mais constante). Não diz se o ritmo caiu ou subiu.`
-      +`<br><br><b>Recuperação</b> = o índice de recuperação do dia.`
-      +`<br><br><b>Especificidade</b> = exposição a ritmo de prova nos últimos 28 dias (tiros ≥92% da velocidade do PB, com peso para a recência).`
+      +`<br><br><b>Velocidade</b> = % da velocidade do PB dos melhores 20% das tomadas de tempo da prova escolhida, na mesma piscina (PB ÷ tempo × 100: mais rápido = maior).`
+      +`<br><br><b>Constância</b> = dispersão dos tempos (desvio-padrão amostral ÷ média) nas séries homogêneas da prova escolhida: mesma sessão, distância, estilo, piscina e zona declarada; mínimo de 3 tomadas. Não diz se o ritmo caiu ou subiu.`
+      +`<br><br><b>Recuperação</b> = o índice de recuperação do dia. É geral: não muda com a prova.`
+      +`<br><br><b>Especificidade</b> não é mais eixo: virou o quadro de exposição abaixo do gráfico, só com contagens.`
       +(dims.some(d=>d.eixo==='Composição')?`<br><br><b>Composição</b> = %gordura medida.`:'')
-      +`<br><br><b>Tendência</b> = direção da capacidade.`
-      +`<br><br>Eixo sem dado confiável <b>sai</b> do gráfico; eixo sem medida fica no centro.`)}</div>
+      +`<br><br><b>Tendência</b> = direção da capacidade, de todas as provas.`
+      +`<br><br>Eixo sem dado confiável <b>sai</b> do gráfico; eixo sem medida mostra só os pontos que existem, sem fechar o polígono.`)}</div>
     <div style="display:flex;justify-content:center"><svg viewBox="0 0 250 196" style="width:100%;max-width:290px">${rings}${axes}${dataPoly}${dots}${labels}</svg></div>
     <table style="margin-top:6px"><tbody>${legenda}</tbody></table>
+    ${m.exposicao?blocoExposicao(m.exposicao):''}
   </div>`;
 }
 /* ── MOTOR DE PERFORMANCE: consolida os indicadores num objeto único ────────
@@ -27245,7 +27461,11 @@ function motorPerformance(pro,comPct,sem,brk){
   const espec=alvoP?especificidadeProva(comPct,alvoP.d,alvoP.e):null;
   const transf=alvoP?transferenciaProva(pro,comPct,alvoP.d,alvoP.e,pisP):null;
   const _PRED=predicao(pro,comPct,est);
-  return {estado:est,carga,cargaTotal:(typeof cargaTotal==='function'?cargaTotal(28):null),tonelagem28d:(typeof tonelagem==='function'?tonelagem(28):null),correlacoes:corr,speedDrop:sd,composicao,baselines:baselinesResumo(pro,comPct),predicoes:_PRED,predicaoFoco:(provaRefK?(_PRED.find(x=>x.prova===provaRefK)||null):null),fingerprint:fingerprintDims(velocFingerprint(pro,comPct),manutencaoCV(comPct),est.pr?est.pr.score:null,composicao,est.tend,espec),mudancas:mudancas28d(pro,comPct),forca,fadiga,espec,transf,provaRef:alvoP?{d:alvoP.d,e:alvoP.e,pis:pisP}:null,inventario:inv,cobertura,confianca:cobertura};   /* "confianca" fica como apelido: o laudo por IA e dados já gravados leem esse nome */
+  return {estado:est,carga,cargaTotal:(typeof cargaTotal==='function'?cargaTotal(28):null),tonelagem28d:(typeof tonelagem==='function'?tonelagem(28):null),correlacoes:corr,speedDrop:sd,composicao,baselines:baselinesResumo(pro,comPct),predicoes:_PRED,predicaoFoco:(provaRefK?(_PRED.find(x=>x.prova===provaRefK)||null):null),fingerprint:(()=>{ const al=alvoP?{d:alvoP.d,e:alvoP.e,pis:pisP}:null;
+      if(!al)return fingerprintDims(velocFingerprint(pro,comPct),manutencaoCV(comPct),est.pr?est.pr.score:null,composicao,est.tend,null);
+      const v=velocidadeProva(comPct,al), cs=constanciaProva(comPct,al);
+      return fingerprintDims(v.valor,cs.cv,est.pr?est.pr.score:null,composicao,est.tend,null,{alvo:al,vel:v,cons:cs}); })(),
+    exposicao:alvoP?exposicaoProva((typeof ESF!=='undefined'&&ESF?ESF:comPct).filter(e=>!['pernada','técnica','braçada','filipina'].some(t=>(e.tags||[]).includes(t))),{d:alvoP.d,e:alvoP.e,pis:pisP},hoje(),pro):null,mudancas:mudancas28d(pro,comPct),forca,fadiga,espec,transf,provaRef:alvoP?{d:alvoP.d,e:alvoP.e,pis:pisP}:null,inventario:inv,cobertura,confianca:cobertura};   /* "confianca" fica como apelido: o laudo por IA e dados já gravados leem esse nome */
 }
 function cardModelo(m){
   const iv=m.inventario, c=m.cobertura, nf=c>=70?'ampla':c>=40?'parcial':'inicial';
@@ -28325,7 +28545,7 @@ Soltura
     const dt=new Date(); dt.setDate(dt.getDate()+tr.d);
     const data=dt.toISOString().slice(0,10);
     const t={id:uid(),data,titulo:tr.tit,nivel:tr.niv,textoBruto:tr.txt,blocos:interpretar(tr.txt,{aa:tr.niv==='Águas Abertas'||tr.pis==='AA'}),
-      para:tr.para,registros:{},autor:'Marcelo Tavares',atualizado:Date.now(),...(tr.pis?{piscina:tr.pis}:{})};
+      para:tr.para,registros:{},autor:'Marcelo Tavares',atualizado:Date.now(),piscina:tr.pis||'SC25'};   /* o formulário real sempre grava a piscina */
     if(tr.d!==0){
       for(const aid of tr.para){
         const pb=perfilPB[aid]||33500;
