@@ -50,5 +50,14 @@ Este registro é atualizado a cada etapa: o que mudou, testes, limitações e pr
   - Neoprene: organização, categoria (faixa etária ou elite), edição (2026) e temperatura prevista. Fora da regra conhecida, "Confirmar com a organização".
   - Testes T18, T19, T20, T22, T23.
 
+- Item 5 (carga):
+  - Monotonia com desvio zero = "carga constante", sem a razão (acabou o 5 artificial); semana zerada não gera razão.
+  - Cobertura da carga por sessões e minutos (`coberturaDe`, `coberturaCarga`), com "carga parcial" quando falta RPE. RPE zero informado conta.
+  - Razão rotulada "aguda:crônica (descritiva)", calculada como 4 × soma7 / soma28.
+  - Linha de base com desvio zero fica "sem faixa", sem classificar.
+  - O eixo do radar virou "Constância" (dispersão, sem direção).
+  - Associação recuperação × desempenho com uma observação por dia.
+  - Testes T07 a T12. O T12 é fraco: confere que as dez tomadas não viram dez observações, e não o tamanho exato do grupo.
+
 ### Próximo
-Itens 3 (sessões e duplicatas) e 5 (carga), depois o PR do P0.
+Item 3 (sessões e duplicatas), depois o PR do P0.

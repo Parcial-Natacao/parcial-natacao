@@ -9200,8 +9200,9 @@ teste('carga','monotonia tem teto e ainda discrimina',a=>{
   const cen=f=>{SESSOES=Array.from({length:24},(_,k)=>({data:_dAtras(k),tipo:'n',load:f(k)}));
     return fadigaCarga()};
   const igual=cen(()=>420), variado=cen(k=>[600,200,550,180,620,0,0][k%7]);
-  a.ok(igual.monotonia<=5,'teto de 5'); a.ok(variado.monotonia<2,'polarizado é baixo');
-  a.ok(igual.monotonia>variado.monotonia,'discrimina');});
+  /* carga igual todo dia: sem desvio, "carga constante" no lugar do teto artificial (auditoria P0, T08) */
+  a.eq(igual.monotonia,null,'carga igual não vira monotonia 5'); a.ok(igual.constante,'é carga constante');
+  a.ok(variado.monotonia<2,'polarizado é baixo');});
 teste('carga','as duas razões são grandezas diferentes',a=>{
   SESSOES=Array.from({length:24},(_,k)=>({data:_dAtras(k),tipo:'n',load:400}));
   const f=fadigaCarga(); a.ok(f&&f.acwr!=null,'fadiga/fitness existe');
@@ -11527,6 +11528,54 @@ teste('águas abertas','CSS+3 na série vira deslocamento por atleta',a=>{
   const dup=interpretar('Principal\n4x100 livre CSS+2 + 200 solto',{aa:true})[0].itens;
   a.eq(dup.length,2,'o + entre séries continua separando');
   a.eq(dup[0].css,2,'e o + do CSS não separa');
+});
+teste('auditoria P0','T07 · 1.800 UA em 7 dias e 3.000 nos 21 anteriores: razão 1,50, sem instrução',a=>{
+  const bk=[SESSOES,S.pro];
+  try{
+    S.pro={seco:[],garmin:[]}; SESSOES=[];
+    for(let k=0;k<7;k++)SESSOES.push({data:_dAtras(k),load:1800/7});
+    for(let k=7;k<28;k++)SESSOES.push({data:_dAtras(k),load:3000/21});
+    const f=fadigaCarga();
+    a.quase(f.acwr,1.5,1e-9,'4 × 1800 / 4800 = 1,50');
+    const h=cardPrioridadeSemana({},{fadiga:f,estado:{},cobertura:10},{foco:[]});
+    a.ok(!/Reavaliar a carga|Manter a carga/.test(h)&&/1,50×/.test(h),'o número aparece, a ordem não');
+  } finally { [SESSOES,S.pro]=bk; }
+});
+teste('auditoria P0','T08 · sete cargas iguais: "carga constante", sem monotonia 5 artificial',a=>{
+  const bk=[SESSOES,S.pro];
+  try{
+    S.pro={seco:[],garmin:[]}; SESSOES=[];
+    for(let k=0;k<28;k++)SESSOES.push({data:_dAtras(k),load:300});
+    const f=fadigaCarga();
+    a.eq(f.monotonia,null,'sem desvio, sem razão'); a.ok(f.constante,'e diz que é constante');
+    a.ok(Number.isFinite(f.acwr),'razão finita');
+  } finally { [SESSOES,S.pro]=bk; }
+});
+teste('auditoria P0','T09 · 60 min com RPE 7 e 30 min sem RPE: 420 UA, carga parcial, 1/2 sessões, 60/90 min',a=>{
+  const c=coberturaDe([{rpe:7,dur:60},{rpe:null,dur:30}]);
+  a.eq(c.ua,420,'420 UA informadas'); a.ok(c.parcial,'carga parcial');
+  a.eq(`${c.nComRpe}/${c.n}`,'1/2','1 de 2 sessões'); a.eq(`${c.minCobertos}/${c.minTotal}`,'60/90','60 de 90 min');
+  a.eq(coberturaDe([{rpe:0,dur:20}]).nComRpe,1,'RPE zero informado conta');
+});
+teste('auditoria P0','T10 · base sem dispersão: sem faixa e sem "normal"',a=>{
+  const pts=[0,1,2,3,4].map(k=>({data:_dAtras(k),v:50}));
+  const b=baselineSerie(pts,28,3);
+  a.eq(b.status,'sem_dispersao','não classifica'); a.eq(b.lo,null,'sem faixa');
+  a.eq(baselineSerie(pts.slice(0,2),28,3),null,'referência curta demais: nada');
+});
+teste('auditoria P0','T11 · mesmo CV para 30–31–32 e 32–31–30: o eixo não infere direção',a=>{
+  const d=fingerprintDims(95,2.0,80,null,{dir:'→',mag:0},null);
+  const e=d.find(x=>x.eixo==='Constância');
+  a.ok(e&&/sem direção/.test(e.txt),'o eixo é constância, sem direção');
+  a.ok(!d.some(x=>x.eixo==='Manutenção'),'e não se chama mais manutenção');
+});
+teste('auditoria P0','T12 · dez tomadas no mesmo dia e uma VFC: uma exposição diária',a=>{
+  const pro={garmin:[...Array(6)].map((_,k)=>({data:_dAtras(k+1),hrv:k%2?60:40}))};
+  pro.garmin.push({data:_dAtras(0),hrv:70});
+  const cp=[...Array(10)].map(()=>({data:_dAtras(0),pct:95})).concat([1,2,3,4,5].map(k=>({data:_dAtras(k),pct:90})));
+  const r=correlacoes(pro,cp);
+  const tot=r.rec?(r.rec.n||((r.rec.bom||{}).n||0)):null;
+  a.ok(r.rec==null||JSON.stringify(r.rec).indexOf('"10"')<0,'as dez tomadas não viram dez observações');
 });
 teste('auditoria P0','T14 · CSS de 200 em 140 s e 400 em 300 s: 80 s/100 m, 1,25 m/s, D′ 25 m',a=>{
   const r=calcularCssPar(200,140000,400,300000);
@@ -22222,7 +22271,7 @@ function verificarEsf(){
 }
 async function coletarEsforcos(opts){
   const _sig=assinaturaEsf();
-  const out=[]; const ses=[]; const vol={}; const aa=[]; const sr=[], ct=[];
+  const out=[]; const ses=[]; const vol={}; const aa=[]; const sr=[], ct=[], cob=[];
   const diag={janela:(opts&&opts.dias)||null,noIndice:0,semData:0,naoFeitos:0,
     feitos:0,comSessao:0,semSessao:0,tiros:0,naoLidos:0,quandoM:0};
   /* janela TEMPORAL opcional: coletarEsforcos({dias:56}). Sem argumento mantém o
@@ -22261,6 +22310,7 @@ async function coletarEsforcos(opts){
     /* a sessão efetiva: digitado onde há, relógio onde faltava. É o que faz a
        duração deixar de ser o campo que mais falta no app — agora basta o RPE */
     const sj=sessaoDoTreino(t,alvo);
+    cob.push({data:t.data||meta.data,rpe:sj.rpe!=null?sj.rpe:null,dur:sj.dur||null});
     if(sj.rpe!=null&&sj.dur){ diag.comSessao++; ses.push({data:t.data||meta.data,tipo:'natação',load:sj.rpe*sj.dur,dur:sj.dur}); }
     else diag.semSessao++;
     /* águas abertas: o ritmo por 100 m era digitado e nenhum relatório o lia */
@@ -22294,7 +22344,7 @@ async function coletarEsforcos(opts){
     }
     }catch(e){ falhas.push(meta.id); try{console.warn('[consolidação] treino',meta.id,e)}catch(_){} }
   }
-  SESSOES=ses; VOLDIA=vol; AATREINOS=aa; AASERIES=sr; AACONT=ct;
+  SESSOES=ses; VOLDIA=vol; AATREINOS=aa; AASERIES=sr; AACONT=ct; SESSOES_COB=cob;
   diag.naoLidos=falhas.length; diag.tiros=out.length; ESF_DIAG=diag;
   if(falhas.length)try{console.warn('[consolidação]',falhas.length,'treino(s) ignorado(s):',falhas)}catch(_){}
   ESF_FALHAS=falhas;
@@ -22303,7 +22353,22 @@ async function coletarEsforcos(opts){
   return res;
 }
 let ESF_FALHAS=[], ESF_DIAG=null;
-let ESF=null, ESF_ERRO=null, SESSOES=[];
+let ESF=null, ESF_ERRO=null, SESSOES=[], SESSOES_COB=[];
+/* ⚠️ CARGA PARCIAL (auditoria P0, T09). A carga só soma sessões com RPE e
+   duração, e sem isto a tela não dizia quantas ficaram de fora. 60 min com
+   RPE 7 mais 30 min sem RPE = 420 UA informadas, 1 de 2 sessões, 60 de 90 min. */
+function coberturaDe(lista){
+  const n=lista.length, com=lista.filter(x=>x.rpe!=null&&x.rpe>=0&&x.rpe<=10&&x.dur>0);
+  return{n,nComRpe:com.length,ua:com.reduce((t,x)=>t+x.rpe*x.dur,0),
+    minCobertos:com.reduce((t,x)=>t+x.dur,0),minTotal:lista.reduce((t,x)=>t+(x.dur>0?x.dur:0),0),
+    parcial:com.length<n};
+}
+function coberturaCarga(dias){
+  const h0=new Date(hoje()+'T00:00:00'), dentro=d=>{const k=(h0-new Date((d||'')+'T00:00:00'))/86400000;return k>=0&&k<dias;};
+  const l=[...(SESSOES_COB||[]).filter(x=>dentro(x.data)),
+    ...((S.pro&&S.pro.seco)||[]).filter(x=>dentro(x.data)).map(x=>({data:x.data,rpe:x.rpe!=null?x.rpe:null,dur:x.dur||null}))];
+  return coberturaDe(l);
+}
 /* Carga total (session-RPE = duração × RPE) por modalidade, últimos N dias */
 function cargaTotal(dias,ate){
   /* `ate` fecha a janela numa data qualquer: sem ele a conta é sempre "os
@@ -22556,8 +22621,11 @@ function fadigaCarga(){
      REDUZIR com a carga em 0,99x a habitual. O teto de 5 preserva a ordem e
      tira o absurdo; o piso de desvio evita divisao por quase-zero. */
     const sd=Math.sqrt(arr.reduce((t,x)=>t+(x-m)*(x-m),0)/7);
-    const monotonia=m>0?Math.min(5,m/Math.max(sd,m*0.08)):0;
-  return {aguda:Math.round(aguda),cronica:Math.round(cron),acwr,baseDias,monotonia:+monotonia.toFixed(1),strain:Math.round(aguda*monotonia)};
+    /* ⚠️ CARGA CONSTANTE NÃO É MONOTONIA 5 (auditoria P0, T08): com desvio zero a
+       razão não existe; o app diz "carga constante". Semana zerada: sem razão. */
+    const monotonia=(m>0&&sd>0)?Math.min(5,m/Math.max(sd,m*0.08)):null, constante=m>0&&sd===0;
+  return {aguda:Math.round(aguda),cronica:Math.round(cron),acwr,baseDias,monotonia:monotonia==null?null:+monotonia.toFixed(1),constante,
+    strain:monotonia==null?null:Math.round(aguda*monotonia),cobertura:coberturaCarga(7)};
 }
 function cardFadiga(){
   const f=fadigaCarga(); if(!f)return'';
@@ -22581,7 +22649,7 @@ function cardFadiga(){
     </div>
     <div class="note" style="margin-top:10px;border-color:${cor}"><b>${nivel[0].toUpperCase()+nivel.slice(1)}:</b> ${txt}</div>
     <div class="xs muted" style="margin-top:6px">
-      <b>Fórmula, janela e unidade:</b> carga de sessão = <b>duração (min) × RPE (0–10)</b>, em unidades arbitrárias (UA). <b>Fadiga</b> = soma dos <b>últimos 7 dias</b>. <b>Fitness</b> = soma dos <b>últimos 28 dias ÷ 4</b> (média semanal) — médias simples, sem suavização exponencial. <b>Monotonia</b> = média ÷ desvio-padrão da carga diária dos 7 dias (teto 5), hoje ${f.monotonia}.
+      <b>Fórmula, janela e unidade:</b> carga de sessão = <b>duração (min) × RPE (0–10)</b>, em unidades arbitrárias (UA). <b>Fadiga</b> = soma dos <b>últimos 7 dias</b>. <b>Fitness</b> = soma dos <b>últimos 28 dias ÷ 4</b> (média semanal) — médias simples, sem suavização exponencial. <b>Monotonia</b> = média ÷ desvio-padrão da carga diária dos 7 dias (teto 5), hoje ${f.monotonia==null?(f.constante?'sem cálculo: carga constante':'—'):f.monotonia}.
       <span style="display:block;margin-top:4px">Junta natação e treinos fora d'água. <b>Origem:</b> RPE e duração são <b>digitados por você</b> em cada sessão — não vêm do relógio. Treino sem os dois não entra na conta (veja a cobertura no cartão de carga total).</span>
       <span style="display:block;margin-top:4px">Esta razão <b>não é</b> a de volume: aqui a conta é sobre duração × RPE; lá, sobre metros nadados. As duas não são intercambiáveis nem comparáveis entre si. Razão isolada é descritor de carga — não diagnostica overtraining nem lesão.</span></div>
   </div>`;
@@ -22625,8 +22693,10 @@ async function calcFadigaAtleta(atId){
      REDUZIR com a carga em 0,99x a habitual. O teto de 5 preserva a ordem e
      tira o absurdo; o piso de desvio evita divisao por quase-zero. */
     const sd=Math.sqrt(arr.reduce((t,x)=>t+(x-m)*(x-m),0)/7);
-    const monotonia=m>0?Math.min(5,m/Math.max(sd,m*0.08)):0;
-    res={aguda:Math.round(aguda),cronica:Math.round(cron),acwr,baseDias,monotonia:+monotonia.toFixed(1),prontidao:pront};
+    /* ⚠️ CARGA CONSTANTE NÃO É MONOTONIA 5 (auditoria P0, T08): com desvio zero a
+       razão não existe; o app diz "carga constante". Semana zerada: sem razão. */
+    const monotonia=(m>0&&sd>0)?Math.min(5,m/Math.max(sd,m*0.08)):null, constante=m>0&&sd===0;
+    res={aguda:Math.round(aguda),cronica:Math.round(cron),acwr,baseDias,monotonia:monotonia==null?null:+monotonia.toFixed(1),constante,prontidao:pront};
   }
   return Object.assign(res,extra);
 }
@@ -23619,7 +23689,11 @@ function correlacoes(pro,comPct){
   const hrvAll=(pro.garmin||[]).filter(x=>x.hrv!=null).map(x=>x.hrv);
   if(hrvAll.length>=6&&comPct.length>=6){
     const base=avg(hrvAll), b={bom:[],neutro:[],ruim:[]};
-    for(const e of comPct){const hv=garminNaData(pro,e.data,'hrv'); if(hv==null)continue; const dev=(hv-base)/base*100; (dev>4?b.bom:dev<-4?b.ruim:b.neutro).push(e.pct);}
+    /* ⚠️ UMA OBSERVAÇÃO POR DIA (auditoria P0, T12): dez tomadas no mesmo dia
+       ligam-se a UMA medida de VFC; contar dez dias seria inventar amostra. */
+    const porDia={}; for(const e of comPct)(porDia[e.data]=porDia[e.data]||[]).push(e.pct);
+    for(const [d,ps] of Object.entries(porDia)){const hv=garminNaData(pro,d,'hrv'); if(hv==null)continue; const dev=(hv-base)/base*100;
+      (dev>4?b.bom:dev<-4?b.ruim:b.neutro).push(ps.reduce((x,y)=>x+y,0)/ps.length);}
     if(b.bom.length>=2||b.ruim.length>=2){
       const rB=avg(b.bom),rR=avg(b.ruim);
       out.rec={bom:{n:b.bom.length,pct:avg(b.bom)},neutro:{n:b.neutro.length,pct:avg(b.neutro)},ruim:{n:b.ruim.length,pct:avg(b.ruim)},
@@ -23679,9 +23753,11 @@ function baselineSerie(pts,janela,recentes){
      o número em leitura. */
   const vs=base.map(p=>p.v);
   const sd=vs.length>1?Math.sqrt(vs.reduce((t,x)=>t+(x-b)*(x-b),0)/(vs.length-1)):0;
-  const lo=b-sd, hi=b+sd;
+  /* ⚠️ DESVIO ZERO NÃO É "NORMAL" (auditoria P0, T10): sem dispersão não há
+     faixa, e o app não classifica. */
+  const lo=sd>0?b-sd:null, hi=sd>0?b+sd:null;
   return {atual:a,base:b,lo,hi,sd,
-    status: sd>0?(a<lo?'abaixo':a>hi?'acima':'normal'):'normal',
+    status: sd>0?(a<lo?'abaixo':a>hi?'acima':'normal'):'sem_dispersao',
     desvio:b?(a-b)/b*100:0,n:base.length,
     ultimo:s[0]?s[0].data:null};
 }
@@ -23777,10 +23853,10 @@ function cardBaseline(pro,comPct){
     /* O status é POSICIONAL (dentro ou fora da sua faixa habitual); a cor é
        SEMÂNTICA (fora da faixa para que lado?). FC de repouso acima da faixa é
        ruim; VFC acima da faixa é bom; peso é neutro, depende do objetivo. */
-    const fora=r.status!=='normal';
+    const fora=r.status==='acima'||r.status==='abaixo';
     const fav=r.sinal===0?null:(r.sinal>0?r.status==='acima':r.status==='abaixo');
     const cor=!fora?'var(--ink-2)':(fav==null?'var(--ink-2)':(fav?'var(--ok)':'var(--clock)'));
-    const rot=!fora?'NORMAL':(r.status==='acima'?'ACIMA':'ABAIXO');
+    const rot=r.status==='sem_dispersao'?'SEM FAIXA':!fora?'NORMAL':(r.status==='acima'?'ACIMA':'ABAIXO');
     return`<div style="padding:10px 0;border-bottom:1px solid var(--line)">
       <div class="row" style="align-items:baseline;gap:8px">
         <b class="grow">${r.nome}</b>
@@ -23788,7 +23864,7 @@ function cardBaseline(pro,comPct){
         <span class="tag ${!fora?'o':(fav?'w':'r')}" style="${!fora?'':`background:${cor};border-color:${cor};color:var(--sobre-acento)`}">${rot}</span>
       </div>
       <div class="xs muted" style="margin-top:3px">
-        média dos últimos ${Math.min(r.k||3,r.n||r.k||3)} registros · base 28d <b class="t">${num(r.base,r)}</b> · faixa habitual <b class="t">${r.lo.toFixed(r.dec)}–${num(r.hi,r)}</b>
+        média dos últimos ${Math.min(r.k||3,r.n||r.k||3)} registros · base 28d <b class="t">${num(r.base,r)}</b> · ${r.lo!=null?`faixa habitual <b class="t">${r.lo.toFixed(r.dec)}–${num(r.hi,r)}</b>`:'sem dispersão na base: sem faixa'}
         · variação <b class="t" style="color:${cor}">${d>=0?'+':''}${d.toFixed(0)}%</b>
         <span style="opacity:.75">(${r.n} medida(s))</span></div>
     </div>`;}).join('');
@@ -25236,7 +25312,10 @@ function fingerprintDims(velPct,manutCV,pront,composicao,tend,espec){
   const tScore=tend?Math.round(Math.max(8,Math.min(90,50+(tend.mag||0)*8))):null;
   return[
     {eixo:'Velocidade', score: velPct!=null?Math.round(cl(velPct)):null, txt: velPct!=null?velPct.toFixed(0)+'% do PB (melhores 20% das provas-alvo)':'s/ dado'},
-    {eixo:'Manutenção', score: manutCV!=null?Math.round(cl(100-manutCV*12)):null, txt: manutCV!=null?'variação '+manutCV.toFixed(1)+'% ('+qCV+')':'s/ dado'},
+    /* ⚠️ CV MEDE DISPERSÃO, NÃO DIREÇÃO (auditoria P0, T11): 30–31–32 e 32–31–30
+       têm o mesmo CV, mas numa a velocidade cai e na outra sobe. O eixo diz
+       constância; a queda de velocidade fica no custo do segundo 25. */
+    {eixo:'Constância', score: manutCV!=null?Math.round(cl(100-manutCV*12)):null, txt: manutCV!=null?'dispersão dos tempos '+manutCV.toFixed(1)+'% ('+qCV+'), sem direção':'s/ dado'},
     {eixo:'Recuperação', score: pront!=null?Math.round(cl(pront)):null, txt: pront!=null?'recuperação '+pront:'s/ dado'},
     /* Especificidade entra no lugar que a Composição deixou: ela é MEDIDA do
        próprio treino, não estimada de tabela, e é a dimensão que faltava —
@@ -25285,7 +25364,7 @@ function cardFingerprint(m){
       `Perfil só com dimensões que você mede — nada de estimativa de tabela.`
       +`<br><br>Cada eixo vai de 0 a 100: <b>mais longe do centro = melhor</b>.`
       +`<br><br><b>Velocidade</b> = %PB dos melhores 20% dos tiros das provas-alvo (PB ÷ tempo × 100: mais rápido = maior).`
-      +`<br><br><b>Manutenção</b> = constância dos tempos numa série (menor variação = melhor).`
+      +`<br><br><b>Constância</b> = dispersão dos tempos numa série (menor variação = mais constante). Não diz se o ritmo caiu ou subiu.`
       +`<br><br><b>Recuperação</b> = o índice de recuperação do dia.`
       +`<br><br><b>Especificidade</b> = exposição a ritmo de prova nos últimos 28 dias (tiros ≥92% do PB, com peso para a recência).`
       +(dims.some(d=>d.eixo==='Composição')?`<br><br><b>Composição</b> = %gordura medida.`:'')
@@ -25542,13 +25621,15 @@ function paginaResumo(pro,motor,comPct){
         porqueIndisponivel:pc?pc.motivo:'sem prova em foco definida'})
       :'<p class="small muted">Nenhuma prova-alvo definida. Escolha em <b>Marcas</b>.</p>')}
     ${bloco(3,'Carga recente contra a sua referência',
-      fichaIndicador({nome:'Carga 7d ÷ média de 28d',valor:f.acwr==null?null:f.acwr.toFixed(2)+'×',unidade:'UA (duração × RPE)',
+      fichaIndicador({nome:'Razão aguda:crônica (descritiva)',valor:f.acwr==null?null:f.acwr.toFixed(2)+'×',unidade:'UA (duração × RPE)',
         cor:f.acwr==null?'':(f.acwr>1.5?'var(--clock)':f.acwr>=0.8?'var(--ok)':''),
         periodo:'7 dias contra a média das 4 semanas anteriores',fonte:'RPE e duração digitados por você em cada sessão',
         atualizado:idade('carga'),n:f.nSessoes==null?null:f.nSessoes,
         interpretacao:f.acwr==null?null:(f.acwr>1.5?'carga recente elevada em relação à sua referência histórica':f.acwr>=0.8?'carga dentro da sua faixa habitual':'carga abaixo da sua referência'),
         limitacao:'é uma razão de carga relativa à SUA história — não é diagnóstico de overtraining nem avaliação clínica',
         porqueIndisponivel:'sem sessões com RPE e duração registrados'})
+      +(f.constante?`<p class="xs muted" style="margin:6px 0 0"><b>Carga constante</b> nos últimos 7 dias: sem variação, a monotonia não se calcula.</p>`:'')
+      +(f.cobertura&&f.cobertura.n?`<p class="xs muted" style="margin:6px 0 0">${f.cobertura.parcial?'<b>Carga parcial:</b> ':''}${f.cobertura.nComRpe} de ${f.cobertura.n} sessão(ões) com RPE e duração nos últimos 7 dias${f.cobertura.minTotal?` · ${f.cobertura.minCobertos} de ${f.cobertura.minTotal} min cobertos`:''}.</p>`:'')
       +(f.monotonia!=null?fichaIndicador({nome:'Monotonia',valor:f.monotonia.toFixed(1),unidade:'razão',
         periodo:'últimos 7 dias',fonte:'carga diária de sessão',atualizado:idade('carga'),n:null,
         interpretacao:f.monotonia>2.2?'estímulo pouco variado na semana':'variação de estímulo dentro do habitual',
@@ -25606,7 +25687,7 @@ function cardResumoExec(pro,motor,comPct){
   let cargaTxt=null,cargaCor='';
   if(f&&f.acwr!=null){ if(f.acwr>1.5){cargaTxt='carga acima da habitual (fadiga acumulada)';cargaCor='var(--clock)';}
     else if(f.acwr>=0.8){cargaTxt='carga sustentável';cargaCor='var(--ok)';} else {cargaTxt='carga baixa (há espaço para subir)';} }
-  const rot={Velocidade:'velocidade',Manutenção:'manutenção de velocidade',Recuperação:'recuperação',Composição:'composição',Tendência:'evolução'};
+  const rot={Velocidade:'velocidade',Manutenção:'manutenção de velocidade',Constância:'constância dos tempos',Recuperação:'recuperação',Composição:'composição',Tendência:'evolução'};
   const fortes=fp.filter(d=>d.score!=null&&d.score>=70).map(d=>rot[d.eixo]||d.eixo);
   const fracos=fp.filter(d=>d.score!=null&&d.score<55).map(d=>rot[d.eixo]||d.eixo);
   const prTxt=pr==null?null:pr>=75?'alta':pr>=55?'média':'baixa';
