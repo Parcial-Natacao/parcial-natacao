@@ -9312,6 +9312,27 @@ teste('saúde','dose de ontem sem resposta aparece no check-in; uso contínuo e 
     await reativarMedicamento('x');
     a.ok(medsAtivos().some(m=>m.id==='x'),'"Voltar a usar" devolve para em uso');
   } finally { try{fecharSheet()}catch(_){} [S.pro,window.salvarSaude]=bk; }});
+teste('saúde','consulta que já passou pede ✓ ou ✕ e vai para o histórico do profissional',a=>{
+  const bk=[S.pro,S.acc];
+  try{
+    S.acc={};
+    S.pro={profissionais:[{id:'pf',nome:'Dra. Ana',esp:'Fisioterapeuta'},{id:'pm',nome:'Dr. Beto',esp:'Cardiologista'}],
+      consultas:[{id:'c1',data:maisDias(hoje(),-3),profId:'pf',sit:'agendada',motivo:'Ombro'},
+                 {id:'c2',data:maisDias(hoje(),5),profId:'pm',sit:'agendada'},
+                 {id:'c3',data:maisDias(hoje(),-10),profId:'pf',sit:'feita'}]};
+    a.ok(aConfirmar(S.pro.consultas[0])&&!aConfirmar(S.pro.consultas[1])&&!aConfirmar(S.pro.consultas[2]),'só a passada e ainda agendada pede resposta');
+    const h=cardConsultas();
+    a.ok(/aconteceu\?/.test(h)&&/marcarComparecimento\('c1',true\)/.test(h)&&/marcarComparecimento\('c1',false\)/.test(h),'✓ e ✕ na consulta passada');
+    a.ok(!/marcarComparecimento\('c2'/.test(h),'a futura não pede resposta');
+    S.pro.consultas[0].sit='feita';
+    a.eq(historicoProf('pf').length,2,'respondida, entra no histórico do profissional');
+    const hp=cardProfissionais();
+    a.ok(/2 sessões realizadas/.test(hp),'fisioterapeuta conta sessões');
+    a.ok(/nenhuma consulta realizada/.test(hp),'o cardiologista conta consultas');
+    S.pro.consultas[1].data=maisDias(hoje(),-1); S.pro.consultas[1].sit='faltou';
+    a.ok(/1 falta/.test(cardProfissionais()),'falta aparece no resumo');
+    a.eq(termoAtend({esp:'Fisioterapeuta'}).nova,'Nova sessão','folha da fisioterapia diz sessão');
+  } finally { [S.pro,S.acc]=bk; }});
 teste('saúde','exames da consulta recolhem, em ordem, com prazo no resumo',a=>{
   const bk=[S.pro,S.acc];
   try{
@@ -19559,13 +19580,28 @@ function linkCompartilharProf(p){
   const t=[`*${p.nome}*${p.esp?' · '+p.esp:''}`, p.tel?'WhatsApp: '+telBr(p.tel):'', p.end?'Endereço: '+p.end:''].filter(Boolean).join('\n');
   return 'https://wa.me/?text='+encodeURIComponent(t+'\n\n(contato enviado pelo Meros360)');
 }
+function blocoHistoricoProf(p,pid){
+  const tm=termoAtend(p), hs=historicoProf(pid), feitas=hs.filter(c=>c.sit==='feita'), falt=hs.length-feitas.length;
+  const idH='histprof-'+(pid||'sem');
+  return`<details class="recolhe xs" id="${idH}" ${detAberto(idH)} ontoggle="lembraDetails(this)" style="margin:2px 0 8px">
+      <summary>${feitas.length?`${feitas.length} ${feitas.length===1?tm.um+' realizada':tm.uns+' realizadas'}`:`nenhuma ${tm.um} realizada`}${falt?` · ${falt} ${falt===1?'falta':'faltas'}`:''}</summary>
+      ${hs.map(c=>`<div class="row" style="gap:6px;padding:4px 0;border-top:1px solid var(--line)">
+        <b style="color:${c.sit==='feita'?'var(--ok)':'var(--clock)'}" aria-label="${c.sit==='feita'?'compareceu':'não compareceu'}">${c.sit==='feita'?'✓':'✕'}</b>
+        <span class="grow">${brData(c.data)}${c.hora?' · '+esc(c.hora):''}${c.motivo?` · ${esc(c.motivo)}`:''}${c.sit==='faltou'?' · não compareceu':''}</span>
+        <button class="sm ghost" onclick="abrirConsulta('${c.id}')">abrir</button></div>`).join('')}
+      ${p?`<button class="ghost full" style="margin-top:6px" onclick="abrirConsulta('',null,'${pid}')">+ ${tm.Um}</button>`:''}
+    </details>`;
+}
 function cardProfissionais(){
   const l=[...((S.pro&&S.pro.profissionais)||[])].sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt-BR'));
-  return`${l.length?l.map(p=>`<div class="lst"><span class="grow"><b>${esc(p.nome)}</b>
+  const semProf=historicoProf('');
+  return`${l.length?l.map(p=>`<div class="lst" style="border-bottom:0;padding-bottom:0"><span class="grow"><b>${esc(p.nome)}</b>
       <span class="xs muted" style="display:block">${esc(p.esp||'')}${p.tel?' · '+esc(telBr(p.tel)):''}</span></span>
       <a class="sm ghost btn-link" href="${esc(linkCompartilharProf(p))}" target="_blank" rel="noopener" aria-label="compartilhar o contato de ${esc(p.nome)} pelo WhatsApp">compartilhar</a>
-      <button class="sm ghost" onclick="abrirProfissional('${p.id}')">editar</button></div>`).join('')
+      <button class="sm ghost" onclick="abrirProfissional('${p.id}')">editar</button></div>
+      ${blocoHistoricoProf(p,p.id)}`).join('')
     :'<div class="small muted">Nenhum ainda. Cadastre quem cuida de você para ligar as consultas a ele.</div>'}
+    ${semProf.length?`<div class="lst" style="border-bottom:0;padding-bottom:0"><span class="grow"><b>Sem profissional</b></span></div>${blocoHistoricoProf(null,'')}`:''}
     <button class="primary full" style="margin-top:10px" onclick="abrirProfissional()">+ Profissional</button>`;
 }
 function abrirProfissional(id){
@@ -19598,7 +19634,27 @@ async function removerProfissional(id){
 }
 
 /* ── consultas ───────────────────────────────────────────────────────────── */
-const SIT_CONSULTA={agendada:'agendada',remarcar:'a remarcar',feita:'feita',cancelada:'cancelada'};
+const SIT_CONSULTA={agendada:'agendada',remarcar:'a remarcar',feita:'feita',faltou:'não compareceu',cancelada:'cancelada'};
+/* fisioterapia tem SESSÃO, não consulta. Só muda o nome: o fluxo é o mesmo. */
+function termoAtend(p){
+  return(p&&/fisioterap/i.test(p.esp||''))
+    ?{um:'sessão',uns:'sessões',Um:'Sessão',Uns:'Sessões',nova:'Nova sessão',foi:'Foi à sessão?'}
+    :{um:'consulta',uns:'consultas',Um:'Consulta',Uns:'Consultas',nova:'Nova consulta',foi:'Foi à consulta?'};
+}
+/* ⚠️ DEPOIS DA DATA, O APP PERGUNTA SE ACONTECEU. A consulta passada continuava
+   "agendada" para sempre. Agora ela pede ✓ (fui) ou ✕ (não fui) e, respondida,
+   sai da lista e vai para o histórico do profissional. */
+function aConfirmar(c){ return!!c&&!!c.data&&c.data<hoje()&&(c.sit==='agendada'||c.sit==='remarcar'||!c.sit); }
+function historicoProf(pid){
+  return consultasOrdenadas().filter(c=>(c.profId||'')===(pid||'')&&(c.sit==='feita'||c.sit==='faltou')).reverse();
+}
+async function marcarComparecimento(id,foi){
+  const c=(S.pro.consultas||[]).find(x=>x.id===id); if(!c)return;
+  c.sit=foi?'feita':'faltou'; c.confirmadoEm=Date.now();
+  if(await salvarSaude()===false)return;
+  const tm=termoAtend(profPorId(c.profId));
+  toast(foi?`${tm.Um} registrada no histórico`:'Registrado: não compareceu'); render();
+}
 function consultasOrdenadas(){ return [...((S.pro&&S.pro.consultas)||[])].sort((a,b)=>((a.data||'')+(a.hora||'')).localeCompare((b.data||'')+(b.hora||''))); }
 function proximaConsulta(){ const h=hoje(); return consultasOrdenadas().find(c=>c.data>=h&&c.sit!=='cancelada'&&c.sit!=='feita')||null; }
 /* ⚠️ A LISTA DE EXAMES DA CONSULTA RECOLHE. Um check-up traz vinte e tantos
@@ -19616,7 +19672,10 @@ function linhaConsulta(c){
       ${pend.length?`<details class="exames-cons xs" id="${idEx}" ${detAberto(idEx)} ontoggle="lembraDetails(this)">
         <summary>${pend.length===1?'1 exame a fazer':pend.length+' exames a fazer'}${prazoUnico?` · até ${brCurta(prazoUnico)}`:''}</summary>
         ${pend.map(e=>`<label class="row lbl-texto" style="gap:6px;margin-top:3px"><input type="checkbox" style="width:auto" onchange="toggleExameConsulta('${c.id}','${e.id}')"> ${esc(e.txt)}${e.prazo&&!prazoUnico?` <span class="muted">até ${brCurta(e.prazo)}</span>`:''}</label>`).join('')}</details>`:''}</span>
-    <button class="sm ghost" onclick="abrirConsulta('${c.id}')">abrir</button></div>`;
+    ${aConfirmar(c)?`<span class="row" style="gap:6px;flex:none;align-items:center" role="group" aria-label="${termoAtend(p).foi}">
+      <button class="sm" style="background:var(--ok);color:var(--sobre-acento);font-weight:800;padding:6px 12px" aria-label="fui" title="fui" onclick="marcarComparecimento('${c.id}',true)">✓</button>
+      <button class="sm" style="background:var(--clock);color:var(--sobre-acento);font-weight:800;padding:6px 12px" aria-label="não fui" title="não fui" onclick="marcarComparecimento('${c.id}',false)">✕</button></span>`
+      :`<button class="sm ghost" onclick="abrirConsulta('${c.id}')">abrir</button>`}</div>`;
 }
 /* ⚠️ CONSULTA E PROFISSIONAL MORAM JUNTOS. Eram duas seções, e a consulta
    se liga ao profissional: cadastrar um para marcar a outra exigia ir e
@@ -19626,19 +19685,21 @@ function cardEquipeSaude(){
 }
 function cardConsultas(){
   const h=hoje(), l=consultasOrdenadas();
-  const prox=l.filter(c=>c.data>=h&&c.sit!=='cancelada'&&c.sit!=='feita');
-  const ant=l.filter(c=>!prox.includes(c)).reverse().slice(0,5);
-  return`<div class="eyebrow">consultas</div>${prox.length?prox.map(linhaConsulta).join(''):'<div class="small muted">Nenhuma consulta agendada.</div>'}
-    ${ant.length?`<div class="eyebrow" style="margin-top:12px">anteriores</div>${ant.map(linhaConsulta).join('')}`:''}
-    <button class="primary full" style="margin-top:10px" onclick="abrirConsulta()">+ Consulta</button>
+  const conf=l.filter(aConfirmar);
+  const prox=l.filter(c=>c.data>=h&&c.sit!=='cancelada'&&c.sit!=='feita'&&c.sit!=='faltou');
+  return`${conf.length?`<div class="eyebrow">já passou: aconteceu?</div>
+      <div class="xs muted" style="margin:2px 0 4px">✓ fui · ✕ não fui. Respondida, vai para o histórico do profissional.</div>
+      ${conf.map(linhaConsulta).join('')}<div class="sep"></div>`:''}
+    <div class="eyebrow">consultas e sessões</div>${prox.length?prox.map(linhaConsulta).join(''):'<div class="small muted">Nenhuma agendada.</div>'}
+    <button class="primary full" style="margin-top:10px" onclick="abrirConsulta()">+ Consulta ou sessão</button>
     <button class="ghost full" style="margin-top:8px" onclick="abrirRelatorioConsulta()">Relatório para consulta</button>`;
 }
-function abrirConsulta(id,dataPadrao){
-  const c=(id&&((S.pro.consultas||[]).find(x=>x.id===id)))||{data:dataPadrao||hoje(),sit:'agendada',exames:[]};
+function abrirConsulta(id,dataPadrao,profPadrao){
+  const c=(id&&((S.pro.consultas||[]).find(x=>x.id===id)))||{data:dataPadrao||hoje(),sit:'agendada',exames:[],profId:profPadrao||''};
   const profs=(S.pro.profissionais||[]);
-  const p=profPorId(c.profId);
+  const p=profPorId(c.profId), tm=termoAtend(p);
   const wa=id?linkRemarcar(c):null;
-  sheet(`<h2>${id?'Consulta':'Nova consulta'}</h2>
+  sheet(`<h2>${id?tm.Um:tm.nova}</h2>
     <div class="grid2">
       <div class="field"><label for="ctData">Data</label><input id="ctData" type="date" value="${esc(c.data||'')}"></div>
       <div class="field"><label for="ctHora">Hora</label><input id="ctHora" type="time" value="${esc(c.hora||'')}"></div>
@@ -20001,7 +20062,7 @@ function linhasSaudeDoDia(ds,rec){
 function examesPendentes(){
   const o=[];
   for(const c of ((S.pro&&S.pro.consultas)||[])){
-    if(!c||c.sit==='cancelada'||c.sit==='feita')continue;
+    if(!c||c.sit==='cancelada'||c.sit==='feita'||c.sit==='faltou')continue;
     for(const e of (c.exames||[]))if(e&&!e.ok)o.push({txt:e.txt,prazo:e.prazo||null,consulta:c.id});
   }
   return o;
