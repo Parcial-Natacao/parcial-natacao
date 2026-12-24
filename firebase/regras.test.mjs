@@ -379,3 +379,74 @@ describe('competição compartilhada entre equipes (v2.23)', () => {
     await assertSucceeds(deleteDoc(kv(banco('UID_TECNICO', 'tecnico@x.com'), M)));
   });
 });
+
+describe('P2.4 · documentos individuais dentro da equipe (A01/A09)', () => {
+  const at = () => banco('UID_ATLETA', 'atleta@x.com');
+  const tec = () => banco('UID_TECNICO', 'tecnico@x.com');
+  const pro = () => banco('UID_PRO', 'pro@x.com');            // colega aprovado da mesma equipe
+  const pend = () => banco('UID_PENDENTE', 'pendente@x.com');
+  const fora = () => banco('UID_OUTRO', 'outro@x.com');
+  const doc_ = (equipe, v = '[]') => ({ v, equipe });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      const db = ctx.firestore();
+      await setDoc(kv(db, 'eq_a3_rp_UID_ATLETA'), doc_('a3'));
+      await setDoc(kv(db, 'eq_a3_pl_UID_ATLETA'), doc_('a3'));
+      await setDoc(kv(db, 'eq_a3_perf_UID_PRO'), doc_('a3', '{}'));
+      await setDoc(kv(db, 'eq_a3_repet'), doc_('a3'));
+      await setDoc(kv(db, 'eq_a3_polim'), doc_('a3'));
+    });
+  });
+  test('T61a. atleta lê os próprios pares e polimento', async () => {
+    await assertSucceeds(getDoc(kv(at(), 'eq_a3_rp_UID_ATLETA')));
+    await assertSucceeds(getDoc(kv(at(), 'eq_a3_pl_UID_ATLETA')));
+  });
+  test('T61b. técnico da equipe lê pares, polimento e resumo do atleta', async () => {
+    await assertSucceeds(getDoc(kv(tec(), 'eq_a3_rp_UID_ATLETA')));
+    await assertSucceeds(getDoc(kv(tec(), 'eq_a3_pl_UID_ATLETA')));
+    await assertSucceeds(getDoc(kv(tec(), 'eq_a3_perf_UID_ATLETA')));
+  });
+  test('T61c. atleta continua lendo o próprio resumo', async () => {
+    await assertSucceeds(getDoc(kv(at(), 'eq_a3_perf_UID_ATLETA')));
+  });
+  test('T62a. colega aprovado da mesma equipe não lê resumo, pares nem polimento de outro', async () => {
+    await assertFails(getDoc(kv(pro(), 'eq_a3_perf_UID_ATLETA')));
+    await assertFails(getDoc(kv(pro(), 'eq_a3_rp_UID_ATLETA')));
+    await assertFails(getDoc(kv(pro(), 'eq_a3_pl_UID_ATLETA')));
+    await assertFails(getDoc(kv(at(), 'eq_a3_perf_UID_PRO')));
+  });
+  test('T62b. atleta de outra equipe, pendente e não autenticado não leem', async () => {
+    await assertFails(getDoc(kv(fora(), 'eq_a3_rp_UID_ATLETA')));
+    await assertFails(getDoc(kv(pend(), 'eq_a3_rp_UID_ATLETA')));
+    await assertFails(getDoc(kv(env.unauthenticatedContext().firestore(), 'eq_a3_rp_UID_ATLETA')));
+    await assertFails(getDoc(kv(env.unauthenticatedContext().firestore(), 'eq_a3_perf_UID_ATLETA')));
+  });
+  test('T62c. vínculo revogado: atleta que saiu da equipe perde a leitura', async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      await setDoc(kv(ctx.firestore(), 'u_atleta@x.com'), perfil({ uid: 'UID_ATLETA', email: 'atleta@x.com', equipe: 'a3', aprovado: false }));
+    });
+    await assertFails(getDoc(kv(at(), 'eq_a3_rp_UID_ATLETA')));
+  });
+  test('T63. atleta não grava pares nem polimento, nem o próprio, nem o de outro', async () => {
+    await assertFails(setDoc(kv(at(), 'eq_a3_rp_UID_ATLETA'), doc_('a3', '[{"t1":1}]')));
+    await assertFails(setDoc(kv(pro(), 'eq_a3_rp_UID_ATLETA'), doc_('a3', '[]')));
+    await assertFails(setDoc(kv(at(), 'eq_a3_pl_UID_PRO'), doc_('a3', '[]')));
+    await assertFails(setDoc(kv(fora(), 'eq_a3_rp_UID_ATLETA'), doc_('a3', '[]')));
+  });
+  test('T63b. técnico grava pares e polimento da própria equipe, não de outra', async () => {
+    await assertSucceeds(setDoc(kv(tec(), 'eq_a3_rp_UID_PRO'), doc_('a3', '[]')));
+    await assertSucceeds(updateDoc(kv(tec(), 'eq_a3_pl_UID_ATLETA'), { v: '[{"id":"x"}]' }));
+    await assertFails(setDoc(kv(tec(), 'eq_b_rp_UID_OUTRO'), doc_('b', '[]')));
+    await assertFails(updateDoc(kv(tec(), 'eq_a3_rp_UID_ATLETA'), { equipe: 'b' }));
+  });
+  test('T64. documentos coletivos antigos: só o técnico lê', async () => {
+    await assertFails(getDoc(kv(at(), 'eq_a3_repet')));
+    await assertFails(getDoc(kv(at(), 'eq_a3_polim')));
+    await assertSucceeds(getDoc(kv(tec(), 'eq_a3_repet')));
+  });
+  test('T64b. demais documentos da equipe continuam como antes', async () => {
+    await assertSucceeds(getDoc(kv(at(), 'eq_a3_tridx')));
+    await assertSucceeds(getDoc(kv(at(), 'eq_a3_tr_t1')));
+    await assertFails(getDoc(kv(fora(), 'eq_a3_tridx')));
+  });
+});

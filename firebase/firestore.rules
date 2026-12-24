@@ -330,6 +330,17 @@ service cloud.firestore {
       // se remover ao sair; um pendente nunca escreve a lista compartilhada.
       function usersDaMinhaEq() { return minhaEq() != null
         && chave == 'eq_' + minhaEq() + '_users'; }
+      // ⚠️ DOCUMENTOS INDIVIDUAIS DENTRO DA EQUIPE (P2.4, A01/A09). Ler um
+      // documento entrega o conteúdo inteiro: filtro no cliente não protege.
+      // O resumo de desempenho (_perf_), os pares de teste (_rp_) e o polimento
+      // (_pl_) de cada atleta são lidos só pelo próprio atleta e pelo técnico
+      // da equipe — nunca pelos colegas. Os documentos coletivos antigos
+      // (_polim, _repet) ficam só com o técnico até a migração esvaziá-los.
+      function ehIndividualEq() { return chave.matches('eq_[^_]+_(perf|rp|pl)_.+'); }
+      function ehSoTecnicoEq() { return chave.matches('eq_[^_]+_(polim|repet)'); }
+      function meuIndividualEq() { return minhaEq() != null
+        && ( chave == 'eq_' + minhaEq() + '_rp_' + meuUid()
+          || chave == 'eq_' + minhaEq() + '_pl_' + meuUid() ); }
 
       function naoMexeEm(campo) {
         return request.resource.data[campo] == resource.data[campo];
@@ -356,8 +367,13 @@ service cloud.firestore {
         || ( ehEqRaiz() && logado() )
         // lista de membros e meu próprio snapshot: mesmo pendente
         || ( ehEq() && logado() && ( (usersDaMinhaEq() && aprovado()) || meuPerf() ) )
+        // documentos individuais: o próprio atleta aprovado e o técnico da equipe
+        || ( ehIndividualEq() && ( tecnicoDe(resource.data.equipe)
+             || ( aprovado() && resource.data.equipe == minhaEq() && meuIndividualEq() ) ) )
+        || ( ehSoTecnicoEq() && tecnicoDe(resource.data.equipe) )
         // demais documentos da equipe: membro APROVADO dela, ou o dev
-        || ( ehEq() && ( ehDev() || ( aprovado() && resource.data.equipe == minhaEq() ) ) )
+        || ( ehEq() && !ehIndividualEq() && !ehSoTecnicoEq()
+             && ( ehDev() || ( aprovado() && resource.data.equipe == minhaEq() ) ) )
         || ( ehGarmin() && ehMeuGarmin() )
         || ( ehVinculo() && ehMeuVinculo() )
         || ( ehCatalogo() && logado() )
