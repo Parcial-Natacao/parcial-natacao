@@ -169,8 +169,8 @@ O que foi feito:
 ### Pendências conhecidas do P0
 - Item 1: o mapa completo função → consumidor ficou só neste registro e nos commits, sem documento próprio.
 - B4: as regras do Firestore precisam de teste em emulador ou ambiente local. A publicação de regras é do Bruno.
-- O horário do treino escrito não existe, então a conciliação depende da resposta do atleta. Se o técnico passar a informar a hora do treino, o app pode separar sozinho as sessões distantes.
-- Texto do alerta de overtraining no extrato: proposta acima, aguardando a decisão do Bruno.
+- ~~Horário do treino~~ **Resolvido (24/12, decisão do Bruno):** o técnico pode informar um horário opcional no lançamento. Com o horário do treino e o do relógio, até 1 h de diferença é a mesma sessão e mais de 2 h é outra; entre 1 h e 2 h, ou sem um dos horários, o atleta responde. A resposta do atleta vale acima do horário.
+- ~~Texto do alerta do extrato~~ **Resolvido (24/12, decisão do Bruno):** o alerta de dissociação ficou descritivo, sem citar overtraining: "vale conversar com o técnico antes de subir a carga e, se persistir, procurar avaliação profissional. O app mostra o padrão, não faz diagnóstico." O veto continua como estava.
 - T06 vai para o P2.3 e T13 vai para o P2.2.
 
 ### Próximo
