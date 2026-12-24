@@ -35,7 +35,9 @@ let AASERIES=[], AACONT=[];
    atleta pode corrigir no objetivo — e a tela diz qual das duas vale. */
 function aaExpDeduzida(pro){
   const l=(aaCfg(pro).provas||[]).filter(p=>p&&+p.dist>0);
-  if(!l.length)return{exp:'iniciante',n:0,max:0};
+  /* sem prova registrada nem declaração, a experiência é DESCONHECIDA, não
+     "estreante" (auditoria P0, T23): quem nunca registrou pode ter dez provas */
+  if(!l.length)return{exp:null,n:0,max:0};
   const max=Math.max(...l.map(p=>+p.dist));
   return{exp:(max>=5000||l.length>=5)?'experiente':'intermediario',n:l.length,max};
 }
@@ -45,7 +47,9 @@ function aaExp(pro){
 }
 const aaAberta=t=>/open.?water|águas|aguas/i.test(String(t||''));
 const aaCfg=pro=>(pro&&pro.aa)||{};
-const aaRoupa=x=>(x&&x.roupa)==='neo'?'neo':'pele';
+/* ⚠️ ROUPA DESCONHECIDA NÃO É "SEM NEOPRENE" (auditoria P0, T18). Só vale o
+   que foi marcado; o resto fica fora das contas que separam com e sem. */
+const aaRoupa=x=>{const r=x&&x.roupa; return r==='neo'?'neo':r==='pele'?'pele':null;};
 const aaMediana=l=>{const a=l.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);
   if(!a.length)return null; const m=a.length>>1; return a.length%2?a[m]:(a[m-1]+a[m])/2;};
 const aaDias=d=>difDias(d,hoje());
@@ -63,21 +67,41 @@ const aaPlausivel=r=>r>=55000&&r<=300000;
    No mar o relógio é a fonte primária (TREINOS-E-RELOGIO.md, princípio 6). O
    ritmo digitado no treino entra só nos dias SEM atividade do relógio: os dois
    no mesmo dia são o mesmo nado visto duas vezes. */
+/* ⚠️ SESSÕES DISTINTAS SOMAM (auditoria P0, item 3). Antes o ritmo digitado só
+   entrava nos dias SEM relógio, e dois nados reais no mesmo dia viravam um.
+   Agora: a reimportação do MESMO identificador é duplicata certa e não conta
+   de novo; o nado escrito e o do relógio que são a mesma sessão (mesmo dia,
+   distância e duração a até 10%) viram um registro, juntando os dados; na
+   dúvida (distância parecida, duração diferente) os dois ficam e o par é
+   marcado "a conferir" — nunca somado em dobro nem descartado em silêncio. */
+function aaMesmoNado(a,b){
+  if(!a||!b||a.data!==b.data||!(a.dist>0)||!(b.dist>0))return'nao';
+  if(Math.abs(a.dist-b.dist)/Math.max(a.dist,b.dist)>0.10)return'nao';
+  if(a.min>0&&b.min>0&&Math.abs(a.min-b.min)/Math.max(a.min,b.min)>0.10)return'duvida';
+  return'sim';
+}
 function aaNados(pro){
-  const out=[], comRelogio=new Set();
+  const out=[], chaves=new Set();
   for(const g of ((pro&&pro.garmin)||[]))for(const x0 of ((g&&g.ativs)||[])){
     const x=atividadeEfetiva(x0);
     if(!x||x.fora||!aaAberta(x.tipo)||!(x.dist>=200)||!(x.min>0))continue;
+    const chave=x0.k||x0.id||null;
+    if(chave){ if(chaves.has(chave))continue; chaves.add(chave); }   /* reimportação do mesmo nado */
     const ritmo=x.min*60000/(x.dist/100);
-    comRelogio.add(g.data);
     out.push({data:g.data,dist:x.dist,maior:x.dist,min:x.min,ritmo,fc:x.fc||null,roupa:aaRoupa(x),
-      fonte:'relógio',nome:x.nome||'',suspeito:!aaPlausivel(ritmo)});
+      fonte:'relógio',nome:x.nome||'',suspeito:!aaPlausivel(ritmo),chave});
   }
-  for(const t of (AATREINOS||[]))if(!comRelogio.has(t.data)){ comRelogio.add(t.data);
-    out.push({...t,fc:null,roupa:t.roupa==='neo'?'neo':'pele',fonte:'treino',nome:'',suspeito:!aaPlausivel(t.ritmo)}); }
+  for(const t of (AATREINOS||[])){
+    const n={...t,fc:null,roupa:aaRoupa(t),fonte:'treino',nome:'',suspeito:!aaPlausivel(t.ritmo)};
+    const igual=out.find(o=>o.fonte==='relógio'&&aaMesmoNado(o,n)==='sim');
+    if(igual){ if(!igual.roupa&&n.roupa)igual.roupa=n.roupa; igual.complemento='treino'; continue; }
+    const duvida=out.find(o=>o.fonte==='relógio'&&aaMesmoNado(o,n)==='duvida');
+    if(duvida){ duvida.conferir=true; n.conferir=true; }
+    out.push(n);
+  }
   /* espelho do técnico: a lista resumida que o app do atleta enviou, sem FC */
-  for(const s of (aaCfg(pro).sess||[]))if(!comRelogio.has(s.data)||s.fonte==='relógio')
-    if(!out.some(o=>o.data===s.data&&o.dist===s.dist))
+  for(const s of (aaCfg(pro).sess||[]))
+    if(!out.some(o=>aaMesmoNado(o,{...s,dist:s.dist})!=='nao'))
       out.push({...s,maior:s.maior||s.dist,fc:null,suspeito:!aaPlausivel(s.ritmo)});
   return out.sort((a,b)=>a.data.localeCompare(b.data));
 }
@@ -88,20 +112,15 @@ const aaBons=(pro,dias,min)=>aaNados(pro).filter(n=>!n.suspeito&&n.dist>=(min||0
    Tiros de treino dos últimos 90 dias primeiro; sem eles, as marcas — que não
    têm data, e a tela diz isso. As duas distâncias na MESMA piscina. */
 function aaCritico(pro,esf){
-  /* ⚠️ UMA CONTA SÓ. A CSS dos treinos (cssDeMarcas, no index.html) e este
-     ritmo crítico eram duas implementações da mesma ideia e podiam mostrar
-     números diferentes em telas vizinhas. Agora este usa aquela, exigindo o
-     PAR de distâncias — sem par não há comparação piscina × aberto. */
-  const par=l=>{const c=cssDeMarcas(l); return c&&c.tipo==='par'?c:null;};
-  const fora=['pernada','braçada','técnica'];
-  const tr=(esf||[]).filter(e=>e&&!e.broken&&e.estilo==='livre'&&!(e.tags||[]).some(t=>fora.includes(t))
-    &&aaDias(e.data)>=0&&aaDias(e.data)<90).map(e=>({dist:e.dist,tempo:e.tempo,pis:e.pis,data:e.data}));
-  let c=par(tr),fonte='treino';
-  if(!c){ fonte='marcas';
-    c=par(Object.entries((pro&&pro.pbs)||{}).map(([k,v])=>{const[d,e,p]=k.split(' ');return e==='livre'?{dist:+d,tempo:v,pis:p||'SC25'}:null;}).filter(Boolean)); }
-  if(!c)return null;
-  const[a,b]=c.usados;
-  return{ritmo:c.pace,pis:c.pis,d1:a.dist,d2:b.dist,t400:b.tempo,fonte,data:fonte==='treino'?(a.data>b.data?a.data:b.data):null};
+  /* ⚠️ UMA CSS SÓ (auditoria P0, item 6): o relatório lê o MESMO resultado do
+     cartão dos treinos e dos alvos (cssCache), em vez de escolher outro par
+     com outra janela. Enquanto o cálculo não chega, pede e volta sem valor. */
+  const id=(typeof _alvoId==='function')?_alvoId():null, c=id?cssCache(id):null;
+  if(!c){ if(id)pedirCSS(id); return null; }
+  const v=c.v; if(!v||v.tipo!=='par')return null;
+  const[a,b]=v.usados;
+  return{ritmo:v.pace,pis:v.pis,d1:a.dist,d2:b.dist,t400:b.tempo,
+    fonte:(a.fonte==='prova'&&b.fonte==='prova')?'provas':'treino',data:a.data>b.data?a.data:b.data};
 }
 /* ── RITMO SEM PAREDE ───────────────────────────────────────────────────────
    Nadando contínuo, a cada 100 m há 4 impulsões na piscina de 25 e 2 na de 50.
@@ -129,7 +148,8 @@ function aaSemParede(pro){
    Nada é projetado de um nado menor que um terço da prova. */
 function aaProjecao(pro){
   const cfg=aaCfg(pro), D=+cfg.dist; if(!D)return{motivo:'objetivo'};
-  const rp=aaRoupa(cfg), serve=n=>aaRoupa(n)===rp&&n.maior>=D/3;
+  const rp=aaRoupa(cfg); if(!rp)return{motivo:'roupa'};   /* roupa da prova não informada: não mistura curvas */
+  const serve=n=>aaRoupa(n)===rp&&n.maior>=D/3;
   const provas=(cfg.provas||[]).filter(p=>p.tempo&&p.dist&&aaDias(p.data)>=0&&aaDias(p.data)<365)
     .map(p=>({data:p.data,dist:p.dist,maior:p.dist,ritmo:p.tempo/(p.dist/100),roupa:p.roupa})).filter(serve);
   const treinos=aaBons(pro,120).filter(serve);
@@ -147,9 +167,10 @@ function aaPerda(pro,esf){
   const c=aaCritico(pro,esf), n=aaBons(pro,120,800).filter(x=>x.roupa==='pele');
   if(!c||n.length<3)return{c,n:n.length,pct:null};
   const pct=l=>(aaMediana(l.map(x=>x.ritmo))/c.ritmo-1)*100;
+  const h=Math.floor(n.length/2);
   return{c,n:n.length,ritmo:aaMediana(n.slice(-5).map(x=>x.ritmo)),pct:pct(n.slice(-5)),
-    antes:n.length>=6?pct(n.slice(0,Math.floor(n.length/2))):null,
-    depois:n.length>=6?pct(n.slice(-Math.floor(n.length/2))):null};
+    antes:n.length>=6?pct(n.slice(0,h)):null, depois:n.length>=6?pct(n.slice(-h)):null, nA:h, nD:h,
+    semRoupa:aaBons(pro,120,800).filter(x=>!x.roupa).length};
 }
 /* ── METROS POR BATIMENTO ───────────────────────────────────────────────────
    Distância ÷ (minutos × FC média). Sobe quando se anda mais com o mesmo
@@ -166,9 +187,22 @@ function aaMpb(pro){
    no mesmo dia NÃO se somam (podem ser o mesmo nado): vale o maior. */
 function aaVolume(pro){
   const ow={}; for(const n of aaBons(pro,120))ow[n.data]=(ow[n.data]||0)+n.dist;
-  const dias=new Set([...diasDaProntidao(pro&&pro.garmin),...Object.keys(ow)]), dia={};
+  const dias=new Set([...diasDaProntidao(pro&&pro.garmin),...Object.keys(ow)]), dia={}, conferir=new Set();
   for(const d of dias){ const m=metragemDoDia(d,((pro&&pro.garmin)||[]).find(g=>g&&g.data===d)||null);
-    const v=Math.max(m?m.cent*100:0,ow[d]||0); if(v>0)dia[d]=v; }
+    /* dia com treino escrito: soma os nados do relógio no aberto que NÃO são a
+       mesma sessão do treino (sessões distintas). Dia só com relógio: o total
+       do relógio já inclui o aberto, então vale o maior, como antes. */
+    let v;
+    const alvo=(typeof _alvoId==='function')?_alvoId():null;
+    const escritoAA=(S.tridx||[]).some(t=>t&&t.data===d&&(t.nivel==='Águas Abertas'||t.piscina==='AA')&&(!alvo||(t.para||[]).includes(alvo)));
+    const extra=aaBons(pro,120).filter(n=>n.data===d&&n.fonte==='relógio'&&!n.complemento).reduce((t,n)=>t+n.dist,0);
+    if(m&&m.fonte==='treino'&&extra&&escritoAA){
+      /* treino escrito de águas abertas + nado do relógio: podem ser a mesma
+         sessão. Não soma em dobro: vale o maior e o dia fica a conferir. */
+      v=Math.max(m.cent*100,ow[d]||0); conferir.add(d);
+    }else if(m&&m.fonte==='treino')v=m.cent*100+extra;
+    else v=Math.max(m?m.cent*100:0,ow[d]||0);
+    if(v>0)dia[d]=v; }
   const sem=[]; for(let s=7;s>=0;s--)sem.push({s,m:0,ow:0,dias:0});
   let maiorDia=0;
   for(const d in dia){ const k=aaDias(d); if(k<0)continue;
@@ -176,7 +210,8 @@ function aaVolume(pro){
     const w=sem[7-Math.floor(k/7)]; if(w){w.m+=dia[d];w.ow+=Math.min(ow[d]||0,dia[d]);w.dias++;} }
   const nados=aaBons(pro,120);
   return{sem,media4:sem.slice(-4).reduce((t,w)=>t+w.m,0)/4,ow4:sem.slice(-4).reduce((t,w)=>t+w.ow,0)/4,
-    maiorDia,maiorOw:nados.length?Math.max(...nados.map(n=>n.maior)):0,diasSem:sem.slice(-4).map(w=>w.dias)};
+    maiorDia,maiorOw:nados.length?Math.max(...nados.map(n=>n.maior)):0,diasSem:sem.slice(-4).map(w=>w.dias),
+    diasConferir:[...conferir].sort()};
 }
 /* ── TEMPO POR MODALIDADE (28 dias) ─────────────────────────────────────────
    Atividade adotada já virou sessão: conta a sessão. Na natação do mesmo dia,
@@ -199,8 +234,10 @@ function aaModalidades(pro){
 /* o maior nado sem parar: nado por tempo, contínuo de piscina, ou no aberto */
 function aaMaiorContinuo(pro,dias){
   dias=dias||90;
-  const l=(AACONT||[]).filter(c=>aaDias(c.data)>=0&&aaDias(c.data)<dias).map(c=>c.dist);
-  for(const n of aaBons(pro,dias))l.push(n.maior||n.dist);
+  /* só conta o que tem EVIDÊNCIA de continuidade: série marcada como contínua
+     / sem parar. Nado do relógio ou nado anotado no aberto pode ter pausas que
+     o app não vê, então não concede o marco (auditoria P0, T23). */
+  const l=(AACONT||[]).filter(c=>c.continuo&&aaDias(c.data)>=0&&aaDias(c.data)<dias).map(c=>c.dist);
   return l.length?Math.max(...l):0;
 }
 function aaSustentado(){
@@ -228,7 +265,7 @@ function aaMarcos(pro){
     {t:'Nadar pelo menos 2 dias por semana, 4 semanas seguidas',ok:v.diasSem.every(d=>d>=2),
       v:`${v.diasSem.filter(d=>d>=2).length} de 4 semanas`}];
   if(D){ l.push({t:`Somar ${aaKm(D)} num dia de treino`,ok:v.maiorDia>=D,v:v.maiorDia?`maior dia: ${aaKm(v.maiorDia)}`:'sem metragem registrada'});
-    { const mc=aaMaiorContinuo(pro,90); l.push({t:`Nadar ${aaKm(D)} sem parar`,ok:mc>=D,v:mc?`maior nado contínuo: ${aaKm(mc)}`:'nenhum nado contínuo registrado (ex.: 1x 35\' ou 1x800 contínuo)'}); }
+    { const mc=aaMaiorContinuo(pro,90); l.push({t:`Nadar ${aaKm(D)} sem parar`,ok:mc>=D,v:mc?`maior nado contínuo confirmado: ${aaKm(mc)}`:'nenhum nado marcado como contínuo (ex.: 1x800 contínuo, 1x 35\' sem parar)'}); }
     l.push({t:`Nadar ${aaKm(D)} em águas abertas`,ok:v.maiorOw>=D,v:v.maiorOw?`maior nado: ${aaKm(v.maiorOw)}`:'nenhum nado registrado'}); }
   if(neo){const q=n.filter(x=>x.roupa==='neo').length; l.push({t:'Testar o neoprene antes da prova',ok:q>0,v:q?`${q} nado(s)`:'marque o neoprene na atividade'});}
   const pr=cfg.pratica||{};
@@ -284,7 +321,8 @@ function aaCabecalho(pro){
       ${S.u.equipeNome?li('Equipe',esc(S.u.equipeNome)):''}
       ${li('Objetivo',aaNomeObjetivo(cfg)||'<span style="font-weight:400">não definido</span>')}
       ${cfg.data?li('Data da prova',`${cfg.nome?esc(cfg.nome)+' · ':''}${brData(cfg.data)}${k>0?` · faltam ${k} dia(s)`:k===0?' · é hoje':' · já passou'}`):''}
-      ${(e=>li('Experiência',AA_EXP[e.exp][1]+`<span style="font-weight:400"> · ${e.origem==='informada'?'informada pelo atleta':e.n?`deduzida de ${e.n} prova(s) registrada(s)`:'nenhuma prova registrada'}</span>`))(aaExp(pro))}
+      ${(e=>li('Experiência',e.exp?AA_EXP[e.exp][1]+`<span style="font-weight:400"> · ${e.origem==='informada'?'informada pelo atleta':`deduzida de ${e.n} prova(s) registrada(s)`}</span>`
+        :'<span style="font-weight:400">não informada · registre suas provas ou informe no objetivo</span>'))(aaExp(pro))}
       ${li('Base de dados',`${n.length} nado(s) em águas abertas · ${(cfg.provas||[]).length} prova(s)`)}
     </tbody></table>
     ${sus?`<div class="note warn" style="margin-top:10px">${sus} nado(s) com ritmo implausível ficaram fora das contas. Costuma ser GPS perdido: corrija a distância em Treinos, no dia do nado.</div>`:''}
@@ -302,7 +340,8 @@ function aaSintese(pro){
   else{tit='Falta nado em águas abertas';txt='Nenhum nado em águas abertas registrado nos últimos 120 dias. Sem ele não há projeção nem comparação com a piscina.';}
   return`<div class="card report-lead"><div><h2 style="margin:0 0 8px">${tit}</h2><p style="margin:0">${txt}</p></div></div>
   <div class="grid3" style="margin-top:10px">
-    ${aaKpi(p.low?`${aaTempo(p.low)}–${aaTempo(p.high)}`:'—',D?`projeção ${aaKm(D)}`:'projeção',!!p.low)}
+    ${POLITICA_REL.projecaoNumerica?aaKpi(p.low?`${aaTempo(p.low)}–${aaTempo(p.high)}`:'—',D?`projeção ${aaKm(D)}`:'projeção',!!p.low)
+      :aaKpi(D?aaKm(D):'—','distância da prova')}
     ${aaKpi(v.maiorOw?aaKm(v.maiorOw):'—','maior nado aberto')}
     ${aaKpi(v.media4?aaKm(Math.round(v.media4/100)*100):'—','por semana (4 sem.)')}</div>`;
 }
@@ -321,7 +360,8 @@ function aaCardMarcos(pro){
 }
 function aaCardRitmo(pro){
   const cfg=aaCfg(pro),p=aaProjecao(pro),D=+cfg.dist||0,neo=aaRoupa(cfg)==='neo'; let h='';
-  if(p.low)h=`<div class="t" style="font-size:26px;margin:4px 0">${aaTempo(p.low)} a ${aaTempo(p.high)}</div>
+  if(p.low&&!POLITICA_REL.projecaoNumerica)h=`<div class="small">${MOTIVO_SEM_PROJ}</div><div class="xs muted" style="margin-top:6px">Base que ela usaria: ${p.n} ${p.daProva?'prova(s) sua(s)':'nado(s) de treino'} de pelo menos ${aaKm(Math.ceil(D/300)*100)}.</div>`;
+  else if(p.low)h=`<div class="t" style="font-size:26px;margin:4px 0">${aaTempo(p.low)} a ${aaTempo(p.high)}</div>
     <div class="small">${aaKm(D)} · ritmo entre ${aaTempo(p.low/(D/100))} e ${aaRitmo(p.high/(D/100))}</div>
     <div class="xs muted" style="margin-top:6px">Calculada de ${p.n} ${p.daProva?'prova(s) sua(s)':'nado(s) de treino'} ${neo?'com':'sem'} neoprene.${p.daProva?'':' Treino costuma sair mais lento que prova.'}${info('Projeção em águas abertas',
       `Parte do que você já nadou no aberto e estica até a distância da prova. Usa os três nados mais recentes que tenham pelo menos um terço dela; se houver prova sua no último ano, só as provas contam.`
@@ -329,33 +369,35 @@ function aaCardRitmo(pro){
       +`<br><br>Correnteza, onda, temperatura e percurso fora da medida não entram na conta.`)}</div>`;
   else{
     const m={objetivo:'Defina a distância da prova para ver a projeção.',
+      roupa:'Informe no objetivo se a prova é com ou sem neoprene: o app não mistura nados com e sem.',
       semnado:'Sem nado em águas abertas nos últimos 120 dias, o app não projeta tempo de prova. '+AA_COMO,
       curto:`Nenhum nado ${neo?'com':'sem'} neoprene chegou a um terço da prova (${aaKm(Math.ceil(D/300)*100)}). Projetar de um nado menor seria chute.`}[p.motivo];
     h=`<div class="small">${m}</div>`;
   }
   const c=aaCritico(pro,ESF), n=aaBons(pro,120).slice(-8);
   { const cp=(AACONT||[]).filter(x=>!x.aberto&&x.min>=20&&aaDias(x.data)>=0&&aaDias(x.data)<90&&aaPlausivel(x.ritmo)).sort((a,b)=>a.ritmo-b.ritmo)[0];
-    if(!p.low&&D&&cp)h+=`<div class="note" style="margin-top:10px">Referência de piscina, nado contínuo: no seu nado de ${Math.round(cp.min)} min (${aaRitmo(cp.ritmo)}, ${brCurta(cp.data)}), ${aaKm(D)} sairiam em <b>${aaTempo(D/100*cp.ritmo)}</b> <b>na piscina</b>. No aberto, sem parede e com navegação, espere mais.</div>`; }
-  if(!p.low&&D&&c)h+=`<div class="note" style="margin-top:10px">Referência de piscina: no seu ritmo crítico, ${aaKm(D)} sairiam em <b>${aaTempo(D/100*c.ritmo)}</b>. No aberto, espere mais que isso. O quanto a mais depende de você, e só os seus nados vão mostrar.</div>`;
+    if((!p.low||!POLITICA_REL.projecaoNumerica)&&D&&cp)h+=`<div class="note" style="margin-top:10px">Referência de piscina, nado contínuo: no seu nado de ${Math.round(cp.min)} min (${aaRitmo(cp.ritmo)}, ${brCurta(cp.data)}), ${aaKm(D)} sairiam em <b>${aaTempo(D/100*cp.ritmo)}</b> <b>na piscina</b>. No aberto, sem parede e com navegação, espere mais.</div>`; }
+  if((!p.low||!POLITICA_REL.projecaoNumerica)&&D&&c)h+=`<div class="note" style="margin-top:10px">Referência de piscina: no seu ritmo crítico, ${aaKm(D)} sairiam em <b>${aaTempo(D/100*c.ritmo)}</b>. No aberto, espere mais que isso. O quanto a mais depende de você, e só os seus nados vão mostrar.</div>`;
   return`<div class="card" data-dom="prova"><div class="eyebrow">projeção para a prova</div>${h}</div>
   ${n.length?`<div class="card" data-dom="perf"><div class="eyebrow">últimos nados em águas abertas</div>
     <table style="margin-top:6px;width:100%"><thead><tr><th>data</th><th class="n">distância</th><th class="n">tempo</th><th class="n">ritmo /100 m</th></tr></thead><tbody>
-    ${[...n].reverse().map(x=>`<tr><td>${brCurta(x.data)}${x.nome?` <span class="xs muted">${esc(x.nome)}</span>`:''}${x.roupa==='neo'?' <span class="xs muted">neoprene</span>':''}</td><td class="n">${aaKm(x.dist)}</td><td class="n">${aaTempo(x.min*60000)}</td><td class="n"><b>${aaTempo(x.ritmo)}</b></td></tr>`).join('')}</tbody></table></div>`:''}`;
+    ${[...n].reverse().map(x=>`<tr><td>${brCurta(x.data)}${x.nome?` <span class="xs muted">${esc(x.nome)}</span>`:''}${x.roupa==='neo'?' <span class="xs muted">neoprene</span>':x.roupa?'':' <span class="xs muted">roupa não informada</span>'}</td><td class="n">${aaKm(x.dist)}</td><td class="n">${aaTempo(x.min*60000)}</td><td class="n"><b>${aaTempo(x.ritmo)}</b></td></tr>`).join('')}</tbody></table></div>`:''}`;
 }
 function aaCardPerda(pro){
   const x=aaPerda(pro,ESF),c=x.c,sp=aaSemParede(pro);
-  let h=c?`<div class="small">Ritmo crítico (CSS) na piscina de ${c.pis==='LC50'?50:25} m: <b>${aaRitmo(c.ritmo)}</b><span class="xs muted" style="display:block">${c.fonte==='treino'?`dos seus ${c.d1} e ${c.d2} livre de treino, até ${brData(c.data)}`:`das suas marcas de ${c.d1} e ${c.d2} livre, que podem ser antigas`}</span></div>`
-    :`<div class="small">Falta o ritmo crítico: nade um <b>200 e um 400 livre fortes</b>, na mesma piscina, e lance os tempos no treino.</div>`;
+  let h=c?`<div class="small">Ritmo crítico (CSS) na piscina de ${c.pis==='LC50'?50:25} m: <b>${aaRitmo(c.ritmo)}</b><span class="xs muted" style="display:block">dos seus ${c.d1} e ${c.d2} livre fortes (${c.fonte}), até ${brData(c.data)}</span></div>`
+      :`<div class="small">Falta a CSS: nade um <b>200 e um 400 livre fortes</b>, na mesma piscina e na mesma quinzena, e lance os tempos no treino.</div>`;
   if(x.pct!=null){
     h+=`<div class="small" style="margin-top:10px">Ritmo no aberto (mediana dos últimos ${Math.min(x.n,5)} nados): <b>${aaRitmo(x.ritmo)}</b></div>
       <div class="t" style="font-size:24px;margin:8px 0 2px">${x.pct>=0?'+':''}${aaNum(x.pct)}%</div>
-      <div class="xs muted">${x.pct>=0?'mais lento':'mais rápido'} no aberto que no ritmo crítico</div>`;
+      <div class="xs muted">diferença de ritmo para a CSS de piscina: ${x.pct>=0?'mais lento':'mais rápido'} no aberto${x.antes!=null?` · grupos de ${x.nA} e ${x.nD} nados`:''}</div>`;
     if(x.antes!=null){const d=x.depois-x.antes;
       h+=`<div class="note ${d<=-1.5?'ok':d>=1.5?'warn':''}" style="margin-top:10px">${Math.abs(d)<1.5?'A diferença está estável nos últimos 120 dias.'
         :d<0?`A diferença diminuiu ${aaNum(-d)} pontos nos últimos 120 dias: você está levando mais do ritmo da piscina para o aberto.`
         :`A diferença aumentou ${aaNum(d)} pontos nos últimos 120 dias. Pode ser nado mais leve, condição do mar ou navegação: vale conferir com o técnico.`}</div>`;}
-  }else if(c)h+=`<div class="small muted" style="margin-top:8px">Para comparar faltam nados de 800 m ou mais em águas abertas, sem neoprene: ${x.n} de 3 nos últimos 120 dias.</div>`;
-  if(sp)h+=`<div class="sep"></div><div class="small">Ritmo estimado sem paredes: <b>${aaRitmo(sp.ritmo)}</b><span class="xs muted" style="display:block">pelas suas marcas de ${sp.d} livre nas piscinas de 25 e 50 m (${aaTempo(sp.r25)} e ${aaTempo(sp.r50)} por 100 m)</span></div>`;
+  }else if(c)h+=`<div class="small muted" style="margin-top:8px">Para comparar faltam nados de 800 m ou mais em águas abertas, marcados como sem neoprene: ${x.n} de 3 nos últimos 120 dias.</div>`;
+  if(x.semRoupa)h+=`<div class="xs muted" style="margin-top:6px">${x.semRoupa} nado(s) sem a roupa informada ficaram fora. Marque com ou sem neoprene na atividade.</div>`;
+  if(sp&&false)h+=`<div class="sep"></div><div class="small">Ritmo estimado sem paredes: <b>${aaRitmo(sp.ritmo)}</b><span class="xs muted" style="display:block">pelas suas marcas de ${sp.d} livre nas piscinas de 25 e 50 m (${aaTempo(sp.r25)} e ${aaTempo(sp.r50)} por 100 m)</span></div>`;
   return`<div class="card" data-dom="perf"><div class="eyebrow">da piscina para o aberto${info('Da piscina para o aberto',
     `O <b>ritmo crítico</b> é o ritmo que você tende a sustentar por muito tempo na piscina, calculado dos seus 200 e 400 livre.`
     +`<br><br>A diferença para o aberto mistura a falta de paredes, a navegação, a água, o erro do GPS e o fato de treino ser mais leve que teste. Por isso <b>o valor sozinho não é nota</b>: olhe se ele diminui com o tempo.`
@@ -403,14 +445,35 @@ function aaCardModalidades(pro){
       .map(x=>`<tr><td>${x[0]}</td><td class="n"><b>${h(x[1])}</b></td><td class="n">${Math.round(x[1]/m.tot*100)}%</td></tr>`).join('')}</tbody></table>
     <div class="xs muted" style="margin-top:6px">Só entra sessão com duração registrada.</div></div>`;
 }
+/* ⚠️ NEOPRENE POR ORGANIZAÇÃO, CATEGORIA E EDIÇÃO (auditoria P0, T22). A tabela
+   abaixo é a da World Triathlon (regra 4.2), conferida para 2026. Elite e faixa
+   etária têm limites diferentes; outra organização, outra edição ou dado que
+   falta → "Confirmar com a organização". O plano do app não define categoria. */
+const AA_NEO_EDICAO=2026;
+function aaRegraNeoprene(cfg,idade){
+  const D=+cfg.dist||0, ano=cfg.data?+String(cfg.data).slice(0,4):null;
+  if(cfg.mod!=='triathlon'||cfg.ent!=='wt'||!cfg.cat)return{confirmar:true};
+  if(ano&&ano!==AA_NEO_EDICAO)return{confirmar:true,edicao:true};
+  if(cfg.cat==='elite'){ if(D>1500)return{confirmar:true}; return{proibido:20,obrigatorio:null,cat:'elite'}; }
+  const r=aaNeopreneTri(D,idade); return{proibido:r.proibido,obrigatorio:r.obrigatorio,cat:'faixa etária'};
+}
+function aaNeoprenePara(regra,temp){
+  if(regra.confirmar||!Number.isFinite(temp))return null;
+  if(temp>=regra.proibido)return'proibido';
+  if(regra.obrigatorio!=null&&temp<=regra.obrigatorio)return'obrigatório';
+  return regra.obrigatorio==null&&regra.cat==='elite'?'permitido (obrigatoriedade: confirmar)':'permitido';
+}
 function aaCardNeoprene(pro){
   const cfg=aaCfg(pro); if(!cfg.dist)return'';
-  const u=aaAlvoU(),r=aaNeopreneTri(+cfg.dist,u?anos(u):0),g=x=>aaNum(x,x%1?1:0)+' °C';
+  const u=aaAlvoU(),r=aaRegraNeoprene(cfg,u?anos(u):0),g=x=>aaNum(x,x%1?1:0)+' °C', temp=cfg.temp!=null&&cfg.temp!==''?+cfg.temp:null;
+  const dec=aaNeoprenePara(r,temp);
   return`<div class="card" data-dom="prova"><div class="eyebrow">neoprene na prova</div>
-    ${cfg.mod==='triathlon'?`<div class="small">Regra da World Triathlon para faixa etária em ${aaKm(cfg.dist)}: <b>proibido a partir de ${g(r.proibido)}</b> e obrigatório até ${g(r.obrigatorio)}.</div>
-      <div class="xs muted" style="margin-top:6px">Ironman e provas locais podem ter regra própria. Confira o regulamento.</div>`
-    :'<div class="small">Em maratonas aquáticas a permissão depende da temperatura da água e do regulamento. Confira o da sua prova.</div>'}
-    <div class="xs muted" style="margin-top:6px">O neoprene muda o ritmo, então o app não mistura nados com e sem. Marque o neoprene na atividade, em Treinos.</div></div>`;
+    ${r.confirmar?`<div class="small"><b>Confirmar com a organização.</b> ${r.edicao?`A tabela do app é a da edição ${AA_NEO_EDICAO}; a sua prova é de outra edição.`
+        :cfg.mod!=='triathlon'?'Em maratonas aquáticas a permissão depende da temperatura da água e do regulamento da prova.'
+        :'Informe no objetivo a organização (World Triathlon) e a categoria (faixa etária ou elite) para ver a regra.'}</div>`
+      :`<div class="small">World Triathlon, ${r.cat}, ${aaKm(cfg.dist)} (edição ${AA_NEO_EDICAO}): <b>proibido a partir de ${g(r.proibido)}</b>${r.obrigatorio!=null?` e obrigatório até ${g(r.obrigatorio)}`:''}.</div>
+        ${dec?`<div class="note" style="margin-top:8px">Com a água a ${g(temp)}: <b>${dec}</b>. A decisão final é da arbitragem no dia.</div>`:''}`}
+    <div class="xs muted" style="margin-top:6px">Ironman e provas locais podem ter regra própria. O neoprene muda o ritmo, então o app não mistura nados com e sem. Marque com ou sem neoprene na atividade, em Treinos.</div></div>`;
 }
 function aaCardProvas(pro){
   const l=[...(aaCfg(pro).provas||[])].sort((a,b)=>b.data.localeCompare(a.data)),eu=!S.laudoAtleta;
@@ -434,7 +497,8 @@ function telaRelatorioAA(){
     provas:['Provas','O seu histórico e a regra do neoprene.',()=>aaCardProvas(pro)+aaCardNeoprene(pro),'prova']};
   /* a ordem segue a pergunta de cada um: posso fazer, em quanto faço, onde melhoro */
   const ordem={iniciante:['marcos','volume','ritmo','sust','carga','provas'],
-    experiente:['ritmo','sust','volume','mpb','perda','provas','carga']}[exp]||['ritmo','sust','perda','volume','carga','mpb','provas'];
+    experiente:['ritmo','sust','volume','mpb','perda','provas','carga']}[exp]
+    ||(exp?['ritmo','sust','perda','volume','carga','mpb','provas']:['ritmo','sust','volume','marcos','perda','carga','provas']);
   return`${S.laudoAtleta?'<div class="row noprint" style="margin:16px 0 4px"><button class="sm ghost" onclick="voltarLaudo()">‹ Equipe</button></div>':''}
   ${relSeletor()}
   <div class="row noprint" style="margin:10px 0 0"><div class="grow"></div><button class="sm ghost" onclick="imprimirRelatorio('completo')">PDF</button>
@@ -460,9 +524,9 @@ async function aaGravar(fn,msg){
 }
 let AAF={};
 function abrirAaObjetivo(){ const c=aaCfg(S.pro);
-  AAF={mod:c.mod||'triathlon',dist:c.dist||null,exp:(c.expManual&&c.exp)||'auto',roupa:aaRoupa(c),nome:c.nome||'',data:c.data||'',outra:false};
+  AAF={mod:c.mod||'triathlon',dist:c.dist||null,exp:(c.expManual&&c.exp)||'auto',roupa:aaRoupa(c),ent:c.ent||null,cat:c.cat||null,temp:c.temp!=null?c.temp:'',nome:c.nome||'',data:c.data||'',outra:false};
   AAF.outra=!!AAF.dist&&!AA_DIST[AAF.mod].some(x=>x[0]===+AAF.dist); desenharAaObjetivo(); }
-function aaEscolher(k,v){ AAF.nome=val('aaNome');AAF.data=val('aaData'); if(document.getElementById('aaOutra'))AAF.dist=+soDig(val('aaOutra'))||null;
+function aaEscolher(k,v){ AAF.nome=val('aaNome');AAF.data=val('aaData'); if(document.getElementById('aaTemp'))AAF.temp=val('aaTemp'); if(document.getElementById('aaOutra'))AAF.dist=+soDig(val('aaOutra'))||null;
   if(k==='dist'){AAF.outra=v==='outra';AAF.dist=AAF.outra?null:+v;}
   else{ if(k==='mod'&&v!==AAF.mod){AAF.dist=null;AAF.outra=false;} AAF[k]=v; }
   desenharAaObjetivo(); }
@@ -475,6 +539,9 @@ function desenharAaObjetivo(){
     <div class="field"><label>Experiência em provas de águas abertas</label><div class="opt">${b('exp','auto','Deduzir pelas provas registradas',AAF.exp==='auto')}${Object.keys(AA_EXP).map(k=>b('exp',k,AA_EXP[k][0],AAF.exp===k)).join('')}</div>
       <div class="xs muted" style="margin-top:4px">Deduzindo, o app olha as provas que você registrar em <b>Provas</b>: nenhuma, estreante; uma de 5 km ou mais, ou cinco provas, experiente.</div></div>
     <div class="field"><label>Vai nadar</label><div class="opt">${b('roupa','pele','Sem neoprene',AAF.roupa==='pele')}${b('roupa','neo','Com neoprene',AAF.roupa==='neo')}</div></div>
+    ${AAF.mod==='triathlon'?`<div class="field"><label>Organização</label><div class="opt">${b('ent','wt','World Triathlon',AAF.ent==='wt')}${b('ent','outra','Outra / não sei',AAF.ent==='outra')}</div></div>
+    <div class="field"><label>Categoria</label><div class="opt">${b('cat','fe','Faixa etária',AAF.cat==='fe')}${b('cat','elite','Elite',AAF.cat==='elite')}</div></div>`:''}
+    <div class="field"><label>Temperatura da água prevista <span class="xs muted">°C, opcional</span></label><input id="aaTemp" inputmode="decimal" value="${esc(String(AAF.temp??''))}"></div>
     <div class="grid2"><div class="field"><label>Nome da prova <span class="xs muted">opcional</span></label><input id="aaNome" maxlength="60" value="${esc(AAF.nome)}"></div>
       <div class="field"><label>Data <span class="xs muted">opcional</span></label><input id="aaData" type="date" value="${esc(AAF.data)}"></div></div>
     <button class="primary full" onclick="salvarAaObjetivo()">Salvar</button><button class="ghost full" style="margin-top:8px" onclick="fecharSheet()">Cancelar</button>`);
@@ -483,7 +550,9 @@ async function salvarAaObjetivo(){
   const d=document.getElementById('aaOutra')?+soDig(val('aaOutra')):+AAF.dist;
   if(!(d>=200&&d<=50000))return toast('Escolha a distância da natação (200 m a 50 km)');
   const manual=AAF.exp&&AAF.exp!=='auto';
-  const novo={mod:AAF.mod,dist:d,exp:manual?AAF.exp:null,expManual:!!manual,roupa:AAF.roupa,nome:val('aaNome').slice(0,60),data:val('aaData')||null};
+  const tp=String(val('aaTemp')||'').replace(',','.'), temp=tp&&isFinite(+tp)?+tp:null;
+  const novo={mod:AAF.mod,dist:d,exp:manual?AAF.exp:null,expManual:!!manual,roupa:AAF.roupa,nome:val('aaNome').slice(0,60),data:val('aaData')||null,
+    ent:AAF.mod==='triathlon'?AAF.ent:null,cat:AAF.mod==='triathlon'?(AAF.cat==='fe'?'fe':AAF.cat):null,temp};
   if(await aaGravar(c=>Object.assign(c,novo),'Objetivo salvo')){fecharSheet();render();}
 }
 async function marcarAaPratica(k,on){ await aaGravar(c=>{c.pratica=c.pratica||{}; if(on)c.pratica[k]=true; else delete c.pratica[k];}); render(); }
@@ -525,7 +594,7 @@ function aaParaTecnico(pro){
 function textoRelatorioAA(pro){
   const c=aaCfg(pro),p=aaProjecao(pro),v=aaVolume(pro),x=aaPerda(pro,ESF),l=[`*Relatório de águas abertas — ${nomeLaudo()}*`,brData(hoje()),''];
   if(c.dist)l.push(`Objetivo: ${aaNomeObjetivo(c)}${c.data?` em ${brData(c.data)}`:''}`);
-  if(p.low)l.push(`Projeção: ${aaTempo(p.low)} a ${aaTempo(p.high)}`);
+  if(p.low&&POLITICA_REL.projecaoNumerica)l.push(`Projeção: ${aaTempo(p.low)} a ${aaTempo(p.high)}`);
   if(v.media4)l.push(`Volume: ${aaKm(Math.round(v.media4/100)*100)} por semana (4 semanas)`);
   if(v.maiorOw)l.push(`Maior nado em águas abertas: ${aaKm(v.maiorOw)}`);
   if(x.pct!=null)l.push(`Aberto × ritmo crítico de piscina: ${x.pct>=0?'+':''}${aaNum(x.pct)}%`);
