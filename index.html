@@ -11801,6 +11801,7 @@ teste('revisão P0','B · atleta fictício com marcadores: resumo, Enviar, texto
     a.ok(txt&&!proibido.test(txt),'texto de Enviar limpo');
     const aa=textoRelatorioAA(pro); a.ok(!proibido.test(aa),'texto de águas abertas limpo');
     const ia=JSON.stringify(dadosParaLaudo(motorPerformance(pro,[],[],[])));
+    a.ok(!/"VFC"|"Sono"|"FC repouso"|"Peso"|"Massa magra"/.test(ia),'linha de base da IA sem saúde');
     a.ok(!/MARCADOR_|31\.37|66\.66|777\.7/.test(ia),'entrada da IA sem exame, composição ou observação clínica');
     a.ok(S.pro.exames.length===1&&S.pro.bioimp.length===1&&S.pro.seco[0].obs,'os dados do próprio atleta continuam com ele');
   } finally { enviar=bkE; ESF=null; }
@@ -11868,6 +11869,51 @@ teste('revisão P0','T22 · temperatura prevista é cenário preliminar, não de
   _atleta({aa:{mod:'triathlon',dist:1500,ent:'wt',cat:'fe',temp:21,data:'2026-11-01',roupa:'pele'}});
   const h=aaCardNeoprene(S.pro); a.ok(/Cenário preliminar/.test(h)&&/Não é decisão oficial/.test(h),'cenário preliminar');
   _atleta({aa:{mod:'triathlon',dist:1500,temp:21,roupa:'pele'}}); a.ok(/Confirmar com a organização/.test(aaCardNeoprene(S.pro)),'sem organização: confirmar');
+});
+/* ── P2.1 · REFERÊNCIAS INDIVIDUAIS (T35–T42) ────────────────────────────── */
+teste('P2.1 · referências','T35 · D em 05/02/2026: recente de 29/01 a 04/02, anterior de 01/01 a 28/01, sem dia comum',a=>{
+  const J=janelasRef('2026-02-05');
+  a.eq(`${J.recente.ini}..${J.recente.fim}`,'2026-01-29..2026-02-04','recente'); a.eq(`${J.anterior.ini}..${J.anterior.fim}`,'2026-01-01..2026-01-28','anterior');
+  a.ok(J.anterior.fim<J.recente.ini,'nenhum dia comum'); a.ok(!naJanela('2026-02-05',J.recente),'o dia de hoje fica à parte');
+});
+teste('P2.1 · referências','T36 · FC anterior 50/52 alternados por 28 dias e 53 nos 7 recentes: média 51, DP √(28/27), +2 bpm, z ≈ 1,964',a=>{
+  const D='2026-02-05', pts=[];
+  for(let k=8;k<=35;k++)pts.push({data:maisDias(D,-k),v:k%2?50:52,proto:'repouso'});
+  for(let k=1;k<=7;k++)pts.push({data:maisDias(D,-k),v:53,proto:'repouso'});
+  const c=contrasteDiario(pts,D,'fc');
+  a.quase(c.mediaAnt,51,1e-9,'média 51'); a.quase(c.sd,Math.sqrt(28/27),1e-9,'DP amostral'); a.quase(c.dif,2,1e-9,'+2 bpm'); a.quase(c.z,1.964,0.001,'z ≈ 1,964');
+});
+teste('P2.1 · referências','T37 · 4 de 7 ou 19 de 28 dias: valores e cobertura, sem contraste; 5 e 20 dias: contraste',a=>{
+  const D='2026-02-05', mk=(nr,na)=>{const p=[]; for(let k=1;k<=nr;k++)p.push({data:maisDias(D,-k),v:50,proto:'x'}); for(let k=8;k<8+na;k++)p.push({data:maisDias(D,-k),v:k%2?49:51,proto:'x'}); return p;};
+  let c=contrasteDiario(mk(4,28),D,'fc'); a.ok(!c.suficiente&&c.cobertura.rec===4&&c.mediaRec===50&&c.z===undefined,'4 de 7: sem contraste, com valor');
+  c=contrasteDiario(mk(7,19),D,'fc'); a.ok(!c.suficiente&&c.cobertura.ant===19,'19 de 28: sem contraste');
+  c=contrasteDiario(mk(5,20),D,'fc'); a.ok(c.suficiente&&c.z!=null,'5 e 20: contraste');
+});
+teste('P2.1 · referências','T38 · só o RMSSD bruto recebe ln(50); protocolos e dispositivos não se misturam',a=>{
+  a.quase(transformarSaude(50,'rmssd'),Math.log(50),1e-12,'RMSSD em ms: ln'); a.eq(transformarSaude(50,'indice'),50,'índice proprietário: sem log');
+  a.eq(transformarSaude(Math.log(50),'log'),Math.log(50),'valor já em log: sem log de novo'); a.eq(transformarSaude(50,'desconhecida'),50,'métrica desconhecida: sem log');
+  const D='2026-02-05', p=[{data:maisDias(D,-1),v:60,proto:'noite'},{data:maisDias(D,-2),v:30,proto:'semana'}];
+  const c=contrasteDiario(p,D,'rmssd'); a.ok(c.misturado&&c.cobertura.rec===1&&Math.round(c.mediaRec)===60,'só o protocolo mais recente entra');
+  a.ok(!baselinesResumo({garmin:[{data:hoje(),hrv:40,hrvF:'semana'}]},[]).some(r=>r.nome==='VFC'),'média semanal não entra na série diária');
+});
+teste('P2.1 · referências','T39 · dez tomadas de 30 s no dia A e uma de 32 s no dia B: 31 s, 11 tomadas, 2 dias',a=>{
+  const t=[...Array(10)].map(()=>({data:'2026-01-10',sessao:'s1',v:30000})).concat([{data:'2026-01-11',sessao:'s2',v:32000}]);
+  const r=refTempos(t); a.eq(r.mediana,31000,'31 s'); a.eq(r.nTomadas,11,'11 tomadas'); a.eq(r.nDias,2,'2 dias');
+  a.eq(contrasteTempos(t,'2026-01-12').tendencia,false,'menos de 2 dias numa janela: sem tendência');
+});
+teste('P2.1 · referências','T40 · diferenças −100, 0 e +100 ms: viés 0, DP 100 ms, erro típico ≈ 70,71 ms',a=>{
+  const e=erroTipico([-100,0,100]); a.eq(e.media,0,'viés 0'); a.quase(e.sd,100,1e-9,'DP 100'); a.quase(e.te,70.71,0.01,'erro típico');
+  a.eq(erroTipico([50]).te,null,'um par só: sem erro típico');
+});
+teste('P2.1 · referências','T41 · teste de 60 s e prova de 59 s sem polimento declarado: −1,67%, polimento desconhecido',a=>{
+  a.quase(transferenciaPct(59000,60000),-1.6667,0.0001,'−1,67%');
+  a.eq(polimentoDeclarado({},'2026-01-10'),null,'sem declaração: desconhecido');
+  a.ok(polimentoDeclarado({polimentos:[{competicaoData:'2026-01-10',declaradoPor:'técnico',dias:10}]},'2026-01-10'),'declarado pela equipe: aparece');
+});
+teste('P2.1 · referências','T42 · quartis de 10, 20, 30 e 40 s: Q1 17,5, mediana 25, Q3 32,5; sem p90 com n=4',a=>{
+  const v=[10000,20000,30000,40000]; a.eq(quantil(v,0.25),17500,'Q1'); a.eq(mediana(v),25000,'mediana'); a.eq(quantil(v,0.75),32500,'Q3');
+  const r=resumoJanela(v); a.eq(r.p90,null,'sem p90 com n=4'); a.eq(resumoJanela([1]).q1,null,'sem dispersão com n=1');
+  a.ok(resumoJanela([...Array(10)].map((_,i)=>i)).p90!=null,'p90 com n=10');
 });
 /* ── P1 · ANÁLISE DE PROVA POR TRECHOS (T25–T34) ──────────────────────────── */
 const _anP=(id,data,oficial,linhas,extra)=>({id,tipo:'piscina',chave:'c'+id,piscina:'LC50',estilo:'peito',dist:100,data,oficialMs:oficial,
@@ -22738,7 +22784,7 @@ async function coletarEsforcos(opts){
            piscina de 25m (uma virada) era comparado com prova de 50m longa
            (nenhuma virada) como se fossem a mesma coisa -- e a virada e parte
            grande do tempo num sprint. */
-        out.push({data:t.data,pis:t.piscina==='LC50'?'LC50':'SC25',dist:i.dist,estilo:i.estilo,tags:i.tags,tempo:x,p1,forte:i.forte,vol:i.vol})});
+        out.push({data:t.data,tid:t.id||null,pis:t.piscina==='LC50'?'LC50':'SC25',dist:i.dist,estilo:i.estilo,tags:i.tags,tempo:x,p1,forte:i.forte,vol:i.vol})});
     }
     }catch(e){ falhas.push(meta.id); try{console.warn('[consolidação] treino',meta.id,e)}catch(_){} }
   }
@@ -23552,7 +23598,9 @@ function dadosParaLaudo(motor){
     speedDropPct:motor.speedDrop,
     composicao:POLITICA_REL.gorduraNoRadar?motor.composicao:null,
     cargaTotal28d:motor.cargaTotal,
-    baselines:(motor.baselines||[]).map(b=>({indicador:b.nome,agora:+b.atual.toFixed(b.dec),desvioPct:+b.desvio.toFixed(0)})),
+    /* só a velocidade vai para a IA: VFC, FC, sono e peso são Saúde (revisão do P0, B) */
+    baselines:(motor.baselines||[]).filter(b=>b.tipo==='tempo'&&b.rec&&b.rec.n).map(b=>({indicador:b.nome,medianaRecente:+b.rec.mediana.toFixed(1),
+      medianaAnterior:b.ant.n?+b.ant.mediana.toFixed(1):null,diasRecente:b.rec.n,diasAnterior:b.ant.n,tendencia:b.tendencia})),
     predicoes:(POLITICA_REL.projecaoNumerica?(motor.predicoes||[]):[]).map(p=>({prova:p.prova,faixa:fmt(p.low)+'–'+fmt(p.high),central:fmt(p.central),pb:fmt(p.pb),deltaLowPct:p.deltaLowPct,deltaHighPct:p.deltaHighPct,referencia:p.referencia,qualidadeDados:p.qual,calibradoPor:p.calN})),
     fingerprint:(motor.fingerprint||[]).filter(d=>d.score!=null).map(d=>({eixo:d.eixo,score:d.score})),
     mudancas28d:(motor.mudancas&&motor.mudancas.movers||[]).map(x=>({indicador:x.nome,deltaPct:+x.dPct.toFixed(0)})),
@@ -24164,6 +24212,83 @@ function cardCorrelacoes(pro,comPct){
   html+=`</div>`;
   return html;
 }
+/* ══ P2.1 · REFERÊNCIAS INDIVIDUAIS (auditoria, 24/12/2026) ════════════════
+   Como este atleta está em relação ao PRÓPRIO histórico, em condições
+   comparáveis. Janelas e mínimos são decisões iniciais de software
+   (versão REF_VER), configuráveis, sem valor clínico.
+   · D = início do dia local de emissão. Recente [D−7, D), anterior
+     [D−35, D−7), dias civis, sem dia comum. O dado de hoje aparece à parte.
+   · Saúde (VFC, FC de repouso, sono): uma medida por dia, por protocolo e
+     fonte, sem misturar dispositivos. Contraste automático só com 5 de 7 e
+     20 de 28 dias; abaixo disso, valores e cobertura, sem tendência. Média,
+     DP amostral (n−1) e diferença recente − referência. RMSSD em ms,
+     identificado, entra em ln antes de agregar; índice proprietário, métrica
+     desconhecida ou valor já transformado não.
+   · Tempos: mediana por sessão, depois por dia; os dias pesam igual. Menos de
+     2 dias numa janela: só as observações. Quartis por interpolação linear em
+     (n−1)p; dispersão só com n ≥ 2 e p90 só com n ≥ 10.
+   · Transferência = 100 × (prova ÷ teste − 1); negativo é prova mais rápida.
+     Polimento só se declarado pela equipe: sem declaração, desconhecido.
+   · Repetibilidade: erro típico preliminar = DP das diferenças ÷ √2, com 2
+     pares ou mais, sem corte automático. */
+const REF_VER='ref-v1', REF_MIN_REC=5, REF_MIN_ANT=20;
+function janelasRef(D){ D=D||hoje(); return{D,recente:{ini:maisDias(D,-7),fim:maisDias(D,-1)},anterior:{ini:maisDias(D,-35),fim:maisDias(D,-8)}}; }
+const naJanela=(d,j)=>!!d&&d>=j.ini&&d<=j.fim;
+function quantil(arr,p){
+  const a=(arr||[]).filter(Number.isFinite).slice().sort((x,y)=>x-y), n=a.length; if(!n)return null;
+  const i=(n-1)*p, lo=Math.floor(i); return lo+1<n?a[lo]+(a[lo+1]-a[lo])*(i-lo):a[lo];
+}
+const mediana=arr=>quantil(arr,0.5);
+const mediaDe=arr=>arr.length?arr.reduce((t,x)=>t+x,0)/arr.length:null;
+function dpAmostral(arr){ const n=arr.length; if(n<2)return null; const m=mediaDe(arr); return Math.sqrt(arr.reduce((t,x)=>t+(x-m)*(x-m),0)/(n-1)); }
+/* só o RMSSD bruto em ms vai para o log (T38) */
+function transformarSaude(v,metrica){ return(metrica==='rmssd'&&v>0)?Math.log(v):v; }
+function contrasteDiario(pts,D,metrica){
+  const J=janelasRef(D), ok=(pts||[]).filter(p=>p&&p.data&&Number.isFinite(p.v));
+  /* um protocolo só: o do registro mais recente; os outros não se misturam */
+  const chave=p=>p.proto||'—', rec_=ok.slice().sort((a,b)=>b.data.localeCompare(a.data))[0];
+  const proto=rec_?chave(rec_):null, mesmo=ok.filter(p=>chave(p)===proto), misturado=mesmo.length<ok.length;
+  const porDia={}; for(const p of mesmo)porDia[p.data]=p.v;   /* uma medida por dia */
+  const dias=Object.keys(porDia), hojeV=porDia[J.D]!=null?porDia[J.D]:null;
+  const R=dias.filter(d=>naJanela(d,J.recente)).map(d=>transformarSaude(porDia[d],metrica));
+  const A=dias.filter(d=>naJanela(d,J.anterior)).map(d=>transformarSaude(porDia[d],metrica));
+  const volta=x=>x==null?null:(metrica==='rmssd'?Math.exp(x):x);
+  const o={versao:REF_VER,janelas:J,proto,misturado,metrica,hoje:hojeV,cobertura:{rec:R.length,ant:A.length},
+    mediaRec:volta(mediaDe(R)),mediaAnt:volta(mediaDe(A)),suficiente:R.length>=REF_MIN_REC&&A.length>=REF_MIN_ANT};
+  if(!o.suficiente)return o;
+  const mR=mediaDe(R), mA=mediaDe(A), sd=dpAmostral(A), dif=mR-mA;
+  return{...o,dif,sd,z:sd>0?dif/sd:null,difPct:metrica==='rmssd'?(Math.exp(dif)-1)*100:(mA?dif/mA*100:null),
+    faixa:sd>0?[volta(mA-sd),volta(mA+sd)]:null,status:sd>0?(dif>sd?'acima':dif<-sd?'abaixo':'dentro'):'sem_dispersao'};
+}
+/* tomadas → mediana por sessão → mediana por dia (T39) */
+function refTempos(tomadas){
+  const ses={};
+  for(const x of (tomadas||[]))if(x&&x.data&&Number.isFinite(x.v))(ses[x.data+'|'+(x.sessao||'')]=ses[x.data+'|'+(x.sessao||'')]||[]).push(x.v);
+  const porDia={};
+  for(const [k,vs] of Object.entries(ses)){ const d=k.split('|')[0]; (porDia[d]=porDia[d]||[]).push(mediana(vs)); }
+  const dias=Object.entries(porDia).map(([data,ms])=>({data,v:mediana(ms)})).sort((a,b)=>a.data.localeCompare(b.data));
+  return{dias,nTomadas:(tomadas||[]).filter(x=>x&&x.data&&Number.isFinite(x.v)).length,nSessoes:Object.keys(ses).length,nDias:dias.length,mediana:mediana(dias.map(x=>x.v))};
+}
+function resumoJanela(vals){
+  const n=vals.length;
+  return{n,mediana:mediana(vals),q1:n>=2?quantil(vals,0.25):null,q3:n>=2?quantil(vals,0.75):null,p90:n>=10?quantil(vals,0.9):null};
+}
+function contrasteTempos(tomadas,D){
+  const J=janelasRef(D), r=refTempos(tomadas);
+  const R=r.dias.filter(x=>naJanela(x.data,J.recente)).map(x=>x.v), A=r.dias.filter(x=>naJanela(x.data,J.anterior)).map(x=>x.v);
+  const rec=resumoJanela(R), ant=resumoJanela(A), tendencia=rec.n>=2&&ant.n>=2;
+  return{versao:REF_VER,janelas:J,rec,ant,tendencia,dif:tendencia?rec.mediana-ant.mediana:null,nTomadas:r.nTomadas,nSessoes:r.nSessoes,nDias:r.nDias};
+}
+function erroTipico(difs){
+  const d=(difs||[]).filter(Number.isFinite); if(d.length<2)return{n:d.length,te:null};
+  const sd=dpAmostral(d); return{n:d.length,media:mediaDe(d),sd,te:sd/Math.SQRT2};
+}
+const transferenciaPct=(provaMs,testeMs)=>(provaMs>0&&testeMs>0)?100*(provaMs/testeMs-1):null;
+/* polimento: só o que a equipe declarou, ligado à competição */
+function polimentoDeclarado(pro,dataProva){
+  const l=((pro&&pro.polimentos)||[]).filter(p=>p&&p.competicaoData===dataProva&&p.declaradoPor);
+  return l[0]||null;
+}
 /* ── BASELINE INDIVIDUAL MÓVEL ──────────────────────────────────────────────
    Compara o valor recente de cada variável com a linha de base do atleta. */
 function baselineSerie(pts,janela,recentes){
@@ -24253,53 +24378,66 @@ function cardFrescor(pro,comPct){
   </div>`;
 }
 function baselinesResumo(pro,comPct){
-  const gar=pro.garmin||[], bio=(pro.bioimp||[]).filter(b=>!bioSuspeita(b));
-  const spec=[
-    ['VFC','ms',1, gar.filter(x=>x.hrv!=null).map(x=>({data:x.data,v:x.hrv})),1],
-    ['FC repouso','bpm',-1, gar.filter(x=>x.fc!=null).map(x=>({data:x.data,v:x.fc})),1],
-    ['Sono','h',1, gar.filter(x=>x.sono!=null).map(x=>({data:x.data,v:x.sono})),1],
+  const gar=pro.garmin||[], bio=(pro.bioimp||[]).filter(b=>!bioSuspeita(b)), D=hoje(), out=[];
+  /* VFC: a medida da noite do relógio é RMSSD em ms; a média semanal é outro
+     protocolo e não entra na série diária */
+  const vfc=gar.filter(x=>x.hrv!=null&&x.hrvF!=='semana').map(x=>({data:x.data,v:x.hrv,proto:(x.hrvF||'desconhecido')}));
+  const metVfc=vfc.length&&vfc.every(p=>p.proto==='noite')?'rmssd':'desconhecida';
+  for(const [nome,un,sinal,pts,dec,met] of [
+    ['VFC','ms',1,vfc,0,metVfc],
+    ['FC repouso','bpm',-1,gar.filter(x=>x.fc!=null).map(x=>({data:x.data,v:x.fc,proto:'repouso'})),0,'fc'],
+    ['Sono','h',1,gar.filter(x=>x.sono!=null).map(x=>({data:x.data,v:x.sono,proto:'noite'})),1,'sono']]){
+    if(!pts.length)continue;
+    out.push({tipo:'saude',nome,un,sinal,dec,...contrasteDiario(pts,D,met)});
+  }
+  for(const [nome,un,sinal,pts,dec] of [
     ['Peso','kg',0, bio.filter(b=>b.peso!=null).map(b=>({data:b.data,v:b.peso})),1],
-    ['Massa magra','kg',1, bio.filter(b=>b.peso!=null&&b.gordura!=null).map(b=>({data:b.data,v:+(b.peso*(1-b.gordura/100)).toFixed(1)})),1],
-    /* P4 — "%PB" sozinho é ambíguo: pode ser lido como razão de TEMPO. O nome
-       diz agora a grandeza, e o rodapé do cartão traz a fórmula. */
-    ['Velocidade (%PB)','%',1, (comPct||[]).map(e=>({data:e.data,v:e.pct})),0]
-  ];
-  /* ⚠️ "atual" É MÉDIA DOS ÚLTIMOS k REGISTROS, NÃO O DE HOJE — e agora a tela
-     diz isso. A VFC aparecia 45.3 aqui e 37 no índice de recuperação, no mesmo
-     PDF: 45.3 era a média de 37, 47 e 52. E o k de 5 da velocidade se perdeu
-     quando o nome virou "Velocidade (%PB)" — a comparação era com '%PB'. */
-  return spec.map(([nome,un,sinal,pts,dec])=>{const k=/%PB/.test(nome)?5:3, bl=baselineSerie(pts,28,k);
-    return bl?{nome,un,sinal,dec,k,atual:bl.atual,base:bl.base,lo:bl.lo,hi:bl.hi,
-      status:bl.status,desvio:bl.desvio,n:bl.n,ultimo:bl.ultimo}:null}).filter(Boolean);
+    ['Massa magra','kg',1, bio.filter(b=>b.peso!=null&&b.gordura!=null).map(b=>({data:b.data,v:+(b.peso*(1-b.gordura/100)).toFixed(1)})),1]]){
+    const bl=baselineSerie(pts,28,3);
+    if(bl)out.push({tipo:'esparsa',nome,un,sinal,dec,k:3,atual:bl.atual,base:bl.base,lo:bl.lo,hi:bl.hi,status:bl.status,desvio:bl.desvio,n:bl.n,ultimo:bl.ultimo});
+  }
+  if((comPct||[]).length)out.push({tipo:'tempo',nome:'Velocidade (% da velocidade do PB)',un:'%',sinal:1,dec:1,
+    ...contrasteTempos(comPct.map(e=>({data:e.data,sessao:e.tid||'',v:e.pct})),D)});
+  return out;
 }
 function cardBaseline(pro,comPct){
   const rs=baselinesResumo(pro,comPct); if(!rs.length)return'';
-  const num=(v,r)=>v.toFixed(r.dec)+(r.un==='%'?'%':' '+r.un);
+  const num=(v,r)=>v==null?'—':v.toFixed(r.dec).replace('.',',')+(r.un==='%'?'%':' '+r.un);
+  const bd=(d)=>brCurta(d);
+  const linha=(r,valor,tag,cor,det)=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)">
+      <div class="row" style="align-items:baseline;gap:8px"><b class="grow">${r.nome}</b>
+        <span class="t" style="font-size:19px;font-weight:800">${valor}</span>
+        ${tag?`<span class="tag o" style="${cor?`background:${cor};border-color:${cor};color:var(--sobre-acento)`:''}">${tag}</span>`:''}</div>
+      <div class="xs muted" style="margin-top:3px">${det}</div></div>`;
   const blocos=rs.map(r=>{
-    const d=r.desvio;
-    /* O status é POSICIONAL (dentro ou fora da sua faixa habitual); a cor é
-       SEMÂNTICA (fora da faixa para que lado?). FC de repouso acima da faixa é
-       ruim; VFC acima da faixa é bom; peso é neutro, depende do objetivo. */
+    if(r.tipo==='saude'){
+      const J=r.janelas, cob=`${r.cobertura.rec} de 7 e ${r.cobertura.ant} de 28 dias com medida`;
+      const hj=r.hoje!=null?` · hoje (à parte): <b class="t">${num(r.hoje,r)}</b>`:'';
+      const mist=r.misturado?' · medidas de outro protocolo ou fonte ficaram fora':'';
+      if(!r.suficiente)return linha(r,num(r.mediaRec,r),'SEM CONTRASTE',null,
+        `últimos 7 dias (${bd(J.recente.ini)}–${bd(J.recente.fim)}) contra os 28 anteriores (${bd(J.anterior.ini)}–${bd(J.anterior.fim)}): ${cob}. O contraste automático pede 5 de 7 e 20 de 28${hj}${mist}.`);
+      const fav=r.sinal===0||r.status==='dentro'||r.status==='sem_dispersao'?null:(r.sinal>0?r.status==='acima':r.status==='abaixo');
+      const cor=fav==null?null:(fav?'var(--ok)':'var(--clock)');
+      const tag={acima:'ACIMA',abaixo:'ABAIXO',dentro:'NA FAIXA',sem_dispersao:'SEM FAIXA'}[r.status];
+      const d=r.difPct;
+      return linha(r,num(r.mediaRec,r),tag,cor,
+        `média dos 7 dias · referência dos 28 anteriores <b class="t">${num(r.mediaAnt,r)}</b>${r.faixa?` · faixa habitual <b class="t">${num(r.faixa[0],r)}–${num(r.faixa[1],r)}</b>`:''}`
+        +`${d!=null?` · diferença <b class="t">${d>=0?'+':''}${d.toFixed(0)}%</b>`:''} · ${cob}${r.metrica==='rmssd'?' · RMSSD agregado em escala logarítmica':''}${hj}${mist}`);
+    }
+    if(r.tipo==='tempo'){
+      const f=x=>x.n?`mediana <b class="t">${num(x.mediana,r)}</b>${x.q1!=null?` (metade entre ${num(x.q1,r)} e ${num(x.q3,r)})`:''}${x.p90!=null?` · p90 ${num(x.p90,r)}`:''} em ${x.n} dia(s)`:'sem dias';
+      return linha(r,r.rec.n?num(r.rec.mediana,r):'—',r.tendencia?(r.dif>0?'MAIS RÁPIDO':r.dif<0?'MAIS LENTO':'IGUAL'):'SEM TENDÊNCIA',null,
+        `últimos 7 dias: ${f(r.rec)} · 28 anteriores: ${f(r.ant)} · ${r.nTomadas} tomada(s), ${r.nSessoes} sessão(ões)${r.tendencia?'':' · tendência só com 2 dias ou mais em cada janela'}`);
+    }
     const fora=r.status==='acima'||r.status==='abaixo';
-    const fav=r.sinal===0?null:(r.sinal>0?r.status==='acima':r.status==='abaixo');
-    const cor=!fora?'var(--ink-2)':(fav==null?'var(--ink-2)':(fav?'var(--ok)':'var(--clock)'));
-    const rot=r.status==='sem_dispersao'?'SEM FAIXA':!fora?'NORMAL':(r.status==='acima'?'ACIMA':'ABAIXO');
-    return`<div style="padding:10px 0;border-bottom:1px solid var(--line)">
-      <div class="row" style="align-items:baseline;gap:8px">
-        <b class="grow">${r.nome}</b>
-        <span class="t" style="font-size:19px;font-weight:800">${num(r.atual,r)}</span>
-        <span class="tag ${!fora?'o':(fav?'w':'r')}" style="${!fora?'':`background:${cor};border-color:${cor};color:var(--sobre-acento)`}">${rot}</span>
-      </div>
-      <div class="xs muted" style="margin-top:3px">
-        média dos últimos ${Math.min(r.k||3,r.n||r.k||3)} registros · base 28d <b class="t">${num(r.base,r)}</b> · ${r.lo!=null?`faixa habitual <b class="t">${r.lo.toFixed(r.dec)}–${num(r.hi,r)}</b>`:'sem dispersão na base: sem faixa'}
-        · variação <b class="t" style="color:${cor}">${d>=0?'+':''}${d.toFixed(0)}%</b>
-        <span style="opacity:.75">(${r.n} medida(s))</span></div>
-    </div>`;}).join('');
+    return linha(r,num(r.atual,r),r.status==='sem_dispersao'?'SEM FAIXA':!fora?'NA FAIXA':(r.status==='acima'?'ACIMA':'ABAIXO'),null,
+      `média dos últimos ${Math.min(r.k||3,r.n||3)} registros · base 28d <b class="t">${num(r.base,r)}</b>${r.lo!=null?` · faixa habitual <b class="t">${num(r.lo,r)}–${num(r.hi,r)}</b>`:''} (${r.n} medida(s))`);
+  }).join('');
   return`<div class="card" data-dom="corpo" id="c-baseline"><div class="eyebrow">seu estado atual${info('Seu estado atual',
-      `Cada indicador contra a <b>sua</b> linha de base de 28 dias — não contra tabela de referência.`
-      +`<br><br><b>Faixa habitual</b> = média ± 1 desvio dos seus últimos 28 dias; <b>NORMAL</b> é estar dentro dela. Sem isso, "−1%" não dizia nada: num indicador que oscila 8% ao dia é ruído, num que oscila 1% é muito.`
-      +`<br><br>A cor segue a direção de cada métrica — FC de repouso acima da faixa é desfavorável, VFC acima é favorável, peso é neutro.`
-      +`<br><br><b>Velocidade (%PB)</b> = melhor tempo ÷ tempo do tiro × 100, na mesma prova e piscina: <b>mais rápido dá percentual maior</b>. Não é a razão de tempos, que andaria ao contrário.`)}</div>
+      `Cada indicador contra o <b>seu</b> histórico, não contra tabela de referência.`
+      +`<br><br><b>Saúde (VFC, FC de repouso, sono):</b> média dos últimos 7 dias completos contra os 28 anteriores, sem dia em comum. Só há contraste com medida em 5 dos 7 e 20 dos 28 dias. A faixa habitual é a média ± 1 desvio dos 28 dias. Não é nota de aptidão.`
+      +`<br><br><b>Velocidade:</b> mediana por sessão, depois por dia; cada dia pesa igual. % da velocidade do PB = melhor tempo ÷ tempo do tiro × 100: mais rápido dá percentual maior.`
+      +`<br><br>Janelas e mínimos são escolhas da versão ${REF_VER} do app, não limites clínicos.`)}</div>
     ${blocos}
   </div>`;
 }
@@ -25016,6 +25154,7 @@ function cardTransferencia(pro,motor,comPct,brk){
     : est.chave==='sinal'
     ? `<b>Evidência insuficiente — uma observação.</b> Nesta prova você competiu <b>${sinal(t.mediana)}</b> em relação ao seu melhor tiro das 6 semanas anteriores. Um ponto não define a sua conversão.`
     : `<b>Você compete ${sinal(t.mediana)}</b> em relação ao seu melhor tiro das 6 semanas anteriores (mediana de ${t.n} prova(s) comparável(is); metade entre ${sinal(t.p25)} e ${sinal(t.p75)}).${est.forte?' Com esta amostra já dá para usar como referência.':' '+est.rotulo+' — ainda sensível a uma prova atípica.'}`;
+  const polTxt=`<div class="xs muted" style="margin-top:6px">Transferência = 100 × (prova ÷ treino − 1); negativo é prova mais rápida. Não se mistura com % da velocidade do PB nem com erro de previsão. Polimento: ${t.itens.some(x=>polimentoDeclarado(pro,x.data))?'declarado pela equipe em parte das provas, mostrado só como descrição':'não declarado pela equipe, então desconhecido'}; o app não credita nem desconta nada por ele.</div>`;
   const linhas=t.itens.slice(0,8).map(x=>`<tr><td class="small">${brCurta(x.data)}${x.qualidade!=='direta'?`<div class="xs muted">${x.qualidade}</div>`:''}</td>
     <td class="n">${fmt(x.treino,true)}${x.pisTiro&&x.pisTiro!==ref.pis?`<div class="xs muted">${x.pisTiro}</div>`:''}</td><td class="n">${fmt(x.prova,true)}</td>
     <td class="n" style="color:${x.pct<=0?'var(--ok)':(x.pct>3?'var(--clock)':'var(--ink-2)')}">${sinal(x.pct)}</td></tr>`).join('');
@@ -25070,6 +25209,7 @@ function cardTransferencia(pro,motor,comPct,brk){
     <div class="small" style="margin-top:8px">${leitura}</div>
     <table style="margin-top:10px"><thead><tr><th>prova</th><th class="n">melhor tiro</th><th class="n">competição</th><th class="n">conversão</th></tr></thead>
       <tbody>${linhas}</tbody></table>
+    ${polTxt}
     ${cmp}
     ${t.nOutraPiscina&&!t.soOutraPiscina?`<div class="note" style="margin-top:8px"><b>${t.nOutraPiscina} prova(s) fora da mediana</b> — tiro de referência de outra piscina. Continuam listadas acima, marcadas.${info('Provas fora da mediana',
       `O único tiro de referência delas é de piscina diferente da prova, e piscina curta tem uma virada que a longa não tem.`
@@ -25790,7 +25930,7 @@ function transferenciaProva(pro,comPct,d,e,pis,janela){
         pisTiro:[...new Set(antes.filter(x=>x.tempo===m).map(x=>x.pis||'?'))][0]||null};break}
     }
     if(!achou){semBase.push(r.data);continue}   /* prova anterior aos tiros registrados */
-    const pct=((r.tempo-achou.melhor)/achou.melhor)*100;
+    const pct=transferenciaPct(r.tempo,achou.melhor);
     if(Math.abs(pct)>25)continue;                 /* prova anulada / tempo digitado errado */
     itens.push({data:r.data,comp:r.comp||null,treino:achou.melhor,prova:r.tempo,
       nTiros:achou.n,qualidade:achou.q,pisTiro:achou.pisTiro,pct:+pct.toFixed(2)});

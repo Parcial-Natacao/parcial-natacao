@@ -239,5 +239,41 @@ Também há um teste da referência escolhida (vale acima da automática). Sem r
 - Medley: os trechos de cada estilo e as transições são registrados como tipos de trecho. Não há métrica própria por estilo.
 - A referência só pode ser escolhida pelo atleta. O técnico vê a análise, mas não edita, porque a tela do técnico é só leitura.
 
+## P2.1 · Referências individuais (24/12/2026)
+
+### O que foi feito
+- Funções reutilizáveis, versão `ref-v1`: `janelasRef`, `contrasteDiario`, `transformarSaude`, `refTempos`, `contrasteTempos`, `quantil`, `mediana`, `dpAmostral`, `resumoJanela`, `erroTipico`, `transferenciaPct` e `polimentoDeclarado`.
+- **Janelas:** recente [D−7, D) e anterior [D−35, D−7), em dias civis. O dado de hoje aparece à parte.
+- **Saúde (VFC, FC de repouso, sono):**
+  - uma medida por dia e um protocolo só (o do registro mais recente); o resto fica fora e é avisado;
+  - contraste só com 5 de 7 e 20 de 28 dias; média, DP amostral e diferença;
+  - a VFC da noite do relógio é tratada como RMSSD e agregada em ln; a média semanal do relógio não entra na série diária.
+- **Velocidade:** mediana por sessão, depois por dia. Tendência só com 2 dias ou mais em cada janela. Quartis por interpolação, p90 só com 10 dias ou mais.
+- **Cartão "Seu estado atual":** reescrito com essas regras. Mostra a cobertura, e diz quando não há contraste. Peso e massa magra (dados esparsos) continuam com a regra antiga.
+- **Treino → prova:** uma fórmula só, `transferenciaPct`. O cartão explica a fórmula e diz que o polimento é desconhecido quando a equipe não o declarou; o app não credita nem desconta nada por ele.
+- **Privacidade (achado nesta etapa):** a linha de base mandada à IA levava VFC, FC, sono e peso. Agora leva só a velocidade, e o teste B confere isso.
+
+### Testes T35–T42
+Todos passam. A suíte tem 560 casos, todos passando.
+
+| Teste | Resultado |
+|---|---|
+| T35 | Recente 29/01–04/02 e anterior 01/01–28/01, sem dia comum. |
+| T36 | Média 51, DP √(28/27), +2 bpm, z ≈ 1,964. |
+| T37 | 4 de 7 e 19 de 28 ficam sem contraste; 5 e 20 têm contraste. |
+| T38 | Só o RMSSD recebe ln. Protocolos não se misturam. A média semanal fica fora. |
+| T39 | 31 s, 11 tomadas, 2 dias. |
+| T40 | Viés 0, DP 100 ms, erro típico 70,71 ms. |
+| T41 | −1,67%, polimento desconhecido. |
+| T42 | Q1 17,5, mediana 25, Q3 32,5; sem p90 com n = 4. |
+
+### Efeito visível
+Quem tem menos de 20 dias de relógio nos 28 dias anteriores, ou menos de 5 nos últimos 7, passa a ver "SEM CONTRASTE" com os valores e a cobertura. Antes via "NORMAL", "ACIMA" ou "ABAIXO" com 3 registros.
+
+### Pendências (decisão do Bruno)
+- **Polimento:** a função lê `pro.polimentos`, mas não há tela para a equipe declarar o polimento.
+- **Repetibilidade:** a função do erro típico existe, mas não há tela para registrar pares de testes padronizados.
+- **Teste para a transferência:** "o último teste elegível" depende do protocolo de teste do P2.3. Até lá, a transferência continua usando o melhor tiro das 6 semanas.
+
 ### Próximo
-P2.1 (referências individuais), depois do merge do P1.
+P2.2 (registro automático e avaliação das previsões), depois do merge do P2.1.
