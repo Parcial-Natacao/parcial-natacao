@@ -270,9 +270,17 @@ Todos passam. A suíte tem 560 casos, todos passando.
 ### Efeito visível
 Quem tem menos de 20 dias de relógio nos 28 dias anteriores, ou menos de 5 nos últimos 7, passa a ver "SEM CONTRASTE" com os valores e a cobertura. Antes via "NORMAL", "ACIMA" ou "ABAIXO" com 3 registros.
 
-### Pendências (decisão do Bruno)
-- **Polimento:** a função lê `pro.polimentos`, mas não há tela para a equipe declarar o polimento.
-- **Repetibilidade:** a função do erro típico existe, mas não há tela para registrar pares de testes padronizados.
+### Telas da equipe (decisão do Bruno, 24/12)
+- Na tela Equipe, o técnico tem o bloco **"Polimento e repetibilidade"**.
+- **Polimentos declarados:** competição (da lista ou digitada), início e fim, volume e intensidade realizados, cobertura e atletas (todos ou escolhidos). Gravado em `eq_<equipe>_polim`.
+- **Pares de teste:** atleta, protocolo, data e tempo dos dois testes, e a confirmação de condições estáveis (obrigatória). Gravado em `eq_<equipe>_repet`.
+- As regras do Firestore já cobrem esses dois documentos: o técnico grava e os atletas aprovados da equipe leem. Nenhuma regra mudou.
+- No relatório, o atleta e o técnico veem o cartão "Repetibilidade e polimento declarados pela equipe" (nível 3):
+  - por protocolo: número de pares, diferença média e erro típico preliminar (com um par só, não há erro típico);
+  - os polimentos declarados, só como descrição.
+- Na tabela treino → prova, a prova com polimento declarado mostra o período ao lado. O app não credita nem desconta nada por ele.
+- Ao sair da conta, esses dados saem da memória.
+- Teste automático das telas; teste manual na demonstração do técnico: 1 polimento e 2 pares gravados, e o cartão mostra erro típico de 0,20 s. A suíte tem 561 casos, todos passando.
 - **Teste para a transferência:** "o último teste elegível" depende do protocolo de teste do P2.3. Até lá, a transferência continua usando o melhor tiro das 6 semanas.
 
 ### Próximo

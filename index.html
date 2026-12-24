@@ -2400,7 +2400,7 @@ async function sair(){
   /* ⚠️ TROCA DE CONTA NÃO LEVA DADO DE OUTRA PESSOA (revisão do P0, ponto B):
      sem isto, Saúde, consolidação dos treinos e CSS do usuário anterior
      ficavam na memória até a próxima conta carregar as dela. */
-  _limparLaudo(); S.pro=null; S._css={}; S._proBak=undefined;
+  _limparLaudo(); S.pro=null; S._css={}; S._proBak=undefined; S._polim=[]; S._repet=[];
   ESF=null; ESF_ERRO=null; SESSOES=[]; SESSOES_COB=[]; VOLDIA={};
   try{ AATREINOS=[]; AASERIES=[]; AACONT=[]; }catch(_){}
   S.u=null;S.vista='entrada';S.perfilEscolhido=null;S.treino=null;S.comp=null;S.pilha=[];fecharSheet();render();
@@ -2524,6 +2524,7 @@ async function carregarDados(){
     }).catch(()=>{});
   if(!ehGestor())try{ render(); }catch(_){}   /* o atleta já vê o dia dele; o resto chega em seguida */
   S.cidx=await DB.get(kCIdx(eq))||[];
+  carregarPolimRepet(eq).catch(()=>{});
   /* de-duplica o índice de competições por id (recuperações/fusões antigas podiam repetir) */
   {const vis=new Set(),lim=[]; for(const c of S.cidx){ if(c&&c.id&&!vis.has(c.id)){vis.add(c.id);lim.push(c);} }
    if(lim.length!==S.cidx.length){ S.cidx=lim; try{await DB.set(kCIdx(eq),lim);}catch(_){}} }
@@ -6706,6 +6707,7 @@ function telaElenco(){
   ${blocoLogoEquipe()}
   ${cardPrivacidadeTreinos()}
   ${blocoResumosEquipe()}
+  ${blocoPolimentoRepet()}
   ${S.erroPendentes?'<div class="note warn"><b>Não consegui carregar os pedidos pendentes.</b> Atualize a tela; se continuar, confira se as regras do Firestore publicadas são as mais recentes.</div>':''}
   ${pend.length?`<div class="blk"><h3>Aguardando aprovação</h3><div class="ln"></div><span class="xs muted">${pend.length}</span></div>
     <div class="card tight">${pend.map(a=>`<div class="lst">
@@ -11909,6 +11911,21 @@ teste('P2.1 · referências','T41 · teste de 60 s e prova de 59 s sem polimento
   a.quase(transferenciaPct(59000,60000),-1.6667,0.0001,'−1,67%');
   a.eq(polimentoDeclarado({},'2026-01-10'),null,'sem declaração: desconhecido');
   a.ok(polimentoDeclarado({polimentos:[{competicaoData:'2026-01-10',declaradoPor:'técnico',dias:10}]},'2026-01-10'),'declarado pela equipe: aparece');
+});
+teste('P2.1 · referências','telas da equipe: polimento declarado e pares de teste chegam ao relatório do atleta',async a=>{
+  const bk=[S._polim,S._repet,S.elenco];
+  try{
+    _atleta(); S.u.perfil='pro'; S.elenco=[{id:'A1',nome:'Atleta Fictício'}];
+    S._polim=[{id:'p',competicaoData:'2026-12-13',competicaoNome:'Copa',ini:'2026-12-01',fim:'2026-12-12',volume:'−40%',intensidade:'ritmo de prova',cobertura:'parcial',atletas:'todos',declaradoPor:'técnico'}];
+    S._repet=[{id:'1',atletaId:'A1',protocolo:'200 livre SC25',t1:140000,t2:139900},{id:'2',atletaId:'A1',protocolo:'200 livre SC25',t1:140000,t2:140000},
+      {id:'3',atletaId:'A1',protocolo:'200 livre SC25',t1:140000,t2:140100},{id:'4',atletaId:'OUTRO',protocolo:'200 livre SC25',t1:1,t2:2}];
+    a.ok(polimentoDeclarado(S.pro,'2026-12-13'),'polimento da equipe vale para o atleta');
+    a.eq(polimentoDeclarado(S.pro,'2026-11-01'),null,'outra competição: desconhecido');
+    const r=repetibilidadeResumo('A1'); a.eq(r.length,1,'um protocolo'); a.eq(r[0].n,3,'três pares do atleta, sem os de outro'); a.quase(r[0].te,70.71,0.01,'erro típico');
+    const h=cardRepetibilidade(); a.ok(/erro típico preliminar/.test(h)&&/0,07 s/.test(h)&&/Copa/.test(h),'cartão mostra os dois');
+    S._repet=[S._repet[0]]; a.ok(/com um par só não há erro típico/.test(cardRepetibilidade()),'um par: sem erro típico');
+    a.ok(kPolim('t')==='eq_t_polim'&&kRepet('t')==='eq_t_repet','documentos internos da equipe');
+  } finally { [S._polim,S._repet,S.elenco]=bk; }
 });
 teste('P2.1 · referências','T42 · quartis de 10, 20, 30 e 40 s: Q1 17,5, mediana 25, Q3 32,5; sem p90 com n=4',a=>{
   const v=[10000,20000,30000,40000]; a.eq(quantil(v,0.25),17500,'Q1'); a.eq(mediana(v),25000,'mediana'); a.eq(quantil(v,0.75),32500,'Q3');
@@ -24286,8 +24303,139 @@ function erroTipico(difs){
 const transferenciaPct=(provaMs,testeMs)=>(provaMs>0&&testeMs>0)?100*(provaMs/testeMs-1):null;
 /* polimento: só o que a equipe declarou, ligado à competição */
 function polimentoDeclarado(pro,dataProva){
-  const l=((pro&&pro.polimentos)||[]).filter(p=>p&&p.competicaoData===dataProva&&p.declaradoPor);
+  const doc=(typeof polimDoAtleta==='function'&&S.u)?polimDoAtleta(_alvoId()):[];
+  const l=[...((pro&&pro.polimentos)||[]),...doc].filter(p=>p&&p.competicaoData===dataProva&&p.declaradoPor);
   return l[0]||null;
+}
+/* ══ P2.1 · POLIMENTO DECLARADO E PARES DE REPETIBILIDADE (24/12/2026) ══════
+   Os dois são declarados pela EQUIPE, na tela Equipe, e moram em documentos
+   internos da equipe (eq_<slug>_polim e eq_<slug>_repet): o técnico grava e os
+   atletas aprovados da equipe leem, pelas regras que já existem. O app nunca
+   deduz polimento nem credita melhora a ele: mostra o ciclo declarado, de
+   forma descritiva, ao lado da prova vinculada. A repetibilidade só aparece
+   com 2 pares ou mais, como erro típico PRELIMINAR, sem corte automático. */
+const kPolim=eq=>`eq_${eq}_polim`;
+const kRepet=eq=>`eq_${eq}_repet`;
+async function carregarPolimRepet(eq){
+  if(!eq)return;
+  try{ S._polim=(await DB.get(kPolim(eq)))||[]; }catch(_){ S._polim=[]; }
+  try{ S._repet=(await DB.get(kRepet(eq)))||[]; }catch(_){ S._repet=[]; }
+}
+const polimDoAtleta=id=>((S._polim||[]).filter(p=>p&&(p.atletas==='todos'||(p.atletas||[]).includes(id))));
+const repetDoAtleta=id=>((S._repet||[]).filter(p=>p&&p.atletaId===id));
+function blocoPolimentoRepet(){
+  if(!ehGestor())return'';
+  const np=(S._polim||[]).length, nr=(S._repet||[]).length;
+  return acc('eq_polrep','Polimento e repetibilidade',`${np} polimento(s) declarado(s) · ${nr} par(es) de teste`,`
+    <p class="xs muted" style="margin:0 0 8px">O relatório só fala de polimento quando a equipe declara aqui, e só calcula o erro de medida com pares de testes repetidos em condições estáveis.</p>
+    <button class="ghost full" onclick="abrirPolimentos()">Polimentos declarados</button>
+    <button class="ghost full" style="margin-top:8px" onclick="abrirRepet()">Pares de teste (repetibilidade)</button>`);
+}
+/* ── polimento ── */
+function abrirPolimentos(){
+  const l=[...(S._polim||[])].sort((a,b)=>(b.competicaoData||'').localeCompare(a.competicaoData||''));
+  const nomeAt=id=>{const a=S.elenco.find(x=>x.id===id); return a?a.nome:'atleta';};
+  sheet(`<h2>Polimentos declarados</h2>
+    <div class="small muted">Período, volume e intensidade realizados, ligados a uma competição. O relatório mostra isso como descrição, sem atribuir a melhora ao polimento.</div>
+    ${l.length?l.map(p=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><div class="row"><div class="grow"><b>${esc(p.competicaoNome||'Competição')}</b> · ${brData(p.competicaoData)}
+      <div class="xs muted">${brData(p.ini)} a ${brData(p.fim)} · volume: ${esc(p.volume||'—')} · intensidade: ${esc(p.intensidade||'—')} · cobertura: ${esc(p.cobertura||'—')}
+      · ${p.atletas==='todos'?'todos os atletas':(p.atletas||[]).map(nomeAt).map(esc).join(', ')}</div></div>
+      <button class="sm ghost" onclick="apagarPolimento('${p.id}')" aria-label="Apagar">✕</button></div></div>`).join('')
+      :'<div class="small muted" style="margin-top:8px">Nenhum polimento declarado.</div>'}
+    <button class="primary full" style="margin-top:12px" onclick="formPolimento()">+ Declarar polimento</button>
+    <button class="ghost full" style="margin-top:8px" onclick="fecharSheet();render()">Fechar</button>`);
+}
+function formPolimento(){
+  const comps=[...(S.cidx||[])].filter(c=>c&&c.data).sort((a,b)=>b.data.localeCompare(a.data)).slice(0,30);
+  const ats=S.elenco.filter(a=>a.ativo!==false&&a.aprovado!==false).sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt-BR'));
+  sheet(`<h2>Declarar polimento</h2>
+    <div class="field"><label>Competição</label><select id="plComp"><option value="">outra (digitar abaixo)</option>
+      ${comps.map(c=>`<option value="${esc(c.id)}">${esc(c.nome||'Competição')} · ${brData(c.data)}</option>`).join('')}</select></div>
+    <div class="grid2"><div class="field"><label>Nome (se outra)</label><input id="plNome"></div>
+      <div class="field"><label>Data da competição (se outra)</label><input type="date" id="plData"></div></div>
+    <div class="grid2"><div class="field"><label>Início do polimento</label><input type="date" id="plIni"></div>
+      <div class="field"><label>Fim do polimento</label><input type="date" id="plFim"></div></div>
+    <div class="field"><label>Volume realizado</label><input id="plVol" placeholder="ex.: −40% em relação às 3 semanas anteriores"></div>
+    <div class="field"><label>Intensidade realizada</label><input id="plInt" placeholder="ex.: ritmo de prova mantido, 2 sessões por semana"></div>
+    <div class="field"><label>Cobertura</label><select id="plCob"><option value="todos os treinos registrados">todos os treinos registrados</option><option value="parcial">parcial</option><option value="não registrada">não registrada</option></select></div>
+    <div class="field"><label>Atletas</label><label class="small" style="display:block"><input type="checkbox" id="plTodos" checked> todos da equipe</label>
+      <div style="max-height:180px;overflow:auto">${ats.map(a=>`<label class="small" style="display:block"><input type="checkbox" class="plAt" value="${a.id}"> ${esc(a.nome)}</label>`).join('')}</div></div>
+    <button class="primary full" style="margin-top:10px" onclick="salvarPolimento()">Salvar</button>
+    <button class="ghost full" style="margin-top:8px" onclick="abrirPolimentos()">Voltar</button>`);
+}
+async function salvarPolimento(){
+  const cid=val('plComp'), c=(S.cidx||[]).find(x=>x.id===cid);
+  const d={id:uid(),competicaoId:c?c.id:null,competicaoNome:c?(c.nome||''):val('plNome'),competicaoData:c?c.data:val('plData'),
+    ini:val('plIni'),fim:val('plFim'),volume:val('plVol'),intensidade:val('plInt'),cobertura:val('plCob'),
+    atletas:document.getElementById('plTodos').checked?'todos':[...document.querySelectorAll('.plAt:checked')].map(x=>x.value),
+    declaradoPor:S.u.nome||'técnico',em:Date.now()};
+  if(!d.competicaoData)return toast('Escolha a competição ou informe a data');
+  if(!d.ini||!d.fim||d.fim<d.ini)return toast('Informe o início e o fim do polimento');
+  if(d.atletas!=='todos'&&!d.atletas.length)return toast('Escolha ao menos um atleta');
+  const l=[...(S._polim||[]),d];
+  if(await gravarComEspera(kPolim(S.u.equipe),l)===false)return;
+  S._polim=l; toast('Polimento declarado'); abrirPolimentos();
+}
+async function apagarPolimento(id){
+  const l=(S._polim||[]).filter(p=>p.id!==id);
+  if(await gravarComEspera(kPolim(S.u.equipe),l)===false)return;
+  S._polim=l; abrirPolimentos();
+}
+/* ── pares de teste ── */
+function abrirRepet(){
+  const nomeAt=id=>{const a=S.elenco.find(x=>x.id===id); return a?a.nome:'atleta';};
+  const l=[...(S._repet||[])].sort((a,b)=>(b.data2||'').localeCompare(a.data2||''));
+  sheet(`<h2>Pares de teste</h2>
+    <div class="small muted">O mesmo teste repetido em condições estáveis (mesmo protocolo, pouco tempo entre os dois, sem mudança de treino no meio). Com 2 pares ou mais, o relatório mostra o erro típico preliminar.</div>
+    ${l.length?l.map(p=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><div class="row"><div class="grow"><b>${esc(nomeAt(p.atletaId))}</b> · ${esc(p.protocolo)}
+      <div class="xs muted">${brData(p.data1)} ${fmt(p.t1,true)} · ${brData(p.data2)} ${fmt(p.t2,true)} · diferença ${(p.t2-p.t1>0?'+':'')}${segS(p.t2-p.t1)} s</div></div>
+      <button class="sm ghost" onclick="apagarRepet('${p.id}')" aria-label="Apagar">✕</button></div></div>`).join('')
+      :'<div class="small muted" style="margin-top:8px">Nenhum par registrado.</div>'}
+    <button class="primary full" style="margin-top:12px" onclick="formRepet()">+ Registrar par</button>
+    <button class="ghost full" style="margin-top:8px" onclick="fecharSheet();render()">Fechar</button>`);
+}
+function formRepet(){
+  const ats=S.elenco.filter(a=>a.ativo!==false&&a.aprovado!==false).sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt-BR'));
+  sheet(`<h2>Registrar par de teste</h2>
+    <div class="field"><label>Atleta</label><select id="rpAt">${ats.map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join('')}</select></div>
+    <div class="field"><label>Protocolo</label><input id="rpProt" placeholder="ex.: 200 livre, piscina 25, saída da borda"></div>
+    <div class="grid2"><div class="field"><label>Data do 1º</label><input type="date" id="rpD1"></div><div class="field"><label>Tempo do 1º</label><input id="rpT1" inputmode="decimal" placeholder="2:20.50"></div></div>
+    <div class="grid2"><div class="field"><label>Data do 2º</label><input type="date" id="rpD2"></div><div class="field"><label>Tempo do 2º</label><input id="rpT2" inputmode="decimal" placeholder="2:21.10"></div></div>
+    <label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="rpEst"> Condições estáveis: mesmo protocolo e sem mudança de treino entre os dois</label>
+    <button class="primary full" style="margin-top:10px" onclick="salvarRepet()">Salvar</button>
+    <button class="ghost full" style="margin-top:8px" onclick="abrirRepet()">Voltar</button>`);
+}
+async function salvarRepet(){
+  const d={id:uid(),atletaId:val('rpAt'),protocolo:val('rpProt'),data1:val('rpD1'),t1:parseTempo(val('rpT1')),data2:val('rpD2'),t2:parseTempo(val('rpT2')),
+    declaradoPor:S.u.nome||'técnico',em:Date.now()};
+  if(!d.atletaId||!d.protocolo)return toast('Escolha o atleta e descreva o protocolo');
+  if(!(d.t1>0&&d.t2>0)||!d.data1||!d.data2)return toast('Informe data e tempo dos dois testes');
+  if(!document.getElementById('rpEst').checked)return toast('Só entram pares em condições estáveis');
+  const l=[...(S._repet||[]),d];
+  if(await gravarComEspera(kRepet(S.u.equipe),l)===false)return;
+  S._repet=l; toast('Par registrado'); abrirRepet();
+}
+async function apagarRepet(id){
+  const l=(S._repet||[]).filter(p=>p.id!==id);
+  if(await gravarComEspera(kRepet(S.u.equipe),l)===false)return;
+  S._repet=l; abrirRepet();
+}
+/* ── no relatório (atleta e técnico) ── */
+function repetibilidadeResumo(id){
+  const g={};
+  for(const p of repetDoAtleta(id))if(p.t1>0&&p.t2>0)(g[p.protocolo]=g[p.protocolo]||[]).push(p.t2-p.t1);
+  return Object.entries(g).map(([protocolo,difs])=>({protocolo,...erroTipico(difs)}));
+}
+function cardRepetibilidade(){
+  const id=_alvoId(), rs=repetibilidadeResumo(id), pol=polimDoAtleta(id);
+  if(!rs.length&&!pol.length)return'';
+  return`<div class="card" data-dom="prova"><div class="eyebrow">repetibilidade e polimento declarados pela equipe${info('Repetibilidade e polimento',
+    'Erro típico preliminar = desvio-padrão amostral das diferenças entre os dois testes de cada par ÷ √2. Mede o quanto o mesmo teste varia em condições estáveis; não é o erro do cronômetro nem a variação entre provas. Não cria corte automático.'
+    +'<br><br>O polimento aparece só quando a equipe declara, e só como descrição do ciclo: o app não atribui a melhora a ele.')}</div>
+    ${rs.map(r=>`<div class="small" style="margin-top:6px"><b>${esc(r.protocolo)}</b>: ${r.n} par(es)${r.te!=null?` · diferença média ${(r.media>0?'+':'')}${segS(r.media)} s · erro típico preliminar <b class="t">${segS(r.te)} s</b>`:' · com um par só não há erro típico'}</div>`).join('')}
+    ${rs.length?'<div class="xs muted" style="margin-top:4px">Premissas: mesmo protocolo, condições estáveis e pares independentes. Com poucos pares, a incerteza do próprio erro típico é grande.</div>':''}
+    ${pol.length?`<div class="eyebrow" style="margin-top:10px">polimentos declarados</div>${pol.sort((a,b)=>(b.competicaoData||'').localeCompare(a.competicaoData||'')).slice(0,5).map(p=>`<div class="xs" style="margin-top:4px"><b>${esc(p.competicaoNome||'Competição')}</b> (${brData(p.competicaoData)}): ${brData(p.ini)} a ${brData(p.fim)} · volume ${esc(p.volume||'—')} · intensidade ${esc(p.intensidade||'—')} · cobertura ${esc(p.cobertura||'—')}</div>`).join('')}`:''}
+  </div>`;
 }
 /* ── BASELINE INDIVIDUAL MÓVEL ──────────────────────────────────────────────
    Compara o valor recente de cada variável com a linha de base do atleta. */
@@ -25156,7 +25304,7 @@ function cardTransferencia(pro,motor,comPct,brk){
     : `<b>Você compete ${sinal(t.mediana)}</b> em relação ao seu melhor tiro das 6 semanas anteriores (mediana de ${t.n} prova(s) comparável(is); metade entre ${sinal(t.p25)} e ${sinal(t.p75)}).${est.forte?' Com esta amostra já dá para usar como referência.':' '+est.rotulo+' — ainda sensível a uma prova atípica.'}`;
   const polTxt=`<div class="xs muted" style="margin-top:6px">Transferência = 100 × (prova ÷ treino − 1); negativo é prova mais rápida. Não se mistura com % da velocidade do PB nem com erro de previsão. Polimento: ${t.itens.some(x=>polimentoDeclarado(pro,x.data))?'declarado pela equipe em parte das provas, mostrado só como descrição':'não declarado pela equipe, então desconhecido'}; o app não credita nem desconta nada por ele.</div>`;
   const linhas=t.itens.slice(0,8).map(x=>`<tr><td class="small">${brCurta(x.data)}${x.qualidade!=='direta'?`<div class="xs muted">${x.qualidade}</div>`:''}</td>
-    <td class="n">${fmt(x.treino,true)}${x.pisTiro&&x.pisTiro!==ref.pis?`<div class="xs muted">${x.pisTiro}</div>`:''}</td><td class="n">${fmt(x.prova,true)}</td>
+    <td class="n">${fmt(x.treino,true)}${x.pisTiro&&x.pisTiro!==ref.pis?`<div class="xs muted">${x.pisTiro}</div>`:''}</td><td class="n">${fmt(x.prova,true)}${(()=>{const p=polimentoDeclarado(pro,x.data);return p?`<div class="xs muted">polimento declarado: ${brCurta(p.ini)}–${brCurta(p.fim)}</div>`:'';})()}</td>
     <td class="n" style="color:${x.pct<=0?'var(--ok)':(x.pct>3?'var(--clock)':'var(--ink-2)')}">${sinal(x.pct)}</td></tr>`).join('');
   /* ── P2-A/B — custo da segunda metade, ESTRATIFICADO ─────────────────────
      Antes: `brk` traz TODO tiro de 50 dos últimos 120 dias, de qualquer
@@ -26912,7 +27060,8 @@ function telaRelatorio(){
   ${sc('aprendizado do modelo',()=>cardAprendizado(pro))}
   ${sc('treino → prova',()=>cardTransferencia(pro,motor,comPct,brk))}
   ${sc('parciais de prova',()=>cardParciais(pro,motor,comPct))}
-  ${sc('análise de prova — procedência',()=>cardAnaliseProvaFonte(pro))}`)}
+  ${sc('análise de prova — procedência',()=>cardAnaliseProvaFonte(pro))}
+  ${sc('repetibilidade e polimento',()=>cardRepetibilidade())}`)}
   ${acc('rel_cap',_N_APOIO+'.2 Capacidade e splits','onde está a sua velocidade e onde ela escapa',`
   ${sc('estado',()=>cardEstado(pro,comPct,sem))}
   ${sc('seu estado atual',()=>cardBaseline(pro,comPct))}
