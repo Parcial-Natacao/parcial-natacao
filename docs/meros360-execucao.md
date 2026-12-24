@@ -40,5 +40,15 @@ Este registro é atualizado a cada etapa: o que mudou, testes, limitações e pr
   - Faixas com corte fechado à esquerda (`zonaCSS`). "Limiar (CSS)" virou "Em torno da CSS".
   - Testes T14, T15, T16. Os 4 testes da regra antiga foram substituídos.
 
+- Item 7 (águas abertas):
+  - Roupa: com, sem ou desconhecida. A desconhecida não vira "sem neoprene" e fica fora das contas que separam as duas. O lançamento não vem com "Sem" pré-marcado, e objetivo sem roupa não projeta.
+  - Experiência sem histórico nem declaração = "não informada" (não "estreante").
+  - Marco "sem parar" só com série marcada como contínua. Nado por tempo não ganha "contínuo" sozinho; nado do relógio não conta.
+  - "Ritmo até o fim" pela velocidade: `1 − vFinal/vInicial`.
+  - Piscina × aberto: rótulo "diferença de ritmo para a CSS de piscina", tamanho dos grupos e aviso dos nados sem roupa informada.
+  - "Ritmo sem parede" saiu de vista: o app não infere o ritmo no mar pelo ganho de viradas.
+  - Neoprene: organização, categoria (faixa etária ou elite), edição (2026) e temperatura prevista. Fora da regra conhecida, "Confirmar com a organização".
+  - Testes T18, T19, T20, T22, T23.
+
 ### Próximo
-Itens 3 (sessões e duplicatas), 5 (carga) e 7 (águas abertas), depois o PR do P0.
+Itens 3 (sessões e duplicatas) e 5 (carga), depois o PR do P0.

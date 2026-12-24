@@ -4516,8 +4516,8 @@ function linhaParaItem(l,tit){
     const reps=mtA?Math.min(+mtA[1]||1,12):1, minutos=+(mtA?mtA[2]:mtB[1]);
     if(minutos>=3&&minutos<=300){
       let estilo='livre'; for(const[re,v]of ESTILOS){if(re.test(l)){estilo=v;break}}
+      /* "parando o menos possível" não é "sem parar": só é contínuo se a linha disser */
       const tags=tagsDaLinha(l);
-      if(!tags.includes('contínuo'))tags.push('contínuo');
       const css=cssDaLinha(l);
       return{id:uid(),rodadas:1,reps,dist:0,minutos,porTempo:true,estilo,tags,intervalo:null,pausa:parsePausa(l),
         parcial:false,forte:false,obs:'',texto:l,vol:0,...(css!=null?{css}:{})};
@@ -4705,16 +4705,16 @@ function metrosPorTempo(t,atId){
    anotados, metragem dos nados por tempo, ou o ritmo × metragem prescrita */
 function nadoAAdoTreino(t,atId){
   if(!t||t.piscina!=='AA')return null;
-  let d=0,ms=0,maior=0,neo=false;
+  let d=0,ms=0,maior=0,neo=null;
   for(const b of (t.blocos||[]))for(const i of ((b&&b.itens)||[])){
     const r=t.registros&&t.registros[atId]&&t.registros[atId][i.id]; if(!r)continue;
-    if(r.neoprene)neo=true;
+    if(r.neoprene===true)neo=true; else if(r.neoprene===false&&neo!==true)neo=false;
     if(i.porTempo){ for(const m of metrosDoRegistro(r))if(m>0){ d+=m; ms+=i.minutos*60000; maior=Math.max(maior,m); } continue; }
     if(r.distAA>0&&r.tempoAA>0){ d+=r.distAA; ms+=r.tempoAA; maior=Math.max(maior,r.distAA); continue; }
     const q=r.ritmo100, m=+i.vol||0; if(!q||!m)continue;
     d+=m; ms+=q*m/100; maior=Math.max(maior,+i.dist||0);
   }
-  return d?{data:t.data,dist:d,maior,min:ms/60000,ritmo:ms/(d/100),roupa:neo?'neo':'pele'}:null;
+  return d?{data:t.data,dist:d,maior,min:ms/60000,ritmo:ms/(d/100),roupa:neo===true?'neo':neo===false?'pele':null}:null;
 }
 /* ── RITMO ATÉ O FIM (águas abertas, fase 2) ──────────────────────────────
    O desacoplamento que a especificação original queria medir pela FC por
@@ -4732,16 +4732,19 @@ function sustentoDoTreino(t,atId){
     const r=t.registros&&t.registros[atId]&&t.registros[atId][i.id]; if(!r||!i)continue;
     if(i.porTempo){
       const ms=metrosDoRegistro(r).filter(m=>m>0);
-      for(const m of ms)cont.push({data:t.data,dist:m,min:i.minutos,ritmo:i.minutos*60000/(m/100),aberto,fonte:'tempo'});
-      if(ms.length>=2)series.push({data:t.data,rotulo:`${ms.length}x${i.minutos}'`,n:ms.length,queda:(ms[0]-ms[ms.length-1])/ms[0]*100});
+      const cont_=(i.tags||[]).includes('contínuo');
+      for(const m of ms)cont.push({data:t.data,dist:m,min:i.minutos,ritmo:i.minutos*60000/(m/100),aberto,fonte:'tempo',continuo:cont_});
+      /* períodos iguais: velocidade ∝ metros → queda = 1 − vFinal/vInicial */
+      if(ms.length>=2)series.push({data:t.data,rotulo:`${ms.length}x${i.minutos}'`,n:ms.length,queda:100*(1-ms[ms.length-1]/ms[0])});
       continue;
     }
-    if(aberto&&r.distAA>0&&r.tempoAA>0){ cont.push({data:t.data,dist:r.distAA,min:r.tempoAA/60000,ritmo:r.tempoAA/(r.distAA/100),aberto,fonte:'anotado'}); continue; }
+    if(aberto&&r.distAA>0&&r.tempoAA>0){ cont.push({data:t.data,dist:r.distAA,min:r.tempoAA/60000,ritmo:r.tempoAA/(r.distAA/100),aberto,fonte:'anotado',continuo:(i.tags||[]).includes('contínuo')}); continue; }
     if(aberto||i.estilo!=='livre'||(i.tags||[]).some(x=>fora.includes(x)))continue;
     const ts=(r.tempos||[]).filter(x=>x>0);
     if((i.reps||1)===1&&i.dist>=400&&(i.tags||[]).includes('contínuo')&&ts[0])
-      cont.push({data:t.data,dist:i.dist,min:ts[0]/60000,ritmo:ts[0]/(i.dist/100),aberto:false,fonte:'contínuo'});
-    if(i.dist>=200&&ts.length>=3)series.push({data:t.data,rotulo:`${ts.length}x${i.dist}`,n:ts.length,queda:(ts[ts.length-1]-ts[0])/ts[0]*100});
+      cont.push({data:t.data,dist:i.dist,min:ts[0]/60000,ritmo:ts[0]/(i.dist/100),aberto:false,fonte:'contínuo',continuo:true});
+    /* mesma distância: v = d/t → queda = 1 − vFinal/vInicial = 1 − tInicial/tFinal */
+    if(i.dist>=200&&ts.length>=3)series.push({data:t.data,rotulo:`${ts.length}x${i.dist}`,n:ts.length,queda:100*(1-ts[0]/ts[ts.length-1])});
   }
   return{series,cont};
 }
@@ -5407,7 +5410,7 @@ function linhaSerie(t,i,at,blocoSolto,tituloBloco){
   const botao=semCrono?''
     :`<button class="sm ghost" style="font-weight:800;font-size:18px;line-height:1;padding:6px 12px${logged?'':';color:var(--water)'}" title="${logged?'editar tempos':'registrar tempo'}" onclick="S.rd=0;abrirLancamento('${i.id}','${at.id}')">${logged?'✎':'+'}</button>`;
   const chips=aa
-    ? (rec.ritmo100!=null?`<div class="chips"><span class="chip">ritmo /100m · ${fmt(rec.ritmo100,true)}</span>${rec.distAA&&rec.tempoAA?`<span class="chip">${rec.distAA}m em ${fmt(rec.tempoAA,true)}</span>`:''}${rec.neoprene?'<span class="chip">neoprene</span>':''}${rec.cond?`<span class="chip">${COND_AA[rec.cond]||rec.cond}</span>`:''}</div>`:'')
+    ? (rec.ritmo100!=null?`<div class="chips"><span class="chip">ritmo /100m · ${fmt(rec.ritmo100,true)}</span>${rec.distAA&&rec.tempoAA?`<span class="chip">${rec.distAA}m em ${fmt(rec.tempoAA,true)}</span>`:''}${rec.neoprene===true?'<span class="chip">neoprene</span>':rec.neoprene===false?'<span class="chip">sem neoprene</span>':''}${rec.cond?`<span class="chip">${COND_AA[rec.cond]||rec.cond}</span>`:''}</div>`:'')
     : bkSerie
       /* o destaque é o tempo da prova; os trechos ficam ao lado, menores */
       ? (()=>{const bkI=bkSerie, rr=multi?rds:[rec];
@@ -5968,7 +5971,7 @@ function abrirLancamento(itemId,atletaId){
       <div class="field"><label>Ritmo médio por 100m</label>
         ${campoTempoCasas('aaRitmo',rec.ritmo100!=null?rec.ritmo100:null,100,false)}</div>
       <div class="field"><label>Neoprene</label><div class="opt">
-        <button type="button" id="aaNeoN" class="${rec.neoprene?'':'on'}" onclick="aaNeo(false)">Sem</button>
+        <button type="button" id="aaNeoN" class="${rec.neoprene===false?'on':''}" onclick="aaNeo(false)">Sem</button>
         <button type="button" id="aaNeoS" class="${rec.neoprene?'on':''}" onclick="aaNeo(true)">Com</button></div></div>
       <div class="field"><label>Condição da água</label><select id="aaCond">
         <option value="">—</option>${Object.entries(COND_AA).map(([k,v])=>`<option value="${k}" ${rec.cond===k?'selected':''}>${v}</option>`).join('')}</select></div>
@@ -6192,7 +6195,8 @@ async function salvarRitmoAA(itemId,atletaId){
   const dist=parseInt((document.getElementById('aaDist')||{}).value,10)||null;
   const tt=elT?msDeTexto(elT.value,(elT.dataset.casas||'h,min,s,cent').split(',')):null;
   const ms=ritmoAA(dist,tt)||lerTempoCasas('aaRitmo',100,false);
-  const neo=!!(document.getElementById('aaNeoS')&&document.getElementById('aaNeoS').classList.contains('on'));
+  const on=id=>!!(document.getElementById(id)&&document.getElementById(id).classList.contains('on'));
+  const neo=on('aaNeoS')?true:on('aaNeoN')?false:null;   /* nada marcado = desconhecida */
   const cond=((document.getElementById('aaCond')||{}).value)||null;
   const t=await lerTreinoUsuario(S.treino.id)||S.treino;
   t.registros=t.registros||{}; t.registros[atletaId]=t.registros[atletaId]||{};
@@ -7559,19 +7563,21 @@ function _atleta(extra){
 }
 
 /* ── ÁGUAS ABERTAS (v2.26.0) — ver AGUAS-ABERTAS.md ───────────────────────── */
-const _aaDia=(k,dist,min,fc,fix)=>({data:_dAtras(k),ativs:[{k:'w'+k,tipo:'natacao_aguas_abertas',dist,min,fc:fc||null,...(fix?{fix}:{})}]});
+/* nados de exemplo vêm MARCADOS sem neoprene: roupa desconhecida fica fora das contas (auditoria P0, T18) */
+const _aaDia=(k,dist,min,fc,fix)=>({data:_dAtras(k),ativs:[{k:'w'+k,tipo:'natacao_aguas_abertas',dist,min,fc:fc||null,roupa:'pele',...(fix?{fix}:{})}]});
 teste('águas abertas','sem nado no aberto não há projeção, há motivo',a=>{
-  const pro=_atleta({aa:{mod:'triathlon',dist:1500,exp:'iniciante'}});
+  const pro=_atleta({aa:{mod:'triathlon',dist:1500,exp:'iniciante',roupa:'pele'}});
   a.eq(aaProjecao(pro).motivo,'semnado','diz a causa'); a.ok(aaProjecao(pro).low==null,'e não inventa tempo');
   a.eq(aaProjecao({}).motivo,'objetivo','sem distância, pede o objetivo');});
 teste('águas abertas','nado menor que um terço da prova não projeta',a=>{
-  const pro=_atleta({aa:{mod:'aguas',dist:10000},garmin:[_aaDia(5,3000,60)]});
+  const pro=_atleta({aa:{mod:'aguas',dist:10000,roupa:'pele'},garmin:[_aaDia(5,3000,60)]});
+  a.eq(aaProjecao({aa:{mod:'aguas',dist:5000},garmin:[]}).motivo,'roupa','sem roupa da prova informada, não projeta');
   a.eq(aaProjecao(pro).motivo,'curto','3 km não projeta 10 km');
   pro.aa.dist=5000; const p=aaProjecao(pro);
   a.ok(p.low<p.central&&p.central<p.high,'a faixa contém o centro');
   a.ok(p.low>5000/3000*60*60000*.95,'e não promete ritmo melhor que o nadado, fora a margem');});
 teste('águas abertas','neoprene e pele não se misturam; prova vence treino',a=>{
-  const pro=_atleta({aa:{mod:'triathlon',dist:1500},garmin:[_aaDia(5,1500,30,null,{roupa:'neo'})]});
+  const pro=_atleta({aa:{mod:'triathlon',dist:1500,roupa:'pele'},garmin:[_aaDia(5,1500,30,null,{roupa:'neo'})]});
   a.eq(aaProjecao(pro).motivo,'curto','nado com neoprene não projeta prova sem');
   pro.aa.roupa='neo'; a.eq(aaProjecao(pro).n,1,'mas projeta prova com');
   pro.aa.provas=[{id:'p',nome:'X',data:_dAtras(30),dist:1500,tempo:27*60000,roupa:'neo'}];
@@ -11563,14 +11569,14 @@ teste('águas abertas','nado por tempo: 1x 35\' é minuto, não metro',a=>{
 });
 teste('águas abertas','ritmo até o fim: queda nas séries longas e nos nados por tempo',a=>{
   const mk=(nivel,txt)=>({nivel,data:'2026-12-20',blocos:interpretar(txt,{aa:nivel==='Águas Abertas'}),registros:{A1:{}}});
-  const t=mk('Águas Abertas','Principal\n4x400 livre CSS+5\n2x15 min livre\n1x800 livre contínuo');
+  const t=mk('Águas Abertas','Principal\n4x400 livre CSS+5\n2x15 min livre contínuo\n1x800 livre contínuo');
   const [s4,s15,c8]=t.blocos[0].itens;
   t.registros.A1[s4.id]={tempos:[360000,362000,366000,372000]};
   t.registros.A1[s15.id]={metros:[900,860]};
   t.registros.A1[c8.id]={tempos:[780000]};
   const r=sustentoDoTreino(t,'A1');
   a.eq(r.series.length,2,'a série de 400 e o nado por tempo repetido');
-  a.eq(Math.round(r.series[0].queda*10)/10,3.3,'último 400 3,3% mais lento que o primeiro');
+  a.eq(Math.round(r.series[0].queda*10)/10,3.2,'velocidade do último 400 3,2% menor que a do primeiro');
   a.eq(Math.round(r.series[1].queda*10)/10,4.4,'900 → 860 m é 4,4% a menos');
   a.ok(r.cont.some(c=>c.dist===800&&c.fonte==='contínuo')&&r.cont.some(c=>c.dist===900&&c.fonte==='tempo'),'nados contínuos para a etapa da prova');
   const p=mk('Master','Principal\n4x400 livre'); p.registros.A1[p.blocos[0].itens[0].id]={tempos:[360000,362000,366000,372000]};
@@ -11597,11 +11603,52 @@ teste('águas abertas','metragem do nado por tempo entra no volume e no nado abe
   a.eq(nadoAAdoTreino(t2,'A1').dist,2400,'a distância anotada vence a prescrita');
 });
 teste('águas abertas','experiência deduzida das provas registradas',a=>{
-  a.eq(aaExp({aa:{}}).exp,'iniciante','sem prova, estreante');
+  a.eq(aaExp({aa:{}}).exp,null,'sem prova nem declaração, experiência desconhecida');
   a.eq(aaExp({aa:{provas:[{dist:1500},{dist:1900}]}}).exp,'intermediario','duas provas curtas');
   a.eq(aaExp({aa:{provas:[{dist:10000}]}}).exp,'experiente','uma de 10 km');
   a.eq(aaExp({aa:{provas:[],exp:'experiente',expManual:true}}).origem,'informada','o atleta pode corrigir');
   a.eq(aaExp({aa:{exp:'experiente'}}).origem,'deduzida','exp antigo sem marca de manual não vale');
+});
+teste('auditoria P0','T18 · roupa desconhecida não vira "sem neoprene"',a=>{
+  a.eq(aaRoupa({}),null,'sem marcação, desconhecida'); a.eq(aaRoupa({roupa:'pele'}),'pele','marcada sem'); a.eq(aaRoupa({roupa:'neo'}),'neo','marcada com');
+  const t={piscina:'AA',data:'2026-12-20',blocos:interpretar('Principal\n1x2000 livre',{aa:true}),registros:{A1:{}}};
+  t.registros.A1[t.blocos[0].itens[0].id]={distAA:2000,tempoAA:2400000,neoprene:null};
+  a.eq(nadoAAdoTreino(t,'A1').roupa,null,'nado anotado sem roupa fica desconhecido');
+});
+teste('auditoria P0','T19 · mediana dos últimos cinco elegíveis e tendência em grupos de três',a=>{
+  const bk=[S._css,S.u,S.laudoAtleta];
+  try{
+    S.u={id:'A1',nome:'T'}; S.laudoAtleta=null;
+    S._css={A1:{v:cssDeMarcas([{dist:200,tempo:150000,pis:'SC25',data:'2026-12-10'},{dist:400,tempo:320000,pis:'SC25',data:'2026-12-12'}]),em:Date.now()}};
+    const g=[90,89,88,87,86,85].map((r,k)=>({data:_dAtras(60-k*8),ativs:[{tipo:'open_water_swimming',dist:1000,min:r*10/60,roupa:'pele'}]}));
+    const x=aaPerda({garmin:g,aa:{}},[]);
+    a.quase(x.ritmo,87000,1,'mediana dos últimos cinco: 87 s/100 m');
+    a.eq(x.nA,3,'grupos de três'); a.ok(x.antes!=null&&x.depois!=null,'tendência com seis');
+  } finally { [S._css,S.u,S.laudoAtleta]=bk; }
+});
+teste('auditoria P0','T20 · queda de velocidade: 100→110 s e 110→100 m dão 9,09%',a=>{
+  const mk=txt=>({nivel:'Águas Abertas',data:'2026-12-20',blocos:interpretar(txt,{aa:true}),registros:{A1:{}}});
+  const t1=mk('Principal\n3x100 livre'); t1.blocos[0].itens[0].dist=200; t1.registros.A1[t1.blocos[0].itens[0].id]={tempos:[100000,105000,110000]};
+  a.quase(sustentoDoTreino(t1,'A1').series[0].queda,9.0909,0.001,'tempos 100 → 110 s');
+  const t2=mk('Principal\n2x10 min livre'); t2.registros.A1[t2.blocos[0].itens[0].id]={metros:[110,100]};
+  a.quase(sustentoDoTreino(t2,'A1').series[0].queda,9.0909,0.001,'110 → 100 m no mesmo período');
+});
+teste('auditoria P0','T22 · neoprene a 21 °C em 1.500 m: proibido na elite, permitido na faixa etária, sem organização pede confirmação',a=>{
+  const base={mod:'triathlon',dist:1500,ent:'wt',data:'2026-11-01'};
+  a.eq(aaNeoprenePara(aaRegraNeoprene({...base,cat:'elite'},40),21),'proibido','elite');
+  a.eq(aaNeoprenePara(aaRegraNeoprene({...base,cat:'fe'},42),21),'permitido','faixa etária 40–44');
+  a.ok(aaRegraNeoprene({...base,ent:null,cat:'fe'},42).confirmar,'sem organização: confirmar');
+  a.ok(aaRegraNeoprene({...base,cat:'fe',data:'2027-03-01'},42).confirmar,'outra edição: confirmar');
+});
+teste('auditoria P0','T23 · sem histórico, experiência desconhecida; pausa não vira marco contínuo',a=>{
+  const e=aaExp({aa:{}}); a.eq(e.exp,null,'experiência não informada, não estreante');
+  const bk=AACONT;
+  try{
+    AACONT=[{data:_dAtras(2),dist:2000,continuo:false}];
+    a.eq(aaMaiorContinuo({aa:{}},90),0,'nado sem confirmação de continuidade não conta');
+    AACONT=[{data:_dAtras(2),dist:1500,continuo:true}];
+    a.eq(aaMaiorContinuo({aa:{}},90),1500,'marcado como contínuo conta');
+  } finally { AACONT=bk; }
 });
 teste('águas abertas','ritmo por 100m sai de distância e tempo',a=>{
   a.eq(ritmoAA(1500,1500000),100000,'1500 em 25:00 = 1:40/100m');
