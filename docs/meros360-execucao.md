@@ -512,6 +512,54 @@ Base: `Meros360-Claude-Code-P2.4.md`. Decisão do Bruno: a projeção continua f
 - Até a publicação, os documentos individuais funcionam, mas os colegas continuam podendo ler os resumos `_perf_` (risco que já existia antes).
 - Reversão: publicar de novo `firestore.rules` da versão anterior. O app continua funcionando com as duas.
 
+### PR 2 · Integridade temporal (A03, A04, A05)
+
+**A03 — datas e revisões**
+- Três tempos separados:
+  - ocorrido: a data do fato;
+  - conhecido: `conhecidoEm` nos resultados e nas provas; nos tempos de treino, o `em` de cada versão;
+  - emitido: `criadoEm` da previsão.
+- `gravarReg` guarda a versão anterior dos tempos em `hist` (até 10). `versaoNoCorte` devolve a versão que existia no corte.
+- `testesConfirmados` gera uma entrada por versão, com o momento em que ela ficou conhecida e o momento em que foi substituída. `baseDeTeste` só aceita a versão conhecida até o corte e ainda não substituída.
+- **Resultado antigo sem data de registro não ganha data inventada.** O app carimba `vistoEm`, a primeira vez que o viu, com `procedencia: 'legado'`, e grava isso uma vez. Sem `conhecidoEm` nem `vistoEm`, o resultado fica fora de qualquer corte (`conhecidoAte`).
+- **Limite declarado:** o "conhecido" vem do relógio do aparelho que gravou. O servidor só carimba o documento inteiro, não cada registro.
+
+**A04 — fuso da competição**
+- Cada competição ganha um fuso IANA (`mc.tz`), escolhido e confirmado na tela de horário. O sugerido é o do aparelho, e a escolha vale para todas as provas daquela competição.
+- `instanteLocal` converte data, hora local e fuso em instante UTC, e detecta:
+  - hora **inexistente** (início do horário de verão);
+  - hora **ambígua** (fim do horário de verão).
+  Nesses casos a prova fica sem agenda, com o motivo, até o atleta confirmar.
+- Trocar o fuso cria uma versão nova da agenda de cada prova cujo instante mudou, e guarda a anterior.
+- O deslocamento fixo antigo (`pr.fuso`) continua lido como legado. Nada é migrado sem confirmação.
+
+**A05 — largada real**
+- No lançamento do resultado há o campo opcional "Largada real", com a fonte (anotada pelo atleta ou oficial). Correções guardam a versão anterior (`rev`).
+- Toda avaliação diz se usou a largada **real** ou a **prevista** (`largadaBase`).
+- Ficam fora da avaliação:
+  - previsão emitida depois da largada real;
+  - largada real a mais de **2 h** da prevista, porque o horizonte deixa de valer. É uma escolha de engenharia (`LARGADA_DESVIO_MAX_MS`), fixada antes de qualquer resultado.
+
+**Testes**
+
+| ID | Resultado |
+|---|---|
+| T66 | aprovado: teste lançado depois do corte fica fora; sem data de registro, também |
+| T67 | aprovado: no corte vale a versão anterior; o `gravarReg` real guarda o `hist` |
+| T68 | aprovado: sem procedência fica fora; `vistoEm` sem `conhecidoEm` inventado; não recarimba |
+| T69 | aprovado: Lisboa no inverno e no verão, Manaus; a agenda segue o fuso da competição |
+| T70 | aprovado: hora inexistente e ambígua em Nova York; a troca de fuso cria versão nova |
+| T71 | aprovado: base real ou prevista; largada antecipada; desvio maior que 2 h |
+
+**Contagem:** o app tem 588 casos, todos passando. Dados fictícios de testes antigos ganharam `conhecidoEm` para refletir a regra nova: os resultados do `_p22` e os testes do T51 e do T60.
+
+**Teste manual na demonstração:**
+- Horário 09:30 em Lisboa gravado como 09:30 UTC.
+- O campo de largada real aparece.
+- Os 3 resultados antigos foram carimbados com `vistoEm`.
+
+**Compatibilidade e reversão:** todos os campos são opcionais. Registro antigo continua sendo lido (fica de fora dos cortes até ser carimbado). Para reverter, basta reverter o PR; os campos extras são ignorados.
+
 ### Próximo
-PR 2 · Integridade temporal (A03, A04, A05).
+PR 3 · Persistência e concorrência (A06, A07).
 

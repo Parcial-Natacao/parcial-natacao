@@ -2525,6 +2525,7 @@ async function carregarDados(){
   if(!ehGestor())try{ render(); }catch(_){}   /* o atleta já vê o dia dele; o resto chega em seguida */
   S.cidx=await DB.get(kCIdx(eq))||[];
   carregarPolimRepet(eq).catch(()=>{});
+  if(temDadosPessoais()&&!S.laudoAtleta&&S.pro&&!S.pro._espelho&&carimbarVistos(S.pro))salvarPro().catch(()=>{});
   if(temDadosPessoais()&&!S.laudoAtleta)executarPrevisoes(Date.now()).catch(e=>{try{console.warn('[previsões]',e)}catch(_){}});
   /* de-duplica o índice de competições por id (recuperações/fusões antigas podiam repetir) */
   {const vis=new Set(),lim=[]; for(const c of S.cidx){ if(c&&c.id&&!vis.has(c.id)){vis.add(c.id);lim.push(c);} }
@@ -6217,13 +6218,16 @@ async function gravarReg(itemId,atletaId,rd,tempos,parciais,extra){
     const t=base||JSON.parse(original);
     t.registros=t.registros||{}; t.registros[atletaId]=t.registros[atletaId]||{};
     const prev=t.registros[atletaId][itemId]||{};
+    /* a versão anterior fica guardada (P2.4, A03): no corte de uma previsão
+       vale o que existia naquele instante, não a correção de depois */
+    const hist=Number.isFinite(prev.em)&&(prev.tempos||prev.rd)?[{tempos:prev.tempos||null,rd:prev.rd||null,em:prev.em},...(prev.hist||[])].slice(0,HIST_MAX):(prev.hist||undefined);
     if(rd==null){
-      t.registros[atletaId][itemId]={...prev,tempos,parciais,...(extra||{}),em:Date.now(),por:nome};
+      t.registros[atletaId][itemId]={...prev,tempos,parciais,...(extra||{}),em:Date.now(),por:nome,...(hist?{hist}:{})};
     }else{
       const n=Math.max((item&&item.rodadas)||1,(prev.nrd||0),rd+1), arr=(prev.rd||[]).slice();
       while(arr.length<n)arr.push({tempos:[],parciais:[]});
       arr[rd]={...(arr[rd]||{}),tempos,parciais,...(extra||{})};
-      const novo={...prev,rd:arr,nrd:arr.length,em:Date.now(),por:nome};
+      const novo={...prev,rd:arr,nrd:arr.length,em:Date.now(),por:nome,...(hist?{hist}:{})};
       delete novo.tempos; delete novo.parciais; delete novo.tot;   /* o total passa a ser por rodada */
       t.registros[atletaId][itemId]=novo;
     }
@@ -11888,13 +11892,69 @@ teste('relatório','com a nota suspensa, o cartão de evidência ainda deixa tro
     a.ok(/evidência para 100m peito/.test(h),'o cartão segue a escolha'); a.eq(m.provaRef&&m.provaRef.d,100,'e o resto do relatório também');
   } finally { [S.provaPC,ESF]=bk; }
 });
+/* ── P2.4 · PR 2 — INTEGRIDADE TEMPORAL (T66–T71) ───────────────────────────── */
+teste('P2.4 · tempo','T66 · teste feito na segunda e lançado na sexta não entra no corte de quarta',a=>{
+  const qua=Date.parse('2027-01-06T10:00:00-03:00'), alvo={d:50,e:'peito',pis:'SC25'};
+  const t={id:'x',data:'2027-01-04',dist:50,estilo:'peito',pis:'SC25',tempo:30000,saida:'parede',conhecidoEm:Date.parse('2027-01-08T18:00:00-03:00')};
+  a.eq(baseDeTeste([t],alvo,qua).baseMs,null,'lançado depois do corte: fora');
+  a.eq(baseDeTeste([{...t,conhecidoEm:Date.parse('2027-01-04T19:00:00-03:00')}],alvo,qua).baseMs,30000,'lançado no mesmo dia: entra');
+  a.eq(baseDeTeste([{...t,conhecidoEm:null}],alvo,qua).baseMs,null,'sem data de registro: fora');
+});
+teste('P2.4 · tempo','T67 · correção depois do corte não muda o que entrou: vale a versão daquele instante',async a=>{
+  const corte=Date.parse('2027-01-06T10:00:00-03:00');
+  const rec={tempos:[29500],em:corte+3600e3,hist:[{tempos:[30000],em:corte-864e5}]};
+  a.eq(versaoNoCorte(rec,corte).tempos[0],30000,'no corte, a versão de antes'); a.eq(versaoNoCorte(rec,corte+7200e3).tempos[0],29500,'depois, a corrigida');
+  a.eq(versaoNoCorte({tempos:[1],em:corte+1},corte),null,'sem versão anterior: nada no corte');
+  /* e a gravação real guarda a versão anterior */
+  const bk=[S.treino,S.u];
+  try{
+    S.u={id:'U1',nome:'U',equipe:'t'}; S.treino={id:'trv',data:'2027-01-04',blocos:[{itens:[{id:'i1',reps:1,dist:50}]}],registros:{U1:{i1:{tempos:[30000],em:corte-864e5}}}};
+    const orig=transacaoTreinoUsuario; transacaoTreinoUsuario=async(id,fn)=>fn(null);
+    try{ await gravarReg('i1','U1',null,[29500],[]); } finally { transacaoTreinoUsuario=orig; }
+    const r=S.treino.registros.U1.i1; a.eq(r.hist[0].tempos[0],30000,'gravarReg guarda a versão anterior'); a.eq(r.tempos[0],29500,'e grava a nova');
+  } finally { [S.treino,S.u]=bk; }
+});
+teste('P2.4 · tempo','T68 · resultado antigo sem data de registro não entra; o carimbo de primeira observação não inventa passado',a=>{
+  const corte=Date.parse('2027-01-09T10:00:00-03:00'), o={mc:{id:'mcx',data:'2027-01-10',piscina:'SC25'},pr:{dist:50,estilo:'peito'}};
+  const pro={resultados:[{chave:'v',data:'2026-06-01',dist:50,estilo:'peito',piscina:'SC25',tempo:31000}]};
+  a.eq(refsSimples(pro,o,corte).n,0,'sem procedência: fora');
+  const agora=Date.parse('2027-01-01T08:00:00-03:00'); a.eq(carimbarVistos(pro,agora),1,'um carimbado');
+  a.eq(pro.resultados[0].vistoEm,agora,'com a data em que o app o viu'); a.eq(pro.resultados[0].conhecidoEm,undefined,'sem conhecidoEm inventado');
+  a.eq(refsSimples(pro,o,corte).n,1,'visto antes do corte: entra'); a.eq(refsSimples(pro,o,agora-1).n,0,'num corte anterior ao carimbo: fora');
+  a.eq(carimbarVistos(pro,agora+1),0,'não recarimba');
+});
+teste('P2.4 · tempo','T69 · competição em fuso diferente do aparelho: o instante segue o local da prova',a=>{
+  a.eq(instanteLocal('2027-01-10','10:00','Europe/Lisbon').ms,Date.parse('2027-01-10T10:00:00Z'),'Lisboa no inverno: UTC+0');
+  a.eq(instanteLocal('2027-01-10','10:00','America/Manaus').ms,Date.parse('2027-01-10T10:00:00-04:00'),'Manaus: UTC−4');
+  a.eq(instanteLocal('2027-07-10','10:00','Europe/Lisbon').ms,Date.parse('2027-07-10T10:00:00+01:00'),'Lisboa no verão: UTC+1');
+  const mc={id:'m',data:'2027-01-10',tz:'Europe/Lisbon',provas:[]}, pr={hora:'10:00',agendaVer:1};
+  a.eq(agendaDe(mc,pr).largadaMs,Date.parse('2027-01-10T10:00:00Z'),'a agenda usa o fuso da competição, não o do aparelho');
+  a.eq(instanteLocal('2027-01-10','10:00','Lua/Base').status,'invalido','fuso inválido é recusado');
+});
+teste('P2.4 · tempo','T70 · horário de verão: hora inexistente e hora ambígua não viram agenda; troca de fuso versiona sem reescrever',a=>{
+  a.eq(instanteLocal('2026-03-08','02:30','America/New_York').status,'inexistente','02:30 do início do horário de verão não existe');
+  const amb=instanteLocal('2026-11-01','01:30','America/New_York'); a.eq(amb.status,'ambiguo','01:30 do fim acontece duas vezes'); a.eq(amb.opcoes.length,2,'com as duas opções');
+  const mc={id:'m',data:'2026-11-01',tz:'America/New_York',provas:[]}, pr={id:'p',dist:50,estilo:'peito',hora:'01:30',agendaVer:1}; mc.provas.push(pr);
+  const ob=objetivosPrevisao({competicoes:[mc]})[0]; a.eq(ob.ag,null,'sem agenda'); a.eq(ob.agErro,'ambiguo','com o motivo');
+  const mc2={id:'n',data:'2027-01-10',tz:'America/Sao_Paulo',provas:[{id:'q',hora:'10:00',agendaVer:1}]};
+  aplicarFuso(mc2,'Europe/Lisbon'); a.eq(mc2.provas[0].agendaVer,2,'trocar o fuso cria agenda nova'); a.eq(mc2.provas[0].agendaHist[0].chave,'2027-01-10T10:00@America/Sao_Paulo','e guarda a anterior');
+});
+teste('P2.4 · tempo','T71 · largada antecipada com largada real e ausência de largada real classificadas',a=>{
+  const X=_p22({tempo:30000});
+  X.pro.prevReg=[{k:'k',status:'emitida',evento:'mc1',prova:'pr1',fase:'unica',agendaVer:1,valorMs:30000,criadoEm:X.L-864e5,horizonte:'24h',modelo:'ultima'}];
+  a.eq(avaliarPrevisoes(X.pro,X.u)[0].largadaBase,'prevista','sem largada real: a avaliação diz que usou o horário previsto');
+  X.pr.largadaReal={hora:'09:30',ms:X.L-1800e3,fonte:'oficial'}; let av=avaliarPrevisoes(X.pro,X.u)[0];
+  a.ok(av.elegivel&&av.largadaBase==='real','largada 30 min antes: continua elegível, com base real');
+  X.pro.prevReg[0].criadoEm=X.L-900e3; av=avaliarPrevisoes(X.pro,X.u)[0]; a.eq(av.motivo,'previsão depois da largada','previsão depois da largada real: fora');
+  X.pro.prevReg[0].criadoEm=X.L-864e5; X.pr.largadaReal.ms=X.L-5*3600e3; a.eq(avaliarPrevisoes(X.pro,X.u)[0].motivo,'largada real a mais de 2 h da prevista','desvio grande: fora do horizonte');
+});
 /* ── P2.3 · CALIBRAÇÃO INDIVIDUAL EM AVALIAÇÃO INTERNA (T51–T60) ──────────── */
 const _par=(b,r)=>({baseMs:b,realMs:r});
 teste('P2.3 · calibração','T51 · nenhum, um ou dois pares: sem previsão personalizada, bruto separado, motivo disponível',async a=>{
   for(const n of [0,1,2]){ const c=calibrarTempoIndividual(62000,[...Array(n)].map(()=>_par(60000,59400)));
     a.eq(c.previsaoMs,null,n+' par(es): sem personalizada'); a.eq(c.motivo,'historico_insuficiente','motivo'); }
   const X=_p22(), agora=X.L-864e5+60000;
-  X.ctx.testes=[{id:'t1',data:'2027-01-05',dist:50,estilo:'peito',pis:'SC25',tempo:31000,saida:'parede'}];
+  X.ctx.testes=[{id:'t1',data:'2027-01-05',dist:50,estilo:'peito',pis:'SC25',tempo:31000,saida:'parede',conhecidoEm:Date.parse('2027-01-05T12:00:00-03:00')}];
   await executarPrevisoes(agora,X.ctx);
   const r=X.pro.prevReg.filter(x=>x.horizonte==='24h');
   a.eq(r.find(x=>x.modelo==='base-teste-v1').valorMs,31000,'o bruto (tempo do teste) é registrado desde o primeiro teste');
@@ -11955,7 +12015,7 @@ teste('P2.3 · calibração','T60 · calibração ligada ou não, troca de conta
   const bk=POLITICA_REL.calibracaoInterna;
   try{
     POLITICA_REL.calibracaoInterna=false;
-    const X=_p22(); X.ctx.testes=[{id:'t1',data:'2027-01-05',dist:50,estilo:'peito',pis:'SC25',tempo:31000,saida:'parede'}];
+    const X=_p22(); X.ctx.testes=[{id:'t1',data:'2027-01-05',dist:50,estilo:'peito',pis:'SC25',tempo:31000,saida:'parede',conhecidoEm:Date.parse('2027-01-05T12:00:00-03:00')}];
     await executarPrevisoes(X.L-864e5+60000,X.ctx);
     a.ok(!X.pro.prevReg.some(r=>r.modelo==='calibrado-v1'),'desligada: sem candidato calibrado');
     a.ok(X.pro.prevReg.some(r=>r.modelo==='base-teste-v1'&&r.valorMs===31000),'mas a base continua registrada');
@@ -11970,8 +12030,8 @@ function _p22(extraPr,extraMc){
   const pr={id:'pr1',dist:50,estilo:'peito',hora:'10:00',fuso:'-03:00',fase:'unica',agendaVer:1,criadoEm:Date.parse('2026-12-01T00:00:00-03:00'),...(extraPr||{})};
   const mc={id:'mc1',nome:'Copa',data:'2027-01-10',piscina:'SC25',provas:[pr],...(extraMc||{})};
   const u={id:'A1',competicoes:[mc]};
-  const pro={pbs:{},resultados:[{chave:'r1',data:'2026-11-20',dist:50,estilo:'peito',piscina:'SC25',tempo:31000},
-    {chave:'r2',data:'2026-12-05',dist:50,estilo:'peito',piscina:'SC25',tempo:30500}],prevReg:[]};
+  const pro={pbs:{},resultados:[{chave:'r1',data:'2026-11-20',dist:50,estilo:'peito',piscina:'SC25',tempo:31000,conhecidoEm:Date.parse('2026-11-20T20:00:00-03:00')},
+    {chave:'r2',data:'2026-12-05',dist:50,estilo:'peito',piscina:'SC25',tempo:30500,conhecidoEm:Date.parse('2026-12-05T20:00:00-03:00')}],prevReg:[]};
   const L=Date.parse('2027-01-10T10:00:00-03:00');
   return{u,pro,mc,pr,L,ctx:{u,pro,comPct:[],semGravar:true}};
 }
@@ -18622,6 +18682,8 @@ function abrirTempoRealizado(provaId){
            uma por linha, e um <input> não guarda quebra de linha — dependendo
            do navegador ele fica só com a primeira. */''}
       <textarea id="trParc" style="min-height:62px" onfocus="S.escrevendo=true" onblur="S.escrevendo=false" placeholder='ex.: 30”68 33”79 36”11 35”92' oninput="previaTempoProva(${pr.dist})">${esc(jaTrechos)}</textarea></div>
+    <div class="grid2"><div class="field"><label>Largada real <span class="xs muted">(opcional)</span></label><input type="time" id="trLarg" value="${esc((pr.largadaReal&&pr.largadaReal.hora)||'')}"></div>
+      <div class="field"><label>Fonte da largada</label><select id="trLargF"><option value="manual" ${(pr.largadaReal&&pr.largadaReal.fonte)!=='oficial'?'selected':''}>anotada por mim</option><option value="oficial" ${(pr.largadaReal&&pr.largadaReal.fonte)==='oficial'?'selected':''}>oficial (súmula, placar)</option></select></div></div>
     <div class="field"><label>Situação</label><select id="trSit"><option value="">nadou</option>${Object.entries(PREV_SIT).map(([k,t])=>`<option value="${k}" ${pr.situacao===k?'selected':''}>${t}</option>`).join('')}</select></div>
     <div class="field"><label>Tempo realizado <span class="xs muted">deixe vazio para somar as parciais</span></label>
       <input id="trTempo" placeholder="ex.: 31.28 ou 2:16.50" value="${pr.tempo!=null?fmt(pr.tempo,true):''}" oninput="previaTempoProva(${pr.dist})"></div>
@@ -18649,6 +18711,14 @@ function previaTempoProva(dist){
 async function salvarTempoRealizado(provaId){
   const mc=(S.u.competicoes||[]).find(x=>x.id===S.minhaComp); if(!mc)return;
   const pr=(mc.provas||[]).find(p=>p.id===provaId); if(!pr)return;
+  /* largada real (P2.4, A05): com fonte e revisões; sem ela, a avaliação diz
+     que se baseou no horário previsto */
+  const lh=val('trLarg');
+  if(/^\d{2}:\d{2}$/.test(lh||'')&&(!pr.largadaReal||pr.largadaReal.hora!==lh||pr.largadaReal.fonte!==val('trLargF'))){
+    const r=mc.tz?instanteLocal(mc.data,lh,mc.tz):{status:'ok',ms:Date.parse(`${mc.data}T${lh}:00${pr.fuso||'-03:00'}`)};
+    if(r.status!=='ok')return toast(MOTIVO_HORA[r.status]);
+    pr.largadaReal={hora:lh,ms:r.ms,fonte:val('trLargF')||'manual',em:Date.now(),rev:[...((pr.largadaReal&&[{hora:pr.largadaReal.hora,ms:pr.largadaReal.ms,fonte:pr.largadaReal.fonte,em:pr.largadaReal.em}])||[]),...((pr.largadaReal&&pr.largadaReal.rev)||[])].slice(0,HIST_MAX)};
+  }
   /* não largou, não completou, desclassificado ou cancelada: sem tempo, sem zero */
   const sit=val('trSit');
   if(sit&&PREV_SIT[sit]){ pr.situacao=sit; pr.tempo=null; pr.parciais=null; await salvarUsuario(); fecharSheet(); toast('Situação salva: '+PREV_SIT[sit]); render(); return; }
@@ -24968,6 +25038,61 @@ function baseProva(estTreino,d,e){
    (média geométrica, encolhida para 1 quando há poucas provas) corrige o viés
    treino→prova DESTE atleta. Hierarquia: mesma prova+piscina → mesma prova →
    histórico geral. */
+/* ══ P2.4 · PR 2 — INTEGRIDADE TEMPORAL (A03, A04, A05) ═════════════════════
+   Três tempos diferentes, nunca misturados:
+   · ocorrido  — quando o fato aconteceu (data do treino, da prova);
+   · conhecido — quando o registro entrou no app (conhecidoEm; nos tempos de
+     treino, `em` de cada versão). Relógio do aparelho que gravou: o servidor
+     só carimba o documento inteiro, não cada registro (limite declarado);
+   · emitido   — quando a previsão foi gravada (criadoEm).
+   Registro antigo sem data de registro não ganha data inventada: recebe
+   `vistoEm` (a primeira vez que este app o viu), que é um limite superior
+   verdadeiro. Sem nenhum dos dois, fica de fora de qualquer corte.
+   Correção de tempo guarda a versão anterior (hist); no corte vale a versão
+   que já existia naquele instante. */
+const HIST_MAX=10;
+function conhecidoAte(x,corteMs){
+  const t=x&&(x.conhecidoEm||x.vistoEm);
+  return Number.isFinite(t)&&t<=corteMs;
+}
+/* a versão de um registro de treino que existia no corte */
+function versaoNoCorte(rec,corteMs){
+  if(!rec)return null;
+  if(Number.isFinite(rec.em)&&rec.em<=corteMs)return{tempos:rec.tempos||[],em:rec.em};
+  const h=(rec.hist||[]).filter(v=>Number.isFinite(v.em)&&v.em<=corteMs).sort((a,b)=>b.em-a.em)[0];
+  return h?{tempos:h.tempos||[],em:h.em}:null;
+}
+/* carimbo de primeira observação nos resultados antigos (sem data inventada) */
+function carimbarVistos(pro,agoraMs){
+  let n=0; agoraMs=agoraMs||Date.now();
+  for(const r of ((pro&&pro.resultados)||[]))if(r&&!r.conhecidoEm&&!r.vistoEm){ r.vistoEm=agoraMs; r.procedencia='legado'; n++; }
+  return n;
+}
+/* ── A04: instante a partir de data, hora e fuso IANA do local da prova ── */
+const FUSOS_COMUNS=['America/Sao_Paulo','America/Manaus','America/Cuiaba','America/Campo_Grande','America/Recife','America/Fortaleza','America/Belem','America/Noronha','America/Rio_Branco',
+  'America/Argentina/Buenos_Aires','America/Montevideo','America/Santiago','America/Bogota','America/Lima','America/Mexico_City','America/New_York','America/Los_Angeles','Europe/Lisbon','Europe/Madrid','Europe/London','Europe/Paris','Asia/Tokyo','Australia/Sydney'];
+const fusoDoAparelho=()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||null; }catch(_){ return null; } };
+function fusoValido(tz){ try{ new Intl.DateTimeFormat('en-US',{timeZone:tz}); return !!tz; }catch(_){ return false; } }
+function offsetNoFuso(tz,ms){
+  const f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const p={}; for(const x of f.formatToParts(new Date(ms)))p[x.type]=x.value;
+  return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour%24,+p.minute,+p.second)-ms;
+}
+/* devolve {status:'ok',ms} | {status:'ambiguo',opcoes} | {status:'inexistente'} | {status:'invalido'} */
+function instanteLocal(data,hora,tz){
+  const md=/^(\d{4})-(\d{2})-(\d{2})$/.exec(data||''), mh=/^(\d{2}):(\d{2})$/.exec(hora||'');
+  if(!md||!mh||!fusoValido(tz))return{status:'invalido'};
+  const alvo=Date.UTC(+md[1],+md[2]-1,+md[3],+mh[1],+mh[2]);
+  const offs=new Set([offsetNoFuso(tz,alvo-864e5/2),offsetNoFuso(tz,alvo),offsetNoFuso(tz,alvo+864e5/2)]);
+  const ok=[...offs].map(o=>alvo-o).filter(ms=>offsetNoFuso(tz,ms)===alvo-ms).sort((a,b)=>a-b);
+  const uniq=[...new Set(ok)];
+  if(uniq.length===1)return{status:'ok',ms:uniq[0]};
+  if(uniq.length>1)return{status:'ambiguo',opcoes:uniq};
+  return{status:'inexistente'};
+}
+const MOTIVO_HORA={ambiguo:'horário ambíguo nesse fuso (fim do horário de verão): confirme o horário',inexistente:'horário que não existe nesse fuso (início do horário de verão): confirme o horário',invalido:'fuso ou horário inválido'};
+/* ── A05: largada real ── */
+const LARGADA_DESVIO_MAX_MS=2*3600e3;   /* versão p22: além disso, o horizonte deixa de valer */
 /* ══ P2.2 · REGISTRO AUTOMÁTICO E AVALIAÇÃO DAS PREVISÕES (24/12/2026) ══════
    Mede o erro que o app TERIA cometido com o que se sabia antes da largada.
    · Objetivo = prova de uma competição do atleta, com horário previsto, fuso,
@@ -24993,6 +25118,9 @@ const PREV_FASES={unica:'final direta',eliminatoria:'eliminatória',semifinal:'s
 function fusoLocal(){ const o=-new Date().getTimezoneOffset(), s=o>=0?'+':'-', a=Math.abs(o); return `${s}${String(Math.floor(a/60)).padStart(2,'0')}:${String(a%60).padStart(2,'0')}`; }
 function agendaDe(mc,pr){
   if(!mc||!pr||!mc.data||!/^\d{2}:\d{2}$/.test(pr.hora||''))return null;
+  /* fuso IANA do LOCAL da prova (P2.4, A04); o deslocamento fixo é legado */
+  if(mc.tz){ const r=instanteLocal(mc.data,pr.hora,mc.tz), chave=`${mc.data}T${pr.hora}@${mc.tz}`;
+    return r.status==='ok'?{largadaMs:r.ms,chave,ver:pr.agendaVer||1,tz:mc.tz}:{largadaMs:null,erro:r.status,chave,ver:pr.agendaVer||1,tz:mc.tz}; }
   const fuso=pr.fuso||'-03:00', ms=Date.parse(`${mc.data}T${pr.hora}:00${fuso}`);
   return Number.isFinite(ms)?{largadaMs:ms,chave:`${mc.data}T${pr.hora}${fuso}`,ver:pr.agendaVer||1}:null;
 }
@@ -25000,7 +25128,7 @@ function agendaDe(mc,pr){
 function objetivosPrevisao(u){
   const out=[];
   for(const mc of ((u&&u.competicoes)||[]))for(const pr of (mc.provas||[]))
-    if(pr&&pr.dist&&pr.estilo)out.push({mc,pr,ag:agendaDe(mc,pr)});
+    if(pr&&pr.dist&&pr.estilo){ const ag=agendaDe(mc,pr); out.push({mc,pr,ag:ag&&ag.largadaMs?ag:null,agErro:ag&&ag.erro?ag.erro:null}); }
   return out;
 }
 const prevChave=(atleta,o,h,modelo,modo)=>[atleta,o.mc.id,o.pr.id,o.pr.fase||'unica',o.ag?o.ag.ver:'-',h,modelo,PREV_PARAM,modo||'prospectivo'].join('|');
@@ -25009,7 +25137,7 @@ const prevChave=(atleta,o,h,modelo,modo)=>[atleta,o.mc.id,o.pr.id,o.pr.fase||'un
 function refsSimples(pro,o,corteMs){
   const pis=o.mc.piscina||'SC25', corteD=new Date(corteMs).toISOString().slice(0,10);
   const l=((pro&&pro.resultados)||[]).filter(r=>r&&r.tempo>0&&r.data&&r.dist===o.pr.dist&&r.estilo===o.pr.estilo&&(r.piscina||'SC25')===pis
-    &&r.data<corteD&&!(r.conhecidoEm>corteMs)&&!String(r.chave||'').startsWith('mc_'+o.mc.id+'_'))
+    &&r.data<corteD&&conhecidoAte(r,corteMs)&&!String(r.chave||'').startsWith('mc_'+o.mc.id+'_'))
     .sort((a,b)=>b.data.localeCompare(a.data));
   const ano=o.mc.data.slice(0,4), temp=l.filter(r=>r.data.slice(0,4)===ano);
   const ab=(v,m)=>v!=null?{valorMs:v}:{valorMs:null,motivo:m};
@@ -25097,10 +25225,12 @@ function avaliarPrevisoes(pro,u){
     if(!(o.pr.tempo>0)){out.push({...a,elegivel:false,motivo:'sem resultado'});continue;}
     if((o.pr.fase||'unica')!==r.fase){out.push({...a,elegivel:false,motivo:'fase diferente da prevista'});continue;}
     if(!o.ag||o.ag.ver!==r.agendaVer){out.push({...a,elegivel:false,motivo:'agenda alterada depois da previsão'});continue;}
-    const larg=o.pr.largadaEfetivaMs||o.ag.largadaMs;
-    if(!(r.criadoEm<larg)){out.push({...a,elegivel:false,motivo:'previsão depois da largada'});continue;}
+    const real=(o.pr.largadaReal&&o.pr.largadaReal.ms)||o.pr.largadaEfetivaMs||null, larg=real||o.ag.largadaMs;
+    const largadaBase=real?'real':'prevista';
+    if(real&&Math.abs(real-o.ag.largadaMs)>LARGADA_DESVIO_MAX_MS){out.push({...a,elegivel:false,motivo:'largada real a mais de 2 h da prevista',largadaBase});continue;}
+    if(!(r.criadoEm<larg)){out.push({...a,elegivel:false,motivo:'previsão depois da largada',largadaBase});continue;}
     const R=o.pr.tempo, erro=r.valorMs-R;
-    out.push({...a,elegivel:true,R,erro,abs:Math.abs(erro),pct:100*erro/R,conhecidoEm:o.pr.conhecidoEm||null,
+    out.push({...a,elegivel:true,R,erro,abs:Math.abs(erro),pct:100*erro/R,conhecidoEm:o.pr.conhecidoEm||null,largadaBase,
       revisoes:(o.pr.tempoRev||[]).map(x=>({tempo:x.tempo,em:x.em,erroAnterior:r.valorMs-x.tempo}))});
   }
   return out;
@@ -25120,14 +25250,14 @@ function coberturaFaixas(itens){
 function cardPainelPrevisoes(){
   if(!(typeof ehDev==='function'&&ehDev())||S.laudoAtleta)return'';
   const pro=S.pro||{}, u=S.u, objs=objetivosPrevisao(u), reg=dedupPrev(pro.prevReg||[]);
-  const semH=objs.filter(o=>!o.ag).length, oport=objs.filter(o=>o.ag).length*PREV_HORIZONTES.length;
+  const semH=objs.filter(o=>!o.ag&&!o.agErro).length, hErr=objs.filter(o=>o.agErro).length, oport=objs.filter(o=>o.ag).length*PREV_HORIZONTES.length;
   const tent=new Set(reg.map(r=>r.evento+'|'+r.prova+'|'+r.horizonte+'|'+r.agendaVer)).size;
   const emit=reg.filter(r=>r.status==='emitida'), perd=reg.filter(r=>r.status==='perdido'), abst=reg.filter(r=>r.status==='abstencao');
   const av=avaliarPrevisoes(pro,u), excl={}; av.filter(a=>!a.elegivel).forEach(a=>excl[a.motivo]=(excl[a.motivo]||0)+1);
   const grupos={}; av.filter(a=>a.elegivel).forEach(a=>{const g=`${a.d} ${a.e} ${a.pis} · ${a.horizonte} · ${a.modelo}`;(grupos[g]=grupos[g]||[]).push(a);});
   const s=ms=>ms==null?'—':(ms>0?'+':ms<0?'−':'')+(Math.abs(ms)/1000).toFixed(2).replace('.',',')+' s';
   return`<div class="card"><div class="eyebrow">painel interno das previsões (só administrador)</div>
-    <div class="xs muted" style="margin-top:4px">${objs.length} objetivo(s), ${semH} sem horário para previsão · ${oport} oportunidade(s) prevista(s) · ${tent} tentada(s) · ${emit.length} emitida(s) · ${abst.length} abstenção(ões) · ${perd.length} perdida(s) · ${av.filter(a=>a.elegivel).length} avaliada(s)</div>
+    <div class="xs muted" style="margin-top:4px">${objs.length} objetivo(s), ${semH} sem horário para previsão${hErr?`, ${hErr} com horário a confirmar (horário de verão)`:''} · ${oport} oportunidade(s) prevista(s) · ${tent} tentada(s) · ${emit.length} emitida(s) · ${abst.length} abstenção(ões) · ${perd.length} perdida(s) · ${av.filter(a=>a.elegivel).length} avaliada(s)</div>
     ${perd.length?`<div class="xs muted" style="margin-top:4px">Perdidas: ${[...new Set(perd.map(r=>r.motivo))].map(esc).join('; ')}</div>`:''}
     ${Object.keys(excl).length?`<div class="xs muted" style="margin-top:4px">Fora da avaliação: ${Object.entries(excl).map(([m,n])=>`${esc(m)} (${n})`).join(' · ')}</div>`:''}
     ${Object.keys(grupos).length?`<table style="margin-top:8px;width:100%"><thead><tr><th>prova · horizonte · modelo</th><th class="n">n</th><th class="n">viés</th><th class="n">erro abs. médio</th><th class="n">mediana abs.</th><th class="n">p90</th><th class="n">% abs.</th></tr></thead><tbody>
@@ -25139,13 +25269,26 @@ function cardPainelPrevisoes(){
 function abrirAgendaProva(provaId){
   const mc=(S.u.competicoes||[]).find(x=>x.id===S.minhaComp); if(!mc)return;
   const pr=(mc.provas||[]).find(p=>p.id===provaId); if(!pr)return;
+  const tz=mc.tz||fusoDoAparelho()||'America/Sao_Paulo', ops=[...new Set([tz,...FUSOS_COMUNS])];
+  const ag=agendaDe(mc,pr);
   sheet(`<h2>Horário — ${pr.dist}m ${pr.estilo}</h2>
     <div class="small muted">Com o horário previsto da largada, o app registra sozinho a previsão 7 dias e 24 horas antes, para medir o próprio erro depois. Sem horário, a prova fica sem previsão.</div>
-    <div class="grid2" style="margin-top:10px"><div class="field"><label>Horário previsto</label><input type="time" id="agHora" value="${esc(pr.hora||'')}"></div>
+    <div class="grid2" style="margin-top:10px"><div class="field"><label>Horário previsto (hora local da prova)</label><input type="time" id="agHora" value="${esc(pr.hora||'')}"></div>
       <div class="field"><label>Fase</label><select id="agFase">${Object.entries(PREV_FASES).map(([k,t])=>`<option value="${k}" ${(pr.fase||'unica')===k?'selected':''}>${t}</option>`).join('')}</select></div></div>
-    <div class="xs muted">Fuso: ${esc(pr.fuso||fusoLocal())} (o deste aparelho).</div>
+    <div class="field"><label>Fuso do local da prova</label><select id="agTz">${ops.map(z=>`<option value="${esc(z)}" ${z===tz?'selected':''}>${esc(z.replace(/_/g,' '))}</option>`).join('')}</select></div>
+    <div class="xs muted">${mc.tz?'Fuso confirmado para esta competição.':'Ainda não confirmado: o sugerido é o deste aparelho. Ao salvar, vale para todas as provas desta competição.'}${!mc.tz&&pr.fuso?` Antes estava gravado como deslocamento fixo (${esc(pr.fuso)}).`:''}</div>
+    ${ag&&ag.erro?`<div class="note warn" style="margin-top:8px"><div class="xs">${MOTIVO_HORA[ag.erro]}. Sem isso, a prova fica sem previsão.</div></div>`:''}
     <button class="primary full" style="margin-top:10px" onclick="salvarAgendaProva('${pr.id}')">Salvar</button>
     <button class="ghost full" style="margin-top:8px" onclick="fecharSheet()">Cancelar</button>`);
+}
+/* trocar o fuso da competição vale para todas as provas: cada uma ganha versão
+   nova de agenda se o instante mudou, sem reescrever as previsões antigas */
+function aplicarFuso(mc,tz){
+  if(!tz||mc.tz===tz)return;
+  const antes=(mc.provas||[]).map(p=>({p,a:agendaDe(mc,p)}));
+  mc.tz=tz;
+  for(const {p,a} of antes){ const d=agendaDe(mc,p);
+    if(a&&d&&a.chave!==d.chave){ p.agendaHist=[...(p.agendaHist||[]),{ver:a.ver,chave:a.chave,ate:Date.now()}]; p.agendaVer=(p.agendaVer||1)+1; } }
 }
 function aplicarAgenda(mc,pr,hora,fase,fuso){
   const antes=agendaDe(mc,pr);
@@ -25159,8 +25302,10 @@ function aplicarAgenda(mc,pr,hora,fase,fuso){
 async function salvarAgendaProva(provaId){
   const mc=(S.u.competicoes||[]).find(x=>x.id===S.minhaComp); if(!mc)return;
   const pr=(mc.provas||[]).find(p=>p.id===provaId); if(!pr)return;
+  aplicarFuso(mc,val('agTz'));
   aplicarAgenda(mc,pr,val('agHora'),val('agFase'));
-  await salvarUsuario(); fecharSheet(); toast(pr.hora?'Horário salvo':'Prova sem horário: sem previsão'); render();
+  await salvarUsuario(); fecharSheet();
+  const ag=agendaDe(mc,pr); toast(!pr.hora?'Prova sem horário: sem previsão':(ag&&ag.erro?MOTIVO_HORA[ag.erro]:'Horário salvo')); render();
 }
 /* ══ P2.3 · CALIBRAÇÃO ADAPTATIVA INDIVIDUAL, EM AVALIAÇÃO INTERNA ══════════
    Hipótese simples e auditável (versão CALIB_VER), nunca mostrada ao atleta
@@ -25203,7 +25348,7 @@ function calibrarTempoIndividual(baseAtualMs, pares, minimo = 3) {
 function baseDeTeste(testes,alvo,corteMs){
   const corteD=new Date(corteMs).toISOString().slice(0,10), ini=maisDias(corteD,-CALIB_JANELA_TESTE_D);
   const l=(testes||[]).filter(t=>t&&t.tempo>0&&t.data&&t.data>=ini&&t.data<=corteD&&t.dist===alvo.d&&t.estilo===alvo.e&&(t.pis||'SC25')===(alvo.pis||'SC25')
-      &&t.saida==='parede'&&!t.equipamento&&!(t.conhecidoEm>corteMs))
+      &&t.saida==='parede'&&!t.equipamento&&Number.isFinite(t.conhecidoEm)&&t.conhecidoEm<=corteMs&&!(t.substituidoEm<=corteMs))
     .sort((a,b)=>b.data.localeCompare(a.data)||String(b.id||'').localeCompare(String(a.id||'')));
   return l[0]?{baseMs:Math.round(l[0].tempo),testeId:l[0].id,testeData:l[0].data,saida:l[0].saida}:{baseMs:null,motivo:'sem teste confirmado comparável nos 42 dias antes do corte'};
 }
@@ -25255,8 +25400,9 @@ async function testesConfirmados(atId){
       if(/nadadeira|p[ée] de pato|snorkel|palmar|broken|quebrad/i.test(txt+' '+(i.tags||[]).join(' ')))continue;
       if((i.tags||[]).some(x=>['pernada','técnica','braçada','filipina','boia'].includes(x)))continue;
       const rec=t.registros&&t.registros[atId]&&t.registros[atId][i.id]; if(!rec)continue;
-      (rec.tempos||[]).filter(x=>x>0).forEach((x,k)=>out.push({id:`${t.id||metas[ix].id}:${i.id}:${k}`,data:t.data||metas[ix].data,dist:i.dist,estilo:i.estilo,
-        pis:t.piscina==='LC50'?'LC50':'SC25',tempo:x,saida:'parede',equipamento:false}));
+      const versoes=[{tempos:rec.tempos,em:rec.em,ate:null},...(rec.hist||[]).map((h,hi,arr)=>({tempos:h.tempos,em:h.em,ate:hi===0?rec.em:arr[hi-1].em}))];
+      for(const v of versoes)(v.tempos||[]).forEach((x,k)=>{ if(x>0)out.push({id:`${t.id||metas[ix].id}:${i.id}:${k}`,data:t.data||metas[ix].data,dist:i.dist,estilo:i.estilo,
+        pis:t.piscina==='LC50'?'LC50':'SC25',tempo:x,saida:'parede',equipamento:false,conhecidoEm:Number.isFinite(v.em)?v.em:null,substituidoEm:v.ate}); });
     }
   });
   return out;
