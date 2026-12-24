@@ -4268,6 +4268,7 @@ function montarSnapshotTecnico(){
        ficam com o atleta (revisão do P0, ponto B) */
     seco:secoParaTecnico(S.pro.seco),
     alvos:S.pro.alvos||null,
+    analises:analisesDe(S.pro),
     /* ⚠️ bioimpedância SAIU (auditoria P0): composição corporal é dado de
        Saúde, privado do atleta. O técnico recebia o histórico inteiro. */
     prontidao:(typeof prontidaoSubj==='function'?prontidaoSubj(7):null),
@@ -11868,6 +11869,88 @@ teste('revisão P0','T22 · temperatura prevista é cenário preliminar, não de
   const h=aaCardNeoprene(S.pro); a.ok(/Cenário preliminar/.test(h)&&/Não é decisão oficial/.test(h),'cenário preliminar');
   _atleta({aa:{mod:'triathlon',dist:1500,temp:21,roupa:'pele'}}); a.ok(/Confirmar com a organização/.test(aaCardNeoprene(S.pro)),'sem organização: confirmar');
 });
+/* ── P1 · ANÁLISE DE PROVA POR TRECHOS (T25–T34) ──────────────────────────── */
+const _anP=(id,data,oficial,linhas,extra)=>({id,tipo:'piscina',chave:'c'+id,piscina:'LC50',estilo:'peito',dist:100,data,oficialMs:oficial,
+  fase:null,saida:'bloco',crono:'eletronica',resolMs:10,fonte:'video',protocolo:TR_PROTOCOLO,formato:'trechos',linhas,refId:null,...(extra||{})});
+const _jan25=[[0,15,'saida'],[15,45,'nado'],[45,65,'virada'],[65,95,'nado'],[95,100,'chegada']];
+const _lin=ms=>_jan25.map(([ini,fim,tipo],i)=>({ini,fim,tipo,v:ms[i]}));
+teste('P1 · trechos','T25 · 100 m peito: 6,60 + 18,00 + 12,55 + 19,70 + 3,45 contra 60,00: 60,30 s e +0,30 s',a=>{
+  const ref=_anP('r','2026-10-01',60000,_lin([6700,18100,12200,19500,3500]));
+  const at=_anP('a','2026-12-01',60300,_lin([6600,18000,12550,19700,3450]));
+  const v=trechosValidar(at); a.eq(v.soma,60300,'soma 60,30 s'); a.eq(v.status,'ok','completa e igual ao oficial');
+  const R=trechosReferencia(at,[ref,at]); a.eq(R.ref&&R.ref.id,'r','referência padrão: a anterior do mesmo protocolo');
+  const c=trechosComparar(at,R.ref); a.eq(c.total,300,'+0,30 s');
+  a.eq(c.linhas.map(x=>x.deltaMs).join(','),'-100,-100,350,200,-50','Δ por trecho');
+  a.eq(trechosSintese(c),'O tempo aumentou 0,30 s. A maior diferença foi de +0,35 s entre 45 e 65 m. A saída foi 0,10 s mais rápida.','texto de controle');
+  a.ok(trechosModelo(100,'LC50').map(x=>x.ini+'-'+x.fim).join(' ')==='0-15 15-45 45-65 65-95 95-100','janelas sugeridas iguais às do exemplo');
+});
+teste('P1 · trechos','T26 · 10 km: 12º a 8 s, depois 8º a 14 s: ganhou 4 posições e a diferença aumentou 6 s',a=>{
+  const an={tipo:'aa',controles:[{nome:'5 km',distM:5000,pos:12,difMs:8000},{nome:'7,5 km',distM:7500,pos:8,difMs:14000}]};
+  const r=aaControlesAnalisar(an); a.eq(r.passos[0].posicoesGanhas,4,'4 posições'); a.eq(r.passos[0].variacaoMs,6000,'+6 s');
+  a.eq(aaPassoTxt(r.passos[0]),'Ganhou 4 posições e a diferença para a liderança aumentou 6 s.','síntese');
+  const sem=aaControlesAnalisar({controles:[{distM:5000,difMs:8000},{distM:7500,pos:8,difMs:14000}]});
+  a.eq(aaPassoTxt(sem.passos[0]),'A diferença para a liderança aumentou 6 s.','sem posição: só a diferença, sem inferir colocação');
+});
+teste('P1 · trechos','T27 · só o tempo oficial: salva, reabre e exporta sem inventar trechos',async a=>{
+  const pro=_atleta({resultados:[{chave:'k1',data:_dAtras(5),dist:100,estilo:'livre',piscina:'SC25',tempo:61230,comp:'Torneio X'}]});
+  const an={id:'x1',tipo:'piscina',chave:'k1',piscina:'SC25',estilo:'livre',dist:100,data:_dAtras(5),oficialMs:61230,formato:'acumulado',linhas:[],protocolo:TR_PROTOCOLO};
+  pro.analises=[an];
+  a.eq(trechosValidar(an).status,'so_oficial','só oficial');
+  a.eq(JSON.parse(JSON.stringify(pro.analises))[0].linhas.length,0,'reabre igual');
+  const h=cardAnaliseProva(pro,'completo'); a.ok(/1:01\.23|1:01,23/.test(h)&&/só com o tempo oficial/.test(h)&&!/<td class="small">Saída/.test(h),'exporta sem trechos inventados');
+  a.ok(JSON.stringify(montarSnapshotTecnico().analises).indexOf('x1')>=0,'o técnico recebe a análise');
+});
+teste('P1 · trechos','T28 · passagens acumuladas de 30 e 62 s: trechos de 30 e 32 s, sem somar 30 + 62',a=>{
+  const an={dist:100,oficialMs:62000,formato:'acumulado',resolMs:10,linhas:[{ini:0,fim:50,v:30000,tipo:'parcial'},{ini:50,fim:100,v:62000,tipo:'parcial'}]};
+  const v=trechosValidar(an); a.eq(v.segs.map(x=>x.ms).join(','),'30000,32000','30 e 32'); a.eq(v.soma,62000,'soma 62, não 92');
+  a.eq(an.linhas[1].v,62000,'o original fica guardado como digitado');
+});
+teste('P1 · trechos','T29 · janelas 0–15 e 10–25 ou lacuna de 5 m: sem soma publicada',a=>{
+  const sob=trechosValidar({dist:25,oficialMs:15000,formato:'trechos',linhas:[{ini:0,fim:15,v:7000},{ini:10,fim:25,v:8000}]});
+  a.eq(sob.soma,null,'sem soma'); a.ok(sob.problemas.some(p=>p.tipo==='sobreposicao'&&p.ini===10&&p.fim===15),'sobreposição 10–15'); a.eq(sob.status,'revisar','revisar');
+  const lac=trechosValidar({dist:25,oficialMs:15000,formato:'trechos',linhas:[{ini:0,fim:15,v:7000},{ini:20,fim:25,v:3000}]});
+  a.eq(lac.soma,null,'sem soma'); a.ok(lac.problemas.some(p=>p.tipo==='lacuna'&&p.ini===15&&p.fim===20),'lacuna 15–20'); a.eq(lac.status,'parcial','parcial');
+  a.ok(/sobreposição entre 10 e 15 m/.test(trechosProblemasTxt(sob)),'o texto identifica onde');
+});
+teste('P1 · trechos','T30 · soma 60,40 s e oficial 60,30 s com resolução 0,01: oficial preservado, excesso de 0,10 s',a=>{
+  const an=_anP('e','2026-12-01',60300,_lin([6600,18000,12550,19800,3450]));
+  const v=trechosValidar(an); a.eq(v.soma,60400,'soma 60,40'); a.eq(v.residuo,100,'+0,10 s'); a.eq(v.status,'revisar','sinaliza');
+  a.eq(an.oficialMs,60300,'oficial preservado'); a.eq(v.segs[3].ms,19800,'nenhum trecho foi ajustado');
+  a.eq(trechosValidar({...an,resolMs:null,linhas:_lin([6600,18000,12550,19700,3460])}).status,'revisar','resolução desconhecida: qualquer diferença sinaliza');
+});
+teste('P1 · trechos','T31 · nado limpo de 30 m em 20 s com 12 ciclos completos: 1,50 m/s, 36 ciclos/min, 2,50 m/ciclo',a=>{
+  const m=trechosMetricas({ini:15,fim:45,ms:20000,tipo:'nado',ciclos:12,cicloTipo:'completo'});
+  a.quase(m.v,1.5,1e-9,'1,50 m/s'); a.quase(m.cpm,36,1e-9,'36 ciclos/min'); a.quase(m.mpc,2.5,1e-9,'2,50 m/ciclo');
+  const s=trechosMetricas({ini:15,fim:45,ms:20000,tipo:'nado'}); a.quase(s.v,1.5,1e-9,'sem contagem: só velocidade'); a.eq(s.cpm,undefined,'sem ciclos');
+  a.eq(trechosMetricas({ini:15,fim:45,ms:20000,tipo:'nado',ciclos:24,cicloTipo:'acoes'}).cpm,undefined,'braçadas isoladas não viram ciclos');
+});
+teste('P1 · trechos','T32 · 50 m LC50 contra 50 m SC25: sem comparação por trecho, nenhuma virada no LC50',a=>{
+  const lc=_anP('l','2026-12-01',30000,[{ini:0,fim:15,v:6000,tipo:'saida'},{ini:15,fim:45,v:20000,tipo:'nado'},{ini:45,fim:50,v:4000,tipo:'chegada'}],{dist:50,piscina:'LC50'});
+  const sc=_anP('s','2026-11-01',29500,[{ini:0,fim:15,v:6000,tipo:'saida'},{ini:15,fim:50,v:23500,tipo:'nado'}],{dist:50,piscina:'SC25'});
+  a.eq(trechosComparar(lc,sc).motivo,'protocolo','sem comparação direta'); a.eq(trechosReferencia(lc,[sc,lc]).ref,null,'nem como referência automática');
+  a.ok(!trechosModelo(50,'LC50').some(x=>x.tipo==='virada'),'nenhuma virada sugerida no 50 de piscina longa');
+  a.ok(trechosModelo(50,'SC25').some(x=>x.tipo==='virada'&&x.ini===20),'no 50 de piscina curta, a virada dos 25');
+});
+teste('P1 · trechos','T33 · mesma posição em dois controles sem distância e líder trocado',a=>{
+  const r=aaControlesAnalisar({controles:[{nome:'boia 2',pos:8,tempoMs:1800000,liderNome:'A'},{nome:'boia 3',pos:8,tempoMs:2400000,liderNome:'B'}]});
+  a.eq(r.passos[0].posicoesGanhas,0,'posição preservada'); a.eq(r.passos[0].vel,null,'sem velocidade inventada'); a.ok(r.passos[0].liderMudou,'troca de líder');
+  a.eq(aaPassoTxt(r.passos[0]),'Manteve a 8ª posição. O líder mudou entre os dois pontos.','texto');
+});
+teste('P1 · trechos','T34 · triatlo com 20 min na água e 90 s de transição: separados na tela e no PDF',a=>{
+  const an={id:'t',tipo:'aa',provaId:'p',nome:'Tri',data:_dAtras(3),modalidade:'triathlon',tri:{aguaMs:1200000,t1Ms:90000,posAgua:15},controles:[],cond:{}};
+  const pro=_atleta({analises:[an]});
+  const h=cardAnaliseAA(pro,'completo');
+  a.ok(/Natação <b class="t">20:00/.test(h),'natação de 20 min'); a.ok(/T1 <b class="t">1:30/.test(h),'transição separada'); a.ok(!/21:30/.test(h),'sem somar a transição à natação');
+  a.ok(/15ª na saída da água/.test(h),'posição na saída da água');
+});
+teste('P1 · trechos','referência escolhida vale acima da automática e fica registrada; sem referência, só o observado',a=>{
+  const r1=_anP('r1','2026-09-01',60500,_lin([6700,18200,12300,19700,3600])), r2=_anP('r2','2026-10-01',60000,_lin([6700,18100,12200,19500,3500]));
+  const at=_anP('a','2026-12-01',60300,_lin([6600,18000,12550,19700,3450]),{refId:'r1'});
+  const R=trechosReferencia(at,[r1,r2,at]); a.eq(R.ref.id,'r1','a escolhida'); a.ok(R.escolhida,'e marcada como escolhida');
+  const so=_anP('s','2026-12-01',60300,_lin([6600,18000,12550,19700,3450]));
+  const pro=_atleta({analises:[so]}); const h=cardAnaliseProva(pro,'resumido');
+  a.ok(/só o observado/.test(h)&&!/Δ = atual/.test(h),'sem referência: sem Δ');
+});
 teste('auditoria P0','T14 · CSS de 200 em 140 s e 400 em 300 s: 80 s/100 m, 1,25 m/s, D′ 25 m',a=>{
   const r=calcularCssPar(200,140000,400,300000);
   a.quase(r.valor.msPor100,80000,0.001,'80 s por 100 m'); a.quase(r.valor.mPorS,1.25,1e-9,'1,25 m/s'); a.quase(r.valor.dPrimeM,25,1e-9,'D′ 25 m');
@@ -14441,7 +14524,7 @@ async function abrirLaudoAtleta(id){
      recusa. É a mesma informação servindo de trava no cliente e no servidor. */
   S.pro={_espelho:id,_dono:id,pbs:(snap&&snap.pbs)||{},resultados:(snap&&snap.resultados)||[],seco:ehAdmin()?((snap&&snap.seco)||[]):secoParaTecnico(snap&&snap.seco),
     /* resumo gravado antes do P0 ainda pode ter bioimpedância: o técnico não lê */
-    alvos:(snap&&snap.alvos)||null,aa:(snap&&snap.aa)||null,bioimp:ehAdmin()?((snap&&snap.bioimp)||[]):[],garmin:ehAdmin()?((snap&&snap.garmin)||[]):[],exames:ehAdmin()?((snap&&snap.exames)||[]):[],_pront:_p};
+    alvos:(snap&&snap.alvos)||null,analises:(snap&&snap.analises)||[],aa:(snap&&snap.aa)||null,bioimp:ehAdmin()?((snap&&snap.bioimp)||[]):[],garmin:ehAdmin()?((snap&&snap.garmin)||[]):[],exames:ehAdmin()?((snap&&snap.exames)||[]):[],_pront:_p};
   ESF=null; push(); render(); window.scrollTo(0,0);
 }
 /* mesma troca de contexto, mas abrindo as MARCAS — o técnico vê exatamente a
@@ -18854,7 +18937,8 @@ function telaMarcas(){
         <div class="row"><div class="grow"><b>${esc(r.comp||'—')}</b><div class="xs muted">${brData(r.data)}</div></div>
           <div class="kpi" style="text-align:right"><div class="v" style="font-size:16px">${fmt(r.tempo,true)}</div>
             ${r.tempo<=melhor?'<div class="l" style="color:var(--ok)">melhor</div>':''}</div>
-          <button class="sm ghost" style="margin-left:6px" onclick="apagarResultado('${r.chave}')">✕</button></div>
+          ${(!S.laudoAtleta||analiseDoResultado(pro,r.chave))?`<button class="sm ghost noprint" style="margin-left:6px" onclick="abrirAnaliseProva('${r.chave}')">${analiseDoResultado(pro,r.chave)?'trechos ✓':'Analisar trechos'}</button>`:''}
+          ${!S.laudoAtleta?`<button class="sm ghost" style="margin-left:6px" onclick="apagarResultado('${r.chave}')">✕</button>`:''}</div>
         ${tr.length>1?`<div class="chips">${tr.map((t,i)=>`<span class="chip">${i+1}º trecho · ${fmt(t,true)}</span>`).join('')}</div>`:''}
       </div>`;}).join('');
     const pts=[...arr].sort((a,b)=>a.data.localeCompare(b.data)).map(r=>({rot:r.data.slice(8,10)+'/'+r.data.slice(5,7)+'/'+r.data.slice(2,4),v:r.tempo}));
@@ -24994,6 +25078,368 @@ function cardTransferencia(pro,motor,comPct,brk){
   </div>`;
 }
 /* P2-B — cartão das parciais de prova, por prova e por origem do registro */
+/* ══ P1 · ANÁLISE DE PROVA POR TRECHOS (auditoria, 24/12/2026) ══════════════
+   O resultado oficial é sagrado: a análise mostra onde o tempo foi gasto, sem
+   nunca mudar o tempo nem espalhar diferença entre trechos.
+
+   PISCINA. Cada trecho tem início e fim em metros, duração, tipo e fonte. A
+   entrada aceita parciais ACUMULADAS (30 s nos 50, 62 s nos 100) ou DURAÇÕES
+   de trecho; converte uma vez e guarda o que foi digitado, para editar depois.
+   A soma só é publicada com cobertura de 0 à chegada, sem sobreposição. A
+   diferença para o tempo oficial aparece como resíduo, nunca redistribuída.
+   Comparação só com prova do mesmo protocolo (piscina, distância, estilo e as
+   MESMAS janelas). Δ = atual − referência: positivo é tempo a mais.
+
+   ÁGUAS ABERTAS E TRIATLO. Controles na ordem oficial, com posição e
+   diferença para o líder no mesmo ponto. Sem distância não há velocidade;
+   sem controle final não há "sprint". Transição do triatlo nunca é natação.
+
+   Tudo fica em `pro.analises`, ligado ao resultado (`chave`) ou à prova de
+   águas abertas (`provaId`). O texto é determinístico e local, sem IA. */
+const TR_TIPOS={saida:'Saída',nado:'Nado',virada:'Virada e retomada',chegada:'Chegada',transicao:'Transição de estilo',parcial:'Parcial'};
+const TR_FASES={unica:'Final direta',eliminatoria:'Eliminatória',semifinal:'Semifinal',final:'Final'};
+const TR_SAIDAS={bloco:'Do bloco',agua:'Dentro da água',revezamento:'Revezamento'};
+const TR_CRONO={eletronica:'Eletrônica',manual:'Manual'};
+const TR_FONTES={oficial:'Oficial (súmula ou placar)',video:'Vídeo',manual:'Anotação manual'};
+const TR_PROTOCOLO='janelas-v1';
+const segS=ms=>(Math.abs(ms)/1000).toFixed(2).replace('.',',');
+const segSinal=ms=>(ms>0?'+':ms<0?'−':'')+segS(ms)+' s';
+/* modelo de janelas para o formulário: em 50 m numa piscina de 50 não há
+   virada (T32); acima de 200 m, parciais de 50 em vez de janelas */
+function trechosModelo(dist,piscina){
+  const L=piscina==='LC50'?50:25;
+  if(!(dist>0))return[];
+  if(dist>200){ const l=[]; for(let m=50;m<=dist;m+=50)l.push({ini:m-50,fim:m,tipo:'parcial'}); return l; }
+  const marcos=[{ini:0,fim:15,tipo:'saida'}];
+  for(let w=L;w<dist;w+=L)marcos.push({ini:w-5,fim:w+(L===50?15:10),tipo:'virada'});
+  marcos.push({ini:dist-5,fim:dist,tipo:'chegada'});
+  const l=[]; let p=0;
+  for(const m of marcos){ if(m.ini>p)l.push({ini:p,fim:m.ini,tipo:'nado'}); l.push(m); p=m.fim; }
+  return l;
+}
+/* converte o que foi digitado em trechos (ms por trecho) */
+function trechosConverter(an){
+  const lin=((an&&an.linhas)||[]).map(x=>({...x,ini:+x.ini,fim:+x.fim})).filter(x=>Number.isFinite(x.ini)&&Number.isFinite(x.fim));
+  if(an&&an.formato==='acumulado'){
+    const ac={0:0};
+    return lin.slice().sort((a,b)=>a.fim-b.fim).map(x=>{
+      const base=ac[x.ini], v=x.v>0?x.v:null;
+      const ms=(v!=null&&base!=null&&v>base)?v-base:null;
+      if(v!=null)ac[x.fim]=v;
+      return{ini:x.ini,fim:x.fim,ms,tipo:x.tipo||'parcial',ciclos:x.ciclos,cicloTipo:x.cicloTipo,fonte:an.fonte||null,acum:v};
+    });
+  }
+  return lin.map(x=>({ini:x.ini,fim:x.fim,ms:x.v>0?x.v:null,tipo:x.tipo||'nado',ciclos:x.ciclos,cicloTipo:x.cicloTipo,fonte:(an&&an.fonte)||null}));
+}
+function trechosValidar(an){
+  const segs=trechosConverter(an), probs=[], dist=+an.dist||0;
+  if(!segs.length)return{segs,problemas:probs,status:'so_oficial',soma:null,residuo:null,completa:false};
+  for(const s of segs){
+    if(!(s.fim>s.ini))probs.push({tipo:'invertido',ini:s.ini,fim:s.fim});
+    if(s.ms==null)probs.push({tipo:'sem_tempo',ini:s.ini,fim:s.fim});
+  }
+  const ord=segs.filter(s=>s.fim>s.ini).sort((a,b)=>a.ini-b.ini||a.fim-b.fim);
+  if(ord.length&&ord[0].ini>0)probs.push({tipo:'lacuna',ini:0,fim:ord[0].ini});
+  for(let i=1;i<ord.length;i++){
+    const a=ord[i-1], b=ord[i];
+    if(b.ini<a.fim)probs.push({tipo:(b.ini===a.ini&&b.fim===a.fim)?'duplicado':'sobreposicao',ini:b.ini,fim:Math.min(a.fim,b.fim)});
+    else if(b.ini>a.fim)probs.push({tipo:'lacuna',ini:a.fim,fim:b.ini});
+  }
+  if(ord.length&&dist&&ord[ord.length-1].fim<dist)probs.push({tipo:'lacuna',ini:ord[ord.length-1].fim,fim:dist});
+  if(ord.length&&dist&&ord[ord.length-1].fim>dist)probs.push({tipo:'alem',ini:dist,fim:ord[ord.length-1].fim});
+  const grave=probs.some(p=>['invertido','sobreposicao','duplicado','alem'].includes(p.tipo));
+  const completa=!probs.length;
+  const soma=completa?segs.reduce((t,s)=>t+s.ms,0):null;
+  const residuo=(soma!=null&&an.oficialMs>0)?soma-an.oficialMs:null;
+  let status=grave?'revisar':(completa?'ok':'parcial');
+  if(status==='ok'&&residuo!=null){
+    const r=an.resolMs>0?an.resolMs:null;
+    if(r!=null?Math.abs(residuo)>r:residuo!==0)status='revisar';
+  }
+  return{segs,problemas:probs,status,soma,residuo,completa};
+}
+const TR_PROB={invertido:'fim antes do início',sem_tempo:'sem tempo',lacuna:'lacuna',sobreposicao:'sobreposição',duplicado:'trecho repetido',alem:'passa da chegada'};
+function trechosProblemasTxt(v){
+  return v.problemas.map(p=>`${TR_PROB[p.tipo]} entre ${p.ini} e ${p.fim} m`).join('; ');
+}
+/* nado limpo: velocidade sempre; ciclos só com contagem de ciclos completos
+   na MESMA janela (T31) */
+function trechosMetricas(s){
+  if(!s||!(s.ms>0)||!(s.fim>s.ini))return null;
+  const d=s.fim-s.ini, v=d/(s.ms/1000), o={v};
+  if(s.ciclos>0&&s.cicloTipo==='completo'){ o.cpm=s.ciclos/(s.ms/60000); o.mpc=d/s.ciclos; }
+  return o;
+}
+const trMesmoProtocolo=(a,b)=>a&&b&&a.tipo==='piscina'&&b.tipo==='piscina'&&a.piscina===b.piscina&&+a.dist===+b.dist&&a.estilo===b.estilo;
+function trechosReferencia(an,lista){
+  const l=(lista||[]).filter(x=>x&&x.id!==an.id);
+  if(an.refId){ const r=l.find(x=>x.id===an.refId); return r?{ref:r,escolhida:true}:{ref:null,escolhida:true}; }
+  const ok=l.filter(x=>trMesmoProtocolo(x,an)&&(x.fase||null)===(an.fase||null)&&(x.saida||null)===(an.saida||null)
+    &&(x.protocolo||TR_PROTOCOLO)===(an.protocolo||TR_PROTOCOLO)&&x.data&&an.data&&x.data<an.data&&trechosValidar(x).status==='ok')
+    .sort((a,b)=>b.data.localeCompare(a.data));
+  return{ref:ok[0]||null,escolhida:false};
+}
+function trechosComparar(an,ref){
+  if(!ref)return{motivo:'sem_ref'};
+  if(!trMesmoProtocolo(an,ref))return{motivo:'protocolo'};
+  const A=trechosValidar(an), B=trechosValidar(ref);
+  const j=v=>v.segs.map(s=>s.ini+'-'+s.fim).sort().join('|');
+  if(A.status==='so_oficial'||B.status==='so_oficial'){
+    return{motivo:'sem_trechos',total:(an.oficialMs>0&&ref.oficialMs>0)?an.oficialMs-ref.oficialMs:null};
+  }
+  if(j(A)!==j(B))return{motivo:'janelas',total:(an.oficialMs>0&&ref.oficialMs>0)?an.oficialMs-ref.oficialMs:null};
+  const linhas=A.segs.slice().sort((a,b)=>a.ini-b.ini).map(s=>{
+    const r=B.segs.find(x=>x.ini===s.ini&&x.fim===s.fim);
+    return{ini:s.ini,fim:s.fim,tipo:s.tipo,refMs:r?r.ms:null,atualMs:s.ms,deltaMs:(r&&r.ms!=null&&s.ms!=null)?s.ms-r.ms:null};
+  });
+  const comD=linhas.filter(x=>x.deltaMs!=null);
+  const perda=comD.filter(x=>x.deltaMs>0).sort((a,b)=>b.deltaMs-a.deltaMs||a.ini-b.ini)[0]||null;
+  const ganho=comD.filter(x=>x.deltaMs<0).sort((a,b)=>a.deltaMs-b.deltaMs||a.ini-b.ini)[0]||null;
+  return{motivo:null,linhas,perda,ganho,total:(an.oficialMs>0&&ref.oficialMs>0)?an.oficialMs-ref.oficialMs:null,statusA:A.status,statusB:B.status};
+}
+function trechosSintese(c){
+  if(!c)return'';
+  const f=[];
+  if(c.total!=null)f.push(c.total>0?`O tempo aumentou ${segS(c.total)} s.`:c.total<0?`O tempo diminuiu ${segS(c.total)} s.`:'O tempo foi o mesmo.');
+  if(c.motivo==='janelas')f.push('Os trechos foram medidos em janelas diferentes: sem comparação trecho a trecho.');
+  if(c.motivo==='protocolo')f.push('A referência é de outra piscina, distância ou estilo: sem comparação trecho a trecho.');
+  if(c.motivo)return f.join(' ');
+  if(c.perda)f.push(`A maior diferença foi de ${segSinal(c.perda.deltaMs)} entre ${c.perda.ini} e ${c.perda.fim} m.`);
+  if(c.ganho)f.push(c.ganho.tipo==='saida'?`A saída foi ${segS(c.ganho.deltaMs)} s mais rápida.`
+    :`O trecho entre ${c.ganho.ini} e ${c.ganho.fim} m foi ${segS(c.ganho.deltaMs)} s mais rápido.`);
+  return f.join(' ');
+}
+/* ── águas abertas: controles ── */
+const ordinalF=n=>n+'ª';
+function aaControlesAnalisar(an){
+  const cs=((an&&an.controles)||[]).map(c=>{
+    const calc=(c.tempoMs>0&&c.liderMs>0)?c.tempoMs-c.liderMs:null;
+    const dif=calc!=null?calc:(Number.isFinite(c.difMs)?c.difMs:null);
+    const inconsistente=calc!=null&&Number.isFinite(c.difMs)&&Math.abs(calc-c.difMs)>=1000;
+    return{...c,dif,inconsistente};
+  });
+  const passos=[];
+  for(let i=1;i<cs.length;i++){
+    const a=cs[i-1], b=cs[i];
+    const dd=(a.distM>=0&&b.distM>0)?b.distM-a.distM:null, dt=(a.tempoMs>0&&b.tempoMs>0)?b.tempoMs-a.tempoMs:null;
+    passos.push({de:a,ate:b,variacaoMs:(a.dif!=null&&b.dif!=null)?b.dif-a.dif:null,
+      posicoesGanhas:(a.pos>0&&b.pos>0)?a.pos-b.pos:null,
+      liderMudou:(a.liderNome&&b.liderNome)?a.liderNome.trim().toLowerCase()!==b.liderNome.trim().toLowerCase():(b.liderMudou===true?true:null),
+      vel:(dd>0&&dt>0)?dd/(dt/1000):null});
+  }
+  return{cs,passos};
+}
+const aaSeg=ms=>{const s=Math.abs(ms)/1000; return(Number.isInteger(s)?String(s):s.toFixed(1).replace('.',','))+' s';};
+function aaPassoTxt(p){
+  const f=[];
+  if(p.posicoesGanhas!=null)f.push(p.posicoesGanhas>0?`Ganhou ${p.posicoesGanhas} ${p.posicoesGanhas===1?'posição':'posições'}`
+    :p.posicoesGanhas<0?`Perdeu ${-p.posicoesGanhas} ${p.posicoesGanhas===-1?'posição':'posições'}`:`Manteve a ${ordinalF(p.ate.pos)} posição`);
+  if(p.variacaoMs!=null)f.push(p.variacaoMs>0?`a diferença para a liderança aumentou ${aaSeg(p.variacaoMs)}`
+    :p.variacaoMs<0?`a diferença para a liderança diminuiu ${aaSeg(p.variacaoMs)}`:'a diferença para a liderança se manteve');
+  let t=f.length?f.join(' e '):'';
+  if(t)t=t[0].toUpperCase()+t.slice(1)+'.';
+  if(p.liderMudou)t+=(t?' ':'')+'O líder mudou entre os dois pontos.';
+  return t;
+}
+/* ── gravação ── */
+function analisesDe(pro){ return((pro&&pro.analises)||[]).filter(Boolean); }
+function analiseDoResultado(pro,chave){ return analisesDe(pro).find(a=>a.tipo==='piscina'&&a.chave===chave)||null; }
+function analiseDaProvaAA(pro,id){ return analisesDe(pro).find(a=>a.tipo==='aa'&&a.provaId===id)||null; }
+async function gravarAnalise(an){
+  if(S.laudoAtleta||(S.pro&&S.pro._espelho))return toast('Só o atleta edita a análise da prova');
+  S.pro.analises=analisesDe(S.pro).filter(a=>a.id!==an.id); an.editado=Date.now(); S.pro.analises.push(an);
+  if(await salvarPro()===false)return false;
+  return true;
+}
+/* ── formulário: piscina ── */
+let TRF=null;
+function abrirAnaliseProva(chave){
+  const r=((S.pro&&S.pro.resultados)||[]).find(x=>x&&x.chave===chave); if(!r)return toast('Resultado não encontrado');
+  const ex=analiseDoResultado(S.pro,chave);
+  if(ex)TRF=JSON.parse(JSON.stringify(ex));
+  else{
+    TRF={id:uid(),tipo:'piscina',chave,piscina:r.piscina||'SC25',estilo:r.estilo,dist:+r.dist,data:r.data,oficialMs:r.tempo,comp:r.comp||'',
+      fase:null,saida:null,crono:null,resolMs:null,fonte:null,protocolo:TR_PROTOCOLO,formato:'acumulado',linhas:[],refId:null,criado:Date.now()};
+    /* reaproveita as parciais já registradas (acumuladas, em passos iguais) */
+    const p=(r.parciais||[]).filter(x=>x>0);
+    if(p.length>1&&p[p.length-1]===r.tempo){ const passo=r.dist/p.length;
+      if(Number.isInteger(passo)){ TRF.linhas=p.map((v,i)=>({ini:i*passo,fim:(i+1)*passo,v,tipo:'parcial'})); TRF.fonte='oficial'; } }
+  }
+  TRF._ver=!!ex; desenharAnaliseProva();
+}
+function lerFormTrechos(){
+  if(!TRF||!document.getElementById('trFase'))return;
+  const v=id=>{const e=document.getElementById(id); return e?e.value:'';};
+  TRF.fase=v('trFase')||null; TRF.saida=v('trSaida')||null; TRF.crono=v('trCrono')||null; TRF.fonte=v('trFonte')||null;
+  TRF.resolMs=v('trResol')?+v('trResol'):null; TRF.formato=v('trFormato')||'acumulado'; TRF.refId=v('trRef')||null; TRF.obs=v('trObs')||'';
+  TRF.linhas=TRF.linhas.map((x,i)=>({ini:+v('trI'+i),fim:+v('trF'+i),v:parseTempo(v('trV'+i)),tipo:v('trT'+i)||x.tipo,
+    ciclos:v('trC'+i)?+v('trC'+i):null,cicloTipo:v('trCT'+i)||null}));
+}
+function trAddLinha(){ lerFormTrechos(); const u=TRF.linhas[TRF.linhas.length-1]; TRF.linhas.push({ini:u?u.fim:0,fim:u?Math.min(+TRF.dist,u.fim+25):15,v:null,tipo:'nado'}); TRF._ver=false; desenharAnaliseProva(); }
+function trRemLinha(i){ lerFormTrechos(); TRF.linhas.splice(i,1); TRF._ver=false; desenharAnaliseProva(); }
+function trUsarModelo(){ lerFormTrechos(); TRF.linhas=trechosModelo(+TRF.dist,TRF.piscina).map(x=>({...x,v:null})); TRF.formato=+TRF.dist>200?'acumulado':'trechos'; TRF._ver=false; desenharAnaliseProva(); }
+async function salvarAnaliseProva(){ lerFormTrechos(); const an={...TRF}; delete an._ver; if(await gravarAnalise(an)!==false){ TRF._ver=true; toast('Análise salva'); desenharAnaliseProva(); } }
+async function apagarAnaliseProva(){ if(!TRF)return; S.pro.analises=analisesDe(S.pro).filter(a=>a.id!==TRF.id); await salvarPro(); fecharSheet(); toast('Análise apagada'); render(); }
+function desenharAnaliseProva(){
+  const a=TRF, sel=(id,obj,v,vazio)=>`<select id="${id}"><option value="">${vazio||'não informado'}</option>${Object.entries(obj).map(([k,t])=>`<option value="${k}" ${v===k?'selected':''}>${t}</option>`).join('')}</select>`;
+  const nome=`${a.dist} m ${a.estilo} · ${a.piscina==='LC50'?'piscina de 50':'piscina de 25'}`;
+  if(a._ver)return sheet(`<h2>Trechos da prova</h2><div class="small muted">${esc(nome)}${a.comp?' · '+esc(a.comp):''} · ${brData(a.data)}</div>
+    ${blocoAnaliseProva(S.pro,a,'completo')}
+    <button class="primary full" style="margin-top:12px" onclick="TRF._ver=false;desenharAnaliseProva()">Editar</button>
+    <button class="ghost full" style="margin-top:8px" onclick="fecharSheet();render()">Fechar</button>`);
+  const outras=analisesDe(S.pro).filter(x=>x.id!==a.id&&trMesmoProtocolo(x,a));
+  const lin=a.linhas.map((x,i)=>`<tr>
+    <td><input id="trI${i}" inputmode="numeric" value="${x.ini??''}" style="width:52px"></td>
+    <td><input id="trF${i}" inputmode="numeric" value="${x.fim??''}" style="width:52px"></td>
+    <td><input id="trV${i}" inputmode="decimal" placeholder="${a.formato==='acumulado'?'passagem':'duração'}" value="${x.v>0?fmt(x.v,true):''}" style="width:78px"></td>
+    <td><select id="trT${i}">${Object.entries(TR_TIPOS).map(([k,t])=>`<option value="${k}" ${x.tipo===k?'selected':''}>${t}</option>`).join('')}</select></td>
+    <td><input id="trC${i}" inputmode="numeric" placeholder="ciclos" value="${x.ciclos??''}" style="width:56px"></td>
+    <td><select id="trCT${i}"><option value="">contagem</option><option value="completo" ${x.cicloTipo==='completo'?'selected':''}>ciclos completos</option><option value="acoes" ${x.cicloTipo==='acoes'?'selected':''}>braçadas isoladas</option></select></td>
+    <td><button class="sm ghost" onclick="trRemLinha(${i})" aria-label="Remover trecho">✕</button></td></tr>`).join('');
+  sheet(`<h2>Analisar trechos</h2>
+    <div class="small muted">${esc(nome)}${a.comp?' · '+esc(a.comp):''} · ${brData(a.data)} · tempo oficial <b class="t">${fmt(a.oficialMs,true)}</b></div>
+    <div class="grid2" style="margin-top:10px">
+      <div class="field"><label>Fase</label>${sel('trFase',TR_FASES,a.fase)}</div>
+      <div class="field"><label>Saída</label>${sel('trSaida',TR_SAIDAS,a.saida)}</div>
+      <div class="field"><label>Cronometragem</label>${sel('trCrono',TR_CRONO,a.crono)}</div>
+      <div class="field"><label>Resolução</label><select id="trResol"><option value="">desconhecida</option><option value="10" ${a.resolMs===10?'selected':''}>0,01 s</option><option value="100" ${a.resolMs===100?'selected':''}>0,1 s</option></select></div>
+      <div class="field"><label>Fonte dos trechos</label>${sel('trFonte',TR_FONTES,a.fonte)}</div>
+      <div class="field"><label>Os tempos digitados são</label><select id="trFormato"><option value="acumulado" ${a.formato==='acumulado'?'selected':''}>passagens acumuladas</option><option value="trechos" ${a.formato==='trechos'?'selected':''}>duração de cada trecho</option></select></div>
+    </div>
+    <div class="xs muted" style="margin-top:4px">Sem trechos, a prova fica salva só com o tempo oficial. Reação e submerso entram dentro do trecho de saída.</div>
+    ${a.linhas.length?`<div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>de (m)</th><th>até (m)</th><th>tempo</th><th>tipo</th><th colspan="2">ciclos no trecho</th><th></th></tr></thead><tbody>${lin}</tbody></table></div>`:''}
+    <div class="row" style="gap:6px;margin-top:8px"><button class="sm ghost" onclick="trAddLinha()">+ trecho</button>
+      <button class="sm ghost" onclick="trUsarModelo()">usar janelas sugeridas</button></div>
+    <div class="field" style="margin-top:10px"><label>Comparar com</label><select id="trRef"><option value="">automático: a prova anterior do mesmo protocolo</option>
+      ${outras.map(x=>`<option value="${x.id}" ${a.refId===x.id?'selected':''}>${brData(x.data)}${x.comp?' · '+esc(x.comp):''} · ${fmt(x.oficialMs,true)}</option>`).join('')}</select></div>
+    <div class="field"><label>Anotações</label><input id="trObs" value="${esc(a.obs||'')}"></div>
+    <button class="primary full" style="margin-top:10px" onclick="salvarAnaliseProva()">Salvar</button>
+    ${analiseDoResultado(S.pro,a.chave)?`<button class="ghost full" style="margin-top:8px" onclick="apagarAnaliseProva()">Apagar análise</button>`:''}
+    <button class="ghost full" style="margin-top:8px" onclick="fecharSheet();render()">Cancelar</button>`);
+}
+/* um bloco que serve à folha da análise e aos três níveis do relatório */
+function blocoAnaliseProva(pro,a,nivel){
+  const v=trechosValidar(a), R=trechosReferencia(a,analisesDe(pro)), c=R.ref?trechosComparar(a,R.ref):{motivo:'sem_ref'};
+  const stF={ok:'trechos completos',parcial:'parcial',revisar:'revisar',so_oficial:'só o tempo oficial'}[v.status];
+  if(nivel==='fonte')return`<div class="xs muted" style="margin-top:6px">${a.dist} m ${esc(a.estilo)} ${a.piscina} · ${brData(a.data)} · fonte: ${esc(TR_FONTES[a.fonte]||'não informada')} · protocolo ${esc(a.protocolo||TR_PROTOCOLO)} · fase ${esc(TR_FASES[a.fase]||'não informada')} · saída ${esc(TR_SAIDAS[a.saida]||'não informada')} · cronometragem ${esc(TR_CRONO[a.crono]||'não informada')} · resolução ${a.resolMs?segS(a.resolMs)+' s':'desconhecida'} · cobertura: ${stF}${v.residuo!=null?` · resíduo ${segSinal(v.residuo)}`:''}${c.motivo==='janelas'?' · referência em janelas diferentes':''}. Limitação: sem estudo de repetibilidade, nenhuma diferença é declarada acima do erro de medida.</div>`;
+  const sint=c.motivo==='sem_ref'?'':trechosSintese(c);
+  const ref=R.ref?`${brData(R.ref.data)}${R.ref.comp?' · '+esc(R.ref.comp):''} · ${fmt(R.ref.oficialMs,true)} (${R.escolhida?'escolhida':'a anterior do mesmo protocolo'})`
+    :(R.escolhida?'a referência escolhida não existe mais':'sem prova anterior do mesmo protocolo: só o observado');
+  const st={ok:'trechos completos',parcial:'parcial',revisar:'revisar',so_oficial:'só o tempo oficial'}[v.status];
+  let h=`<div class="small" style="margin-top:6px">Resultado oficial <b class="t">${fmt(a.oficialMs,true)}</b> · referência: ${ref}</div>`
+    +(sint?`<div class="note" style="margin-top:6px">${sint}</div>`:'');
+  if(nivel==='sintese')return h;
+  if(v.segs.length){
+    const cm=c.linhas||null;
+    h+=`<div style="overflow-x:auto"><table style="margin-top:8px;width:100%"><thead><tr><th>trecho</th>${cm?'<th class="n">referência</th>':''}<th class="n">atual</th>${cm?'<th class="n">Δ</th>':''}<th class="n">vel.</th></tr></thead><tbody>`
+      +v.segs.slice().sort((x,y)=>x.ini-y.ini).map(s=>{const l=cm&&cm.find(x=>x.ini===s.ini&&x.fim===s.fim), m=s.tipo==='nado'?trechosMetricas(s):null;
+        return`<tr><td class="small">${TR_TIPOS[s.tipo]||s.tipo} ${s.ini}–${s.fim} m</td>${cm?`<td class="n">${l&&l.refMs!=null?segS(l.refMs):'—'}</td>`:''}<td class="n">${s.ms!=null?segS(s.ms):'—'}</td>`
+          +`${cm?`<td class="n">${l&&l.deltaMs!=null?segSinal(l.deltaMs).replace(' s',''):'—'}</td>`:''}<td class="n xs">${m?m.v.toFixed(2).replace('.',',')+' m/s'+(m.cpm?` · ${Math.round(m.cpm)} c/min · ${m.mpc.toFixed(2).replace('.',',')} m/c`:''):''}</td></tr>`;}).join('')
+      +(v.soma!=null?`<tr><td class="small"><b>Soma dos trechos</b></td>${cm?'<td></td>':''}<td class="n"><b>${segS(v.soma)}</b></td>${cm?`<td class="n"><b>${c.total!=null?segSinal(c.total).replace(' s',''):''}</b></td>`:''}<td></td></tr>`:'')
+      +`</tbody></table></div>`;
+    if(cm)h+=`<div class="xs muted" style="margin-top:4px">Δ = atual − referência; positivo é tempo a mais. Sem causa atribuída: sem estudo de repetibilidade, diferença pequena pode ser da medição.</div>`;
+  }else h+=`<div class="xs muted" style="margin-top:6px">Prova registrada só com o tempo oficial, sem trechos.</div>`;
+  if(v.status!=='ok'&&v.status!=='so_oficial')h+=`<div class="note warn" style="margin-top:6px"><div class="xs"><b>${st[0].toUpperCase()+st.slice(1)}:</b> ${esc(trechosProblemasTxt(v))||(v.residuo!=null?`a soma dos trechos difere do tempo oficial em ${segSinal(v.residuo)}`:'')}. O tempo oficial não muda e a diferença não é espalhada entre os trechos.</div></div>`;
+  else if(v.residuo)h+=`<div class="xs muted" style="margin-top:4px">Diferença entre a soma e o oficial: ${segSinal(v.residuo)}, dentro da resolução declarada.</div>`;
+  if(nivel==='completo')h+=`<div class="xs muted" style="margin-top:6px">Fonte: ${esc(TR_FONTES[a.fonte]||'não informada')} · protocolo ${esc(a.protocolo||TR_PROTOCOLO)} · fase ${esc(TR_FASES[a.fase]||'não informada')} · saída ${esc(TR_SAIDAS[a.saida]||'não informada')} · cronometragem ${esc(TR_CRONO[a.crono]||'não informada')} · resolução ${a.resolMs?segS(a.resolMs)+' s':'desconhecida'} · cobertura: ${st}${c.motivo==='janelas'?' · referência medida em janelas diferentes':''}${a.obs?' · '+esc(a.obs):''}</div>`;
+  return h;
+}
+/* ── formulário: águas abertas e triatlo ── */
+let AAT=null;
+const AAT_FONTES={oficial:'oficial',manual:'manual',medida:'medida'};
+function abrirAnaliseAA(provaId){
+  const p=(aaCfg(S.pro).provas||[]).find(x=>x.id===provaId); if(!p)return toast('Prova não encontrada');
+  const ex=analiseDaProvaAA(S.pro,provaId);
+  AAT=ex?JSON.parse(JSON.stringify(ex)):{id:uid(),tipo:'aa',provaId,data:p.data,nome:p.nome,dist:p.dist,tempoMs:p.tempo,roupa:p.roupa||null,
+    modalidade:aaCfg(S.pro).mod==='triathlon'?'triathlon':'aguas',cond:{},controles:[],tri:{},criado:Date.now()};
+  AAT._ver=!!ex; desenharAnaliseAA();
+}
+function lerFormAA(){
+  if(!AAT||!document.getElementById('atMod'))return;
+  const v=id=>{const e=document.getElementById(id); return e?e.value.trim():'';}, n=x=>x===''?null:+String(x).replace(',','.');
+  AAT.modalidade=v('atMod')||'aguas';
+  AAT.cond={};
+  for(const k of ['voltas','temp','corrente','onda','grupo','notas']){ const x=v('atC_'+k); if(x)AAT.cond[k]={v:x,f:v('atF_'+k)||'manual'}; }
+  AAT.controles=AAT.controles.map((c,i)=>({id:c.id||uid(),nome:v('atN'+i),distM:n(v('atD'+i)),tempoMs:parseTempo(v('atT'+i)),pos:n(v('atP'+i)),
+    liderMs:parseTempo(v('atL'+i)),difMs:v('atDf'+i)?parseTempo(v('atDf'+i)):null,liderNome:v('atLN'+i)||null,fonte:v('atFo'+i)||'manual'}));
+  AAT.tri={aguaMs:parseTempo(v('atAgua')),t1Ms:parseTempo(v('atT1')),posAgua:n(v('atPA'))};
+}
+function atAdd(){ lerFormAA(); AAT.controles.push({}); AAT._ver=false; desenharAnaliseAA(); }
+function atRem(i){ lerFormAA(); AAT.controles.splice(i,1); AAT._ver=false; desenharAnaliseAA(); }
+async function salvarAnaliseAA(){ lerFormAA(); const an={...AAT}; delete an._ver; if(await gravarAnalise(an)!==false){ AAT._ver=true; toast('Análise salva'); desenharAnaliseAA(); } }
+function desenharAnaliseAA(){
+  const a=AAT;
+  if(a._ver)return sheet(`<h2>Trechos da prova</h2><div class="small muted">${esc(a.nome||'')} · ${brData(a.data)}</div>
+    ${blocoAnaliseAA(a,'completo')}
+    <button class="primary full" style="margin-top:12px" onclick="AAT._ver=false;desenharAnaliseAA()">Editar</button>
+    <button class="ghost full" style="margin-top:8px" onclick="fecharSheet();render()">Fechar</button>`);
+  const fo=(k,f)=>`<select id="atF_${k}">${Object.entries(AAT_FONTES).map(([x,t])=>`<option value="${x}" ${f===x?'selected':''}>${t}</option>`).join('')}</select>`;
+  const cond=[['voltas','Voltas'],['temp','Temperatura da água (°C)'],['corrente','Corrente'],['onda','Ondulação'],['grupo','Grupo / bateria'],['notas','Boias e alimentação']]
+    .map(([k,t])=>{const c=(a.cond||{})[k]||{}; return`<div class="field"><label>${t}</label><div class="row" style="gap:6px"><input id="atC_${k}" value="${esc(c.v||'')}" class="grow">${fo(k,c.f||'manual')}</div></div>`;}).join('');
+  const lin=a.controles.map((c,i)=>`<tr>
+    <td><input id="atN${i}" placeholder="boia 1" value="${esc(c.nome||'')}" style="width:70px"></td>
+    <td><input id="atD${i}" inputmode="decimal" value="${c.distM??''}" style="width:60px"></td>
+    <td><input id="atT${i}" inputmode="decimal" value="${c.tempoMs>0?fmt(c.tempoMs,true):''}" style="width:78px"></td>
+    <td><input id="atP${i}" inputmode="numeric" value="${c.pos??''}" style="width:44px"></td>
+    <td><input id="atL${i}" inputmode="decimal" value="${c.liderMs>0?fmt(c.liderMs,true):''}" style="width:78px"></td>
+    <td><input id="atDf${i}" inputmode="decimal" value="${Number.isFinite(c.difMs)?fmt(c.difMs,true):''}" style="width:60px"></td>
+    <td><input id="atLN${i}" value="${esc(c.liderNome||'')}" style="width:70px"></td>
+    <td><select id="atFo${i}">${Object.entries(AAT_FONTES).map(([x,t])=>`<option value="${x}" ${(c.fonte||'manual')===x?'selected':''}>${t}</option>`).join('')}</select></td>
+    <td><button class="sm ghost" onclick="atRem(${i})" aria-label="Remover controle">✕</button></td></tr>`).join('');
+  sheet(`<h2>Analisar a prova</h2>
+    <div class="small muted">${esc(a.nome||'')} · ${brData(a.data)} · ${a.dist?aaKm(a.dist)+' oficiais':'distância não informada'}${a.tempoMs?' · '+fmt(a.tempoMs,true):''}</div>
+    <div class="field" style="margin-top:10px"><label>Tipo</label><select id="atMod"><option value="aguas" ${a.modalidade!=='triathlon'?'selected':''}>Águas abertas</option><option value="triathlon" ${a.modalidade==='triathlon'?'selected':''}>Triatlo</option></select></div>
+    ${a.modalidade==='triathlon'?`<div class="grid2"><div class="field"><label>Tempo na água</label><input id="atAgua" inputmode="decimal" value="${a.tri&&a.tri.aguaMs>0?fmt(a.tri.aguaMs,true):''}"></div>
+      <div class="field"><label>Transição (T1)</label><input id="atT1" inputmode="decimal" value="${a.tri&&a.tri.t1Ms>0?fmt(a.tri.t1Ms,true):''}"></div>
+      <div class="field"><label>Posição na saída da água</label><input id="atPA" inputmode="numeric" value="${a.tri&&a.tri.posAgua!=null?a.tri.posAgua:''}"></div></div>`:''}
+    <div class="eyebrow" style="margin-top:10px">condições (o que não se sabe fica em branco)</div>${cond}
+    <div class="eyebrow" style="margin-top:10px">controles, na ordem oficial</div>
+    ${a.controles.length?`<div style="overflow-x:auto"><table><thead><tr><th>ponto</th><th>m</th><th>tempo</th><th>pos.</th><th>líder</th><th>dif.</th><th>quem lidera</th><th>fonte</th><th></th></tr></thead><tbody>${lin}</tbody></table></div>`:''}
+    <button class="sm ghost" style="margin-top:6px" onclick="atAdd()">+ controle</button>
+    <div class="xs muted" style="margin-top:4px">Mesmo referencial de largada, grupo e classificação em todos os pontos. Sem distância, o app compara posição e diferença, sem velocidade.</div>
+    <button class="primary full" style="margin-top:10px" onclick="salvarAnaliseAA()">Salvar</button>
+    <button class="ghost full" style="margin-top:8px" onclick="fecharSheet();render()">Cancelar</button>`);
+}
+function blocoAnaliseAA(a,nivel){
+  const r=aaControlesAnalisar(a), f=[];
+  let h='';
+  if(a.modalidade==='triathlon'&&a.tri&&(a.tri.aguaMs>0||a.tri.t1Ms>0))
+    h+=`<div class="small" style="margin-top:6px">Natação <b class="t">${a.tri.aguaMs>0?fmt(a.tri.aguaMs,true):'—'}</b>${a.tri.posAgua?` · ${ordinalF(a.tri.posAgua)} na saída da água`:''} · transição T1 <b class="t">${a.tri.t1Ms>0?fmt(a.tri.t1Ms,true):'—'}</b>, separada da natação</div>`;
+  for(const p of r.passos){ const t=aaPassoTxt(p); if(t)f.push(`<b>${esc(p.de.nome||'ponto')} → ${esc(p.ate.nome||'ponto')}:</b> ${t}`); }
+  if(f.length)h+=`<div class="note" style="margin-top:6px">${f.join('<br>')}</div>`;
+  if(nivel==='sintese')return h||'<div class="xs muted" style="margin-top:6px">Sem controles registrados.</div>';
+  if(r.cs.length)h+=`<div style="overflow-x:auto"><table style="margin-top:8px;width:100%"><thead><tr><th>ponto</th><th class="n">m</th><th class="n">tempo</th><th class="n">pos.</th><th class="n">dif. líder</th><th class="n">vel. do trecho</th></tr></thead><tbody>`
+    +r.cs.map((c,i)=>{const p=i?r.passos[i-1]:null; return`<tr><td class="small">${esc(c.nome||'—')}${c.inconsistente?' <span class="xs" style="color:var(--clock)">diferença informada não bate com a calculada</span>':''}</td>
+      <td class="n">${c.distM!=null?Math.round(c.distM):'—'}</td><td class="n">${c.tempoMs>0?fmt(c.tempoMs,true):'—'}</td><td class="n">${c.pos?ordinalF(c.pos):'—'}</td>
+      <td class="n">${c.dif!=null?(c.dif>0?'+':'')+aaSeg(c.dif):'—'}</td><td class="n xs">${p&&p.vel?p.vel.toFixed(2).replace('.',',')+' m/s':'—'}</td></tr>`;}).join('')+`</tbody></table></div>`;
+  else if(!(a.modalidade==='triathlon'&&a.tri&&a.tri.aguaMs))h+=`<div class="xs muted" style="margin-top:6px">Prova registrada só com o resultado, sem controles.</div>`;
+  if(nivel==='completo'){
+    const c=Object.entries(a.cond||{}).map(([k,x])=>`${({voltas:'voltas',temp:'água',corrente:'corrente',onda:'ondulação',grupo:'grupo',notas:'notas'})[k]||k}: ${esc(x.v)} (${x.f})`);
+    h+=`<div class="xs muted" style="margin-top:6px">${c.length?c.join(' · '):'Condições não informadas.'} Distância de GPS não substitui a oficial. Sem controle final, o app não cria trecho de chegada.</div>`;
+  }
+  return h;
+}
+/* ── no relatório ── */
+function cardAnaliseProva(pro,nivel){
+  const l=analisesDe(pro).filter(a=>a.tipo==='piscina').sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  if(!l.length)return'';
+  const a=l[0];
+  return`<div class="card" data-dom="prova"><div class="eyebrow">análise de prova por trechos${info('Análise de prova',
+    'Mostra onde o tempo foi gasto em relação à prova anterior do mesmo protocolo (piscina, distância, estilo e as mesmas janelas). O tempo oficial nunca muda; a diferença entre a soma dos trechos e o oficial aparece como resíduo.')}</div>
+    <h3 style="margin:3px 0 0">${a.dist} m ${esc(a.estilo)} · ${a.piscina==='LC50'?'piscina de 50':'piscina de 25'}${a.comp?` · ${esc(a.comp)}`:''} · ${brData(a.data)}</h3>
+    ${blocoAnaliseProva(pro,a,nivel)}</div>`;
+}
+function cardAnaliseProvaFonte(pro){
+  const l=analisesDe(pro).filter(a=>a.tipo==='piscina'); if(!l.length)return'';
+  return`<div class="card" data-dom="prova"><div class="eyebrow">análise de prova — fonte, protocolo e cobertura</div>${l.sort((a,b)=>(b.data||'').localeCompare(a.data||'')).slice(0,5).map(a=>blocoAnaliseProva(pro,a,'fonte')).join('')}</div>`;
+}
+function cardAnaliseAA(pro,nivel){
+  const l=analisesDe(pro).filter(a=>a.tipo==='aa').sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  if(!l.length)return'';
+  const a=l[0];
+  return`<div class="card" data-dom="prova"><div class="eyebrow">análise da prova</div>
+    <h3 style="margin:3px 0 0">${esc(a.nome||'Prova')} · ${brData(a.data)}</h3>${blocoAnaliseAA(a,nivel)}</div>`;
+}
 function cardParciais(pro,motor,comPct){
   const ref=motor.provaRef; if(!ref)return'';
   const pp=parciaisProva(pro,ref.d,ref.e,ref.pis);
@@ -25995,6 +26441,8 @@ function paginaResumo(pro,motor,comPct){
         n:`${p.calN||0} prova(s) usada(s) na calibração`,interpretacao:`${p.banda}. Qualidade dos dados ${p.qual}%`,
         limitacao:`${p.calN?`calibrada por ${p.calN} prova(s) suas`:'<b>sem competição para calibrar</b>'} — a faixa é heurística, sem cobertura estatística conhecida, e a qualidade dos dados não é probabilidade`})
       :`<p class="small muted">${ref?`<b>Indisponível para ${esc(nome)}</b> — ${motivoSemProjecao(pro,ref)}. O app não mostra a projeção de outra prova no lugar.`:'Sem prova em foco.'}</p>`)}
+    ${(()=>{const l=analisesDe(pro).filter(a=>a.tipo==='piscina').sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+      return l.length?bloco(6,`Última prova analisada: ${l[0].dist} m ${esc(l[0].estilo)} ${l[0].piscina}`,blocoAnaliseProva(pro,l[0],'sintese')):'';})()}
     ${bloco(5,'O que impede uma conclusão mais forte',
       lim.length?`<ul class="small" style="margin:6px 0 0;padding-left:18px;line-height:1.6">${lim.slice(0,7).map(x=>`<li>${x}</li>`).join('')}</ul>`
         :'<p class="small muted">Nenhuma limitação relevante detectada nas fontes desta prova.</p>')}
@@ -26306,6 +26754,8 @@ function telaRelatorio(){
       sc('resumo',()=>cardResumoExec(pro,motor,comPct)),'perf'],
     ['Associações observadas','Cruzamentos do seu próprio histórico. Associação, nunca causa.',
       sc('correlações',()=>cardCorrelacoes(pro,comPct)),'perf'],
+    ['Análise de prova por trechos','Onde o tempo foi gasto na última prova analisada, contra a anterior do mesmo protocolo.',
+      sc('análise de prova',()=>cardAnaliseProva(pro,'resumido')),'prova'],
     ['Indicadores para decisão','Leitura dos dados para o técnico decidir. O app não prescreve treino.',
       sc('indicadores para decisão',()=>cardPlanoAcao(pro,motor,diag,comPct)),'carga']
   ],_N_FEITAS); _N_APOIO=S_.n+1; return S_.html;})()}
@@ -26321,7 +26771,8 @@ function telaRelatorio(){
   ${sc('projeção',()=>cardPredicao(pro,comPct,motor.estado))}
   ${sc('aprendizado do modelo',()=>cardAprendizado(pro))}
   ${sc('treino → prova',()=>cardTransferencia(pro,motor,comPct,brk))}
-  ${sc('parciais de prova',()=>cardParciais(pro,motor,comPct))}`)}
+  ${sc('parciais de prova',()=>cardParciais(pro,motor,comPct))}
+  ${sc('análise de prova — procedência',()=>cardAnaliseProvaFonte(pro))}`)}
   ${acc('rel_cap',_N_APOIO+'.2 Capacidade e splits','onde está a sua velocidade e onde ela escapa',`
   ${sc('estado',()=>cardEstado(pro,comPct,sem))}
   ${sc('seu estado atual',()=>cardBaseline(pro,comPct))}

@@ -476,7 +476,7 @@ function aaCardProvas(pro){
   const l=[...(aaCfg(pro).provas||[])].sort((a,b)=>b.data.localeCompare(a.data)),eu=!S.laudoAtleta;
   return`<div class="card" data-dom="prova"><div class="eyebrow">provas nadadas</div>
     ${l.length?`<table style="margin-top:6px;width:100%"><thead><tr><th>prova</th><th class="n">distância</th><th class="n">tempo</th><th class="n">/100 m</th></tr></thead><tbody>
-      ${l.map(p=>`<tr><td>${eu?`<button class="sm ghost noprint" style="float:right" aria-label="Editar ${esc(p.nome)}" onclick="abrirAaProva('${esc(p.id)}')">✎</button>`:''}<b>${esc(p.nome)}</b><span class="xs muted" style="display:block">${brData(p.data)}${p.roupa==='neo'?' · neoprene':''}</span></td><td class="n">${aaKm(p.dist)}</td><td class="n">${aaTempo(p.tempo)}</td><td class="n"><b>${aaTempo(p.tempo/(p.dist/100))}</b></td></tr>`).join('')}</tbody></table>
+      ${l.map(p=>`<tr><td>${eu?`<button class="sm ghost noprint" style="float:right" aria-label="Editar ${esc(p.nome)}" onclick="abrirAaProva('${esc(p.id)}')">✎</button>`:''}${(eu||analiseDaProvaAA(pro,p.id))?`<button class="sm ghost noprint" style="float:right;margin-right:4px" onclick="abrirAnaliseAA('${esc(p.id)}')">${analiseDaProvaAA(pro,p.id)?'trechos ✓':'trechos'}</button>`:''}<b>${esc(p.nome)}</b><span class="xs muted" style="display:block">${brData(p.data)}${p.roupa==='neo'?' · neoprene':''}</span></td><td class="n">${aaKm(p.dist)}</td><td class="n">${aaTempo(p.tempo)}</td><td class="n"><b>${aaTempo(p.tempo/(p.dist/100))}</b></td></tr>`).join('')}</tbody></table>
       <div class="xs muted" style="margin-top:6px">Percurso, correnteza e onda mudam de uma prova para outra. Compare com cuidado.</div>`
     :`<div class="small muted" style="margin-top:4px">${eu?'Nenhuma prova registrada. No triathlon, lance só o trecho de natação.':'Nenhuma prova registrada pelo atleta.'}</div>`}
     ${eu?'<button class="ghost full noprint" style="margin-top:10px" onclick="abrirAaProva()">+ Prova nadada</button>':''}</div>`;
@@ -491,7 +491,7 @@ function telaRelatorioAA(){
     perda:['Da piscina para o aberto','Quanto do seu ritmo de piscina chega às águas abertas.',()=>aaCardPerda(pro),'perf'],
     mpb:['Coração e ritmo','Quanto você anda por batimento.',()=>aaCardMpb(pro),'perf'],
     carga:['Carga e modalidades','Natação, bicicleta, corrida e força na mesma conta.',()=>aaCardModalidades(pro)+cardFadiga(),'carga'],
-    provas:['Provas','O seu histórico e a regra do neoprene.',()=>aaCardProvas(pro)+aaCardNeoprene(pro),'prova']};
+    provas:['Provas','O seu histórico, a análise da última prova e a regra do neoprene.',()=>aaCardProvas(pro)+cardAnaliseAA(pro,'completo')+aaCardNeoprene(pro),'prova']};
   /* a ordem segue a pergunta de cada um: posso fazer, em quanto faço, onde melhoro */
   const ordem={iniciante:['marcos','volume','ritmo','sust','carga','provas'],
     experiente:['ritmo','sust','volume','mpb','perda','provas','carga']}[exp]

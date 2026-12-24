@@ -173,5 +173,71 @@ O que foi feito:
 - ~~Texto do alerta do extrato~~ **Resolvido (24/12, decisão do Bruno):** o alerta de dissociação ficou descritivo, sem citar overtraining: "vale conversar com o técnico antes de subir a carga e, se persistir, procurar avaliação profissional. O app mostra o padrão, não faz diagnóstico." O veto continua como estava.
 - T06 vai para o P2.3 e T13 vai para o P2.2.
 
+## P1 · Análise de prova por trechos (24/12/2026)
+
+### O que foi feito
+
+**Onde fica**
+- O botão "Analisar trechos" fica ao lado de cada resultado em Marcas.
+- Nas águas abertas, o botão "trechos" fica em cada prova nadada.
+- Tudo é gravado em `pro.analises`, ligado ao resultado (`chave`) ou à prova de águas abertas (`provaId`).
+- O técnico recebe as análises no resumo, só para leitura.
+
+**Piscina**
+- Campos registrados: piscina, estilo, distância, fase, saída, cronometragem, resolução, data, fonte e protocolo (`janelas-v1`).
+- Os tempos podem ser digitados como passagens acumuladas ou como duração de cada trecho. O app converte uma vez e guarda o que foi digitado, para editar depois.
+- O formulário já vem preenchido com as parciais que o resultado tinha.
+- O botão "usar janelas sugeridas" monta as janelas: saída 0–15 m, virada, chegada. Não há virada no 50 m em piscina de 50. Acima de 200 m, sugere parciais de 50 m.
+- `trechosValidar` confere a cobertura de 0 à chegada. Ele aponta lacuna, sobreposição, trecho repetido, trecho invertido e trecho além da chegada.
+- A soma só é publicada com a cobertura completa. A diferença para o tempo oficial aparece como resíduo, e o caso fica "revisar" quando passa da resolução declarada (ou qualquer diferença, se a resolução é desconhecida). O resíduo nunca é espalhado entre os trechos.
+- Referência: a prova anterior do mesmo protocolo (piscina, distância, estilo, fase e saída), ou a escolhida pelo atleta, que fica registrada.
+- A comparação trecho a trecho só acontece com as mesmas janelas. Δ = atual − referência.
+- A síntese diz a maior perda e o maior ganho, sem atribuir causa.
+- No nado limpo: velocidade sempre. Ciclos por minuto e metros por ciclo só com contagem de ciclos completos na mesma janela.
+
+**Águas abertas e triatlo**
+- Condições registradas, cada uma com a fonte (oficial, manual ou medida). O que não se sabe fica em branco.
+- Controles na ordem oficial, com distância, tempo, posição, tempo do líder ou diferença oficial, e quem lidera.
+- O app marca quando a diferença informada não bate com a calculada.
+- Entre dois controles: posições ganhas, variação da diferença para o líder e troca de líder.
+- Velocidade só com distância e tempo dos dois lados. Sem controle final, não há trecho de chegada.
+- No triatlo, a natação, a posição na saída da água e a transição T1 aparecem separadas. A transição nunca é somada à natação.
+
+**Relatório**
+- **Síntese:** um bloco "Última prova analisada" na página um, com resultado, referência e principal diferença.
+- **Resumido:** a seção "Análise de prova por trechos", com a tabela.
+- **Completo:** o cartão de procedência (fonte, protocolo, cobertura, resíduo e limitação) no nível 3.
+- Relatório de águas abertas: o cartão da análise entra na seção Provas.
+- O texto é montado no app, sem IA.
+
+### Testes T25–T34
+
+| Teste | Situação |
+|---|---|
+| T25 | 60,30 s, +0,30 s, Δ por trecho, e a síntese exatamente igual ao texto de controle. Passa. |
+| T26 | "Ganhou 4 posições e a diferença para a liderança aumentou 6 s." Sem posição, só a diferença. Passa. |
+| T27 | Só o tempo oficial: salva, reabre, exporta sem trechos e vai no resumo do técnico. Passa. |
+| T28 | Passagens de 30 e 62 s viram trechos de 30 e 32 s, e o digitado fica guardado. Passa. |
+| T29 | Sobreposição de 10–15 m e lacuna de 15–20 m identificadas, sem soma. Passa. |
+| T30 | Oficial preservado, +0,10 s sinalizado e nenhum trecho ajustado. Com resolução desconhecida, qualquer diferença sinaliza. Passa. |
+| T31 | 1,50 m/s, 36 ciclos/min e 2,50 m/ciclo. Sem contagem, ou com braçadas isoladas, só a velocidade. Passa. |
+| T32 | 50 m LC50 contra SC25 não se comparam, nem como referência automática. Sem virada no LC50. Passa. |
+| T33 | Posição mantida (8ª), sem velocidade, e troca de líder informada. Passa. |
+| T34 | Natação de 20:00 e T1 de 1:30 separadas, sem somar 21:30. Passa. |
+
+Também há um teste da referência escolhida (vale acima da automática). Sem referência, o app mostra só o observado.
+
+**Suíte:** 552 casos, todos passando.
+
+**Teste manual na demonstração, com dados fictícios:**
+- Em Marcas: abrir o resultado, que veio preenchido com as quatro parciais oficiais; salvar; reabrir.
+- Os três PDFs: a Síntese mostra o bloco, o Resumido também a tabela, e o Completo também a procedência. Nenhum com NaN ou undefined.
+- Celular (375 px): o cartão fica legível.
+
+### Limites
+- Não há estudo de repetibilidade. Por isso nenhuma diferença é declarada acima do erro de medida, e o texto diz isso.
+- Medley: os trechos de cada estilo e as transições são registrados como tipos de trecho. Não há métrica própria por estilo.
+- A referência só pode ser escolhida pelo atleta. O técnico vê a análise, mas não edita, porque a tela do técnico é só leitura.
+
 ### Próximo
-P1 (análise de prova por trechos), começando pelo T25 e pelo T26, depois do merge do P0.
+P2.1 (referências individuais), depois do merge do P1.
