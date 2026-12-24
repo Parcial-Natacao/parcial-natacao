@@ -1361,6 +1361,7 @@ function camposSeguranca(k,v){
   /* pedido de saída: o app não revoga token (isso é do servidor), ele deixa
      este recado e o Apps Script avisa o fabricante */
   else if(k.startsWith('saida_')){ o.dono=val.uid||k.slice(6).split('_')[0]||null; o.categoria='saida'; }
+  else if(k.startsWith('prv_')){ o.dono=val.dono||k.slice(4).split('_')[0]||null; o.categoria='prev'; }
   else if(k.startsWith('pt_')){ o.dono=(k.slice(3).split('_')[0]||null);o.geradorVersao=val.origem?.tipo==='gerador'?(val.origem.versao||null):null; }
   else if(k.startsWith('u_')){
     o.dono=val.id||null;                       /* uid do Firebase, para casar com request.auth.uid */
@@ -12079,6 +12080,45 @@ teste('P2.5 · assinatura','P25-18/19 · recuperação geral, sem escore reativa
   a.ok(!/<polygon points="[^"]*" fill="var\(--water\)"/.test(h),'com eixo faltando, sem polígono preenchido');
   a.ok(/repetição|tomada/.test(h)&&!/\btiro/.test(h.replace(/<[^>]+>/g,'')),'tomada de tempo, não tiro');
   a.ok(/Direta \(mesma distância, estilo e piscina\)/.test(h)&&/Ritmo competitivo/.test(h),'quadro de exposição no cartão (tela e PDF usam o mesmo HTML)');
+});
+/* ── P2.4 · PR 3 — IDEMPOTÊNCIA E TAMANHO (T72–T75; T72 também no emulador) ── */
+teste('P2.4 · persistência','T72 · duas gravações simultâneas da mesma chave: uma emissão',async a=>{
+  const rec={k:'A1|mc1|pr1|unica|1|24h|ultima|p22-v1|prospectivo',valorMs:30500,criadoEm:1};
+  const k=kPrev('A1',rec.k);
+  try{
+    const [r1,r2]=await Promise.all([gravarPrevAtomica('A1',rec),gravarPrevAtomica('A1',{...rec,valorMs:99999,criadoEm:2})]);
+    a.eq([r1,r2].filter(r=>r.criado).length,1,'só uma cria'); a.eq((await DB.get(k)).valorMs,30500,'e a primeira fica');
+    a.eq(kPrev('A1',rec.k),k,'chave determinística'); a.ok(kPrev('A2',rec.k)!==k,'outro atleta, outra chave');
+  } finally { await DB.set(k,null); }
+});
+teste('P2.4 · persistência','T73 · falha no meio da gravação e nova tentativa: sem duplicar, sem perder',async a=>{
+  const rec={k:'A1|mc1|pr1|unica|1|7d|ultima|p22-v1|prospectivo',valorMs:30500,criadoEm:1}, k=kPrev('A1',rec.k);
+  const orig=DB.set; let vezes=0;
+  try{
+    DB.set=async(kk,v,sh)=>{ const r=await orig.call(DB,kk,v,sh); if(kk===k&&vezes++===0)throw new Error('rede caiu depois de gravar'); return r; };
+    const r1=await gravarPrevAtomica('A1',rec); a.ok(!r1.criado&&r1.existente,'a falha é reconhecida: o documento existe');
+    const r2=await gravarPrevAtomica('A1',rec); a.ok(!r2.criado&&r2.existente,'a nova tentativa não cria de novo');
+    const l=[{...rec}]; const s1=await sincronizarPrevisoes('A1',l); a.eq(s1.existentes,1,'sincronizar reconhece o existente'); a.ok(l[0].sinc,'e marca como no servidor');
+  } finally { DB.set=orig; await DB.set(k,null); }
+});
+teste('P2.4 · persistência','T74 · migração repetida dos registros para documentos próprios: sem duplicidade',async a=>{
+  const l=[1,2,3].map(i=>({k:'A9|e|p|unica|1|24h|m'+i+'|p22-v1|prospectivo',valorMs:30000+i,criadoEm:i}));
+  try{
+    const s1=await sincronizarPrevisoes('A9',l.map(x=>({...x}))), s2=await sincronizarPrevisoes('A9',l.map(x=>({...x})));
+    a.eq(s1.criados,3,'três criados'); a.eq(s2.criados,0,'segunda vez: nenhum'); a.eq(s2.existentes,3,'reconhece os três');
+    a.eq(PREV_DOCS,false,'desligado até a regra de prv_ ser publicada');
+  } finally { for(const x of l)await DB.set(kPrev('A9',x.k),null); }
+});
+teste('P2.4 · persistência','T75 · carga sintética crescente: tamanho por registro e folga do documento',a=>{
+  const reg=i=>({k:`A1|mc${i}|pr${i}|unica|1|24h|ultima|p22-v1|prospectivo`,atleta:'A1',evento:'mc'+i,prova:'pr'+i,d:50,e:'peito',pis:'SC25',fase:'unica',agendaVer:1,
+    agenda:'2027-01-10T10:00@America/Sao_Paulo',largadaMs:1,horizonte:'24h',corte:1,param:'p22-v1',modo:'prospectivo',modelo:'ultima',status:'emitida',valorMs:30500,motivo:null,
+    low:null,high:null,legado:false,criadoEm:1,entradas:{nResultados:5,ultimaData:'2026-12-05',nTiros:null}});
+  const o100=orcamentoPro({prevReg:[...Array(100)].map((_,i)=>reg(i))}), o1000=orcamentoPro({prevReg:[...Array(1000)].map((_,i)=>reg(i))});
+  const porReg=(o1000.total-o100.total)/900;
+  a.ok(porReg>300&&porReg<800,`cerca de ${Math.round(porReg)} bytes por registro`);
+  a.ok(o1000.pct<80,'mil registros cabem com folga');
+  /* 12 registros por prova (2 horizontes × 6 candidatos): o pro_ suporta ~ */
+  a.ok(Math.floor(LIM_SEGURO/(porReg*12))>=100,'mais de cem provas antes do limite seguro, sem contar o resto do pro_');
 });
 /* ── P2.4 · PR 2 — INTEGRIDADE TEMPORAL (T66–T71) ───────────────────────────── */
 teste('P2.4 · tempo','T66 · teste feito na segunda e lançado na sexta não entra no corte de quarta',a=>{
@@ -25295,6 +25335,72 @@ function instanteLocal(data,hora,tz){
 const MOTIVO_HORA={ambiguo:'horário ambíguo nesse fuso (fim do horário de verão): confirme o horário',inexistente:'horário que não existe nesse fuso (início do horário de verão): confirme o horário',invalido:'fuso ou horário inválido'};
 /* ── A05: largada real ── */
 const LARGADA_DESVIO_MAX_MS=2*3600e3;   /* versão p22: além disso, o horizonte deixa de valer */
+/* ══ P2.4 · PR 3 — IDEMPOTÊNCIA DISTRIBUÍDA E TAMANHO (A06, A07) ═══════════
+   A06. Hoje a trava da rotina dos cortes é só deste aparelho, e a lista mora
+   dentro do documento `pro_`, que é regravado inteiro (o último a gravar
+   vence). Dois aparelhos no mesmo corte podiam gravar o mesmo registro, ou um
+   apagar o do outro. A saída é um documento por previsão, com chave
+   determinística (prv_<uid>_<código da chave lógica>), criado numa transação
+   que só cria: se já existe, fica o que está lá. A regra do Firestore só
+   deixa CRIAR, nunca alterar, e só o dono lê (o técnico não).
+   ⚠️ DESLIGADO (PREV_DOCS=false) até o Bruno publicar a regra de `prv_`:
+   sem ela, a gravação seria recusada. Ligado, a lista em `pro.prevReg` vira
+   espelho local e cada registro diz se já está no servidor (`sinc`).
+   A07. `orcamentoPro` mede o tamanho de cada campo do `pro_` contra o limite
+   de 1 MiB do Firestore, para decidir com número quando mover algo. */
+const PREV_DOCS=false;
+function hashCurto(str){ let h1=0x811c9dc5,h2=7; for(let i=0;i<str.length;i++){ const ch=str.charCodeAt(i); h1=Math.imul(h1^ch,16777619)>>>0; h2=(Math.imul(h2,31)+ch)>>>0; } return h1.toString(36)+h2.toString(36); }
+const kPrev=(uid,k)=>`prv_${uid}_${hashCurto(String(k))}`;
+/* cria uma vez; se já existe, devolve o que está lá (nunca sobrescreve) */
+const _prevFila=new Map();
+async function gravarPrevAtomica(uid,rec){
+  /* mesma chave no mesmo aparelho: uma de cada vez (entre aparelhos, quem
+     garante é a transação do Firestore e a regra que só deixa criar) */
+  const k0=kPrev(uid,rec.k), antes=_prevFila.get(k0)||Promise.resolve();
+  const vez=antes.then(()=>_gravarPrevAtomica(uid,rec),()=>_gravarPrevAtomica(uid,rec));
+  _prevFila.set(k0,vez.catch(()=>{}));
+  return vez;
+}
+async function _gravarPrevAtomica(uid,rec){
+  const k=kPrev(uid,rec.k), doc={...rec,dono:uid};
+  if(!FB){
+    const v=await DB.get(k).catch(()=>null); if(v)return{criado:false,existente:v};
+    try{ await DB.set(k,doc); return{criado:true}; }
+    catch(e){ const w=await DB.get(k).catch(()=>null); return w?{criado:false,existente:w}:{criado:false,erro:String(e&&e.message||e)}; }
+  }
+  const ref=fdb.collection('kv').doc(fkey(k));
+  try{
+    return await fdb.runTransaction(async tx=>{
+      const sn=await tx.get(ref);
+      if(sn.exists){ let v=null; try{ v=JSON.parse(sn.data().v); }catch(_){} return{criado:false,existente:v}; }
+      tx.set(ref,Object.assign({v:JSON.stringify(doc),at:firebase.firestore.FieldValue.serverTimestamp()},camposSeguranca(k,doc)));
+      return{criado:true};
+    });
+  }catch(e){
+    /* falhou no meio: se o documento existe, a gravação aconteceu (ou outro
+       aparelho chegou antes) — é o mesmo registro, não se repete */
+    const v=await DB.get(k).catch(()=>null);
+    return v?{criado:false,existente:v}:{criado:false,erro:String(e&&e.message||e)};
+  }
+}
+/* leva os registros locais para documentos próprios; repetir não duplica */
+async function sincronizarPrevisoes(uid,lista){
+  let criados=0, existentes=0, erros=0;
+  for(const r of (lista||[])){
+    if(r.sinc)continue;
+    const res=await gravarPrevAtomica(uid,r);
+    if(res.criado){ r.sinc=true; criados++; }
+    else if(res.existente){ r.sinc=true; existentes++; if(res.existente.criadoEm<r.criadoEm)Object.assign(r,res.existente,{sinc:true}); }
+    else erros++;   /* fica pendente (tentativa), sem virar resultado terminal */
+  }
+  return{criados,existentes,erros};
+}
+function orcamentoPro(pro){
+  const b=v=>{ try{ return new Blob([JSON.stringify(v===undefined?null:v)]).size; }catch(_){ return JSON.stringify(v||null).length; } };
+  const campos=Object.keys(pro||{}).map(k=>[k,b(pro[k])]).sort((x,y)=>y[1]-x[1]);
+  const total=b(pro||{});
+  return{total,pct:100*total/LIM_DOC,campos,limite:LIM_DOC,aviso:total>LIM_AVISO,seguro:total<=LIM_SEGURO};
+}
 /* ══ P2.2 · REGISTRO AUTOMÁTICO E AVALIAÇÃO DAS PREVISÕES (24/12/2026) ══════
    Mede o erro que o app TERIA cometido com o que se sabia antes da largada.
    · Objetivo = prova de uma competição do atleta, com horário previsto, fuso,
@@ -25406,6 +25512,7 @@ async function _executarPrevisoes(agoraMs,ctx){
   }
   if(!novos.length)return 0;
   pro.prevReg.push(...novos);
+  if(PREV_DOCS&&!ctx.semGravar)await sincronizarPrevisoes(u.id,novos);
   if(!ctx.semGravar&&typeof salvarPro==='function'&&pro===S.pro)await salvarPro();
   return novos.length;
 }
@@ -25495,6 +25602,7 @@ function cardPainelPrevisoes(){
         +`<div class="xs muted" style="margin-top:4px">Nenhum modelo é declarado vencedor: com poucas provas a diferença pode ser acaso, e repetições do mesmo atleta não são independentes.</div>`;})()}
     ${(()=>{const cal=reg.filter(r=>r.modelo==='calibrado-v1').sort((a,b)=>b.criadoEm-a.criadoEm).slice(0,5); if(!cal.length)return'';
       return`<div class="eyebrow" style="margin-top:10px">calibração interna (experimental)</div>`+cal.map(r=>`<div class="xs muted" style="margin-top:3px">${r.d} ${esc(r.e)} ${r.pis} · ${r.horizonte} · ${r.status==='emitida'?`fator ${r.fator.toFixed(3).replace('.',',')} com ${r.nPares} par(es)${r.q1!=null?`, razões entre ${r.q1.toFixed(3).replace('.',',')} e ${r.q3.toFixed(3).replace('.',',')}`:''}${r.periodo?`, de ${brCurta(r.periodo.de)} a ${brCurta(r.periodo.ate)}`:''}`:`abstenção: ${esc(r.motivo||'')}`}${r.exclusoes&&Object.keys(r.exclusoes).length?` · exclusões: ${Object.entries(r.exclusoes).map(([m,n])=>`${esc(m)} (${n})`).join(', ')}`:''} · método ${esc(r.metodo||CALIB_VER)}</div>`).join('');})()}
+    ${(()=>{const o=orcamentoPro(pro); return`<div class="xs muted" style="margin-top:6px">Documento pro_: ${(o.total/1024).toFixed(0)} KiB de ${(o.limite/1024).toFixed(0)} KiB (${o.pct.toFixed(1).replace('.',',')}%) · maiores campos: ${o.campos.slice(0,4).map(([k,v])=>`${esc(k)} ${(v/1024).toFixed(0)} KiB`).join(', ')} · registros de previsão ${PREV_DOCS?'em documentos próprios':'dentro do pro_ (documentos próprios desligados)'}</div>`;})()}
     <div class="xs muted" style="margin-top:6px">Erro = previsto − realizado; negativo é previsão otimista. Cada prova, horizonte e modelo em linha própria: o app não junta 50 m com 10 km.</div></div>`;
 }
 /* ── agenda da prova (horário, fuso, fase) ── */

@@ -287,9 +287,14 @@ service cloud.firestore {
       function ehSaida()     { return chave.matches('saida_.*'); }
       function ehMinhaSaida(){ return logado() && chave.matches('saida_' + meuUid() + '_.*')
                                 && request.resource.data.dono == meuUid(); }
+      // ⚠️ PREVISÃO INTERNA (P2.4, A06): um documento por previsão, com chave
+      // determinística prv_<uid>_<código>. Só o dono cria e lê; NINGUÉM altera
+      // (a segunda gravação da mesma chave é update e cai). O técnico não lê.
+      function ehPrev() { return chave.matches('prv_.*'); }
+      function ehMinhaChavePrev() { return logado() && chave.matches('prv_' + meuUid() + '_.+'); }
       function ehOutro() { return !ehPro() && !ehTreinoPessoal() && !ehU() && !ehEq() && !ehTime()
         && !ehDespedida() && !ehGarmin() && !ehPedido() && !ehVinculo() && !ehConexao()
-        && !ehFila() && !ehSaida() && !ehMeet() && !ehMeetIdx(); }
+        && !ehFila() && !ehSaida() && !ehMeet() && !ehMeetIdx() && !ehPrev(); }
       function ehCatalogo() { return chave == 'dev_equipes'; }
 
       // ── Competição compartilhada entre equipes (v2.23) ─────────────────────
@@ -377,6 +382,8 @@ service cloud.firestore {
         || ( ehGarmin() && ehMeuGarmin() )
         || ( ehVinculo() && ehMeuVinculo() )
         || ( ehCatalogo() && logado() )
+        // previsão interna: o dono lê (e confere a ausência antes de criar)
+        || ( ehPrev() && ehMinhaChavePrev() && ( resource == null || resource.data.dono == meuUid() ) )
         // competição compartilhada: quem participa lê; técnico de qualquer
         // equipe lê para decidir entrar. O índice delas, só técnico.
         || ( ehMeet() && ( participoDoMeet() || tecnicoAprovado() ) )
@@ -420,6 +427,8 @@ service cloud.firestore {
              && request.resource.data.dono == meuUid()
              && request.resource.data.equipes == [minhaEq()] )
         || ( ehMeetIdx() && tecnicoAprovado() )
+        || ( ehPrev() && ehMinhaChavePrev() && request.resource.data.dono == meuUid()
+             && request.resource.data.categoria == 'prev' )
         || ( ehOutro() && ehAdmin() );
 
       // ─────────────────────── ATUALIZAÇÃO ──────────────────────
@@ -492,6 +501,8 @@ service cloud.firestore {
         // apagar tira a programação de TODAS as equipes: só quem criou (o
         // administrador está no primeiro ramo)
         || ( ehMeet() && logado() && resource.data.dono == meuUid() )
+        // o dono apaga as próprias previsões ao apagar a conta (LGPD)
+        || ( ehPrev() && ehMinhaChavePrev() && resource.data.dono == meuUid() )
         || ( ehOutro() && ehAdmin() );
     }
   }
