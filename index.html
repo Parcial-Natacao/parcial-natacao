@@ -4693,6 +4693,35 @@ function nadoAAdoTreino(t,atId){
   }
   return d?{data:t.data,dist:d,maior,min:ms/60000,ritmo:ms/(d/100),roupa:neo?'neo':'pele'}:null;
 }
+/* ── RITMO ATÉ O FIM (águas abertas, fase 2) ──────────────────────────────
+   O desacoplamento que a especificação original queria medir pela FC por
+   trecho, que o app não recebe. Aqui sai do RITMO, que existe: nas séries
+   longas (3+ repetições de 200 m ou mais, livre) e nos nados por tempo
+   repetidos ("2x15 min"), quanto a última repetição saiu mais lenta que a
+   primeira. Só em treino de Águas Abertas. Devolve também os nados contínuos
+   (nado por tempo, 1 repetição contínua de 400 m+, nado anotado no aberto),
+   que alimentam a etapa "nadar a distância da prova sem parar". */
+function sustentoDoTreino(t,atId){
+  const series=[],cont=[];
+  if(!ehTreinoAA(t))return{series,cont};
+  const fora=['pernada','braçada','técnica','filipina','palmar','boia'], aberto=t.piscina==='AA';
+  for(const b of (t.blocos||[]))for(const i of ((b&&b.itens)||[])){
+    const r=t.registros&&t.registros[atId]&&t.registros[atId][i.id]; if(!r||!i)continue;
+    if(i.porTempo){
+      const ms=metrosDoRegistro(r).filter(m=>m>0);
+      for(const m of ms)cont.push({data:t.data,dist:m,min:i.minutos,ritmo:i.minutos*60000/(m/100),aberto,fonte:'tempo'});
+      if(ms.length>=2)series.push({data:t.data,rotulo:`${ms.length}x${i.minutos}'`,n:ms.length,queda:(ms[0]-ms[ms.length-1])/ms[0]*100});
+      continue;
+    }
+    if(aberto&&r.distAA>0&&r.tempoAA>0){ cont.push({data:t.data,dist:r.distAA,min:r.tempoAA/60000,ritmo:r.tempoAA/(r.distAA/100),aberto,fonte:'anotado'}); continue; }
+    if(aberto||i.estilo!=='livre'||(i.tags||[]).some(x=>fora.includes(x)))continue;
+    const ts=(r.tempos||[]).filter(x=>x>0);
+    if((i.reps||1)===1&&i.dist>=400&&(i.tags||[]).includes('contínuo')&&ts[0])
+      cont.push({data:t.data,dist:i.dist,min:ts[0]/60000,ritmo:ts[0]/(i.dist/100),aberto:false,fonte:'contínuo'});
+    if(i.dist>=200&&ts.length>=3)series.push({data:t.data,rotulo:`${ts.length}x${i.dist}`,n:ts.length,queda:(ts[ts.length-1]-ts[0])/ts[0]*100});
+  }
+  return{series,cont};
+}
 function fmtPace(ms){ if(ms==null||isNaN(ms))return'—'; const t=Math.round(ms/1000); return`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`; }
 function ritmoAA(dist,ms){ return(dist>0&&ms>0)?Math.round(ms/dist*100):null; }
 /* os esforços de livre do atleta: provas (com data), tiros fortes lançados nos
@@ -7444,7 +7473,7 @@ function _assert(){
 async function rodarTestes(){
   const bk={pro:S.pro,u:S.u,tridx:S.tridx,cidx:S.cidx,acc:S.acc,provaPC:S.provaPC,
     esf:typeof ESF!=='undefined'?ESF:null,ses:typeof SESSOES!=='undefined'?SESSOES:null,
-    vol:typeof VOLDIA!=='undefined'?VOLDIA:null,aat:AATREINOS,relv:S.relVista,
+    vol:typeof VOLDIA!=='undefined'?VOLDIA:null,aat:AATREINOS,aas:AASERIES,aac:AACONT,relv:S.relVista,
     compFut:typeof _compFut!=='undefined'?_compFut:null};
   const res=[];
   for(const c of _T){
@@ -7455,7 +7484,7 @@ async function rodarTestes(){
   }
   S.pro=bk.pro;S.u=bk.u;S.tridx=bk.tridx;S.cidx=bk.cidx;S.acc=bk.acc;S.provaPC=bk.provaPC;
   if(bk.esf!==null)ESF=bk.esf; if(bk.ses!==null)SESSOES=bk.ses; if(bk.compFut!==null)_compFut=bk.compFut;
-  if(bk.vol!==null)VOLDIA=bk.vol; AATREINOS=bk.aat; S.relVista=bk.relv;
+  if(bk.vol!==null)VOLDIA=bk.vol; AATREINOS=bk.aat; AASERIES=bk.aas; AACONT=bk.aac; S.relVista=bk.relv;
   return res;
 }
 async function abrirTestes(){
@@ -7487,7 +7516,7 @@ const _comPct=(pro,arr)=>arr.map(e=>({...e,pct:pctTiro(pro,e)})).filter(e=>e.pct
 function _atleta(extra){
   S.u={id:'A1',nome:'Teste',email:ADMIN_EMAILS[0],equipe:'t',equipeNome:'T',
     perfil:'pro',esporte:'Natação',aprovado:true,nascimento:'1984-03-10'};
-  S.tridx=[];S.cidx=[];_compFut={};S.provaPC=null;SESSOES=[];VOLDIA={};AATREINOS=[];S.relVista=null;
+  S.tridx=[];S.cidx=[];_compFut={};S.provaPC=null;SESSOES=[];VOLDIA={};AATREINOS=[];AASERIES=[];AACONT=[];S.relVista=null;
   S.pro=Object.assign({pbs:{},alvos:[],garmin:[],exames:[],bioimp:[],seco:[],resultados:[]},extra||{});
   return S.pro;
 }
@@ -9312,6 +9341,27 @@ teste('saúde','dose de ontem sem resposta aparece no check-in; uso contínuo e 
     await reativarMedicamento('x');
     a.ok(medsAtivos().some(m=>m.id==='x'),'"Voltar a usar" devolve para em uso');
   } finally { try{fecharSheet()}catch(_){} [S.pro,window.salvarSaude]=bk; }});
+teste('saúde','consulta que já passou pede ✓ ou ✕ e vai para o histórico do profissional',a=>{
+  const bk=[S.pro,S.acc];
+  try{
+    S.acc={};
+    S.pro={profissionais:[{id:'pf',nome:'Dra. Ana',esp:'Fisioterapeuta'},{id:'pm',nome:'Dr. Beto',esp:'Cardiologista'}],
+      consultas:[{id:'c1',data:maisDias(hoje(),-3),profId:'pf',sit:'agendada',motivo:'Ombro'},
+                 {id:'c2',data:maisDias(hoje(),5),profId:'pm',sit:'agendada'},
+                 {id:'c3',data:maisDias(hoje(),-10),profId:'pf',sit:'feita'}]};
+    a.ok(aConfirmar(S.pro.consultas[0])&&!aConfirmar(S.pro.consultas[1])&&!aConfirmar(S.pro.consultas[2]),'só a passada e ainda agendada pede resposta');
+    const h=cardConsultas();
+    a.ok(/aconteceu\?/.test(h)&&/marcarComparecimento\('c1',true\)/.test(h)&&/marcarComparecimento\('c1',false\)/.test(h),'✓ e ✕ na consulta passada');
+    a.ok(!/marcarComparecimento\('c2'/.test(h),'a futura não pede resposta');
+    S.pro.consultas[0].sit='feita';
+    a.eq(historicoProf('pf').length,2,'respondida, entra no histórico do profissional');
+    const hp=cardProfissionais();
+    a.ok(/2 sessões realizadas/.test(hp),'fisioterapeuta conta sessões');
+    a.ok(/nenhuma consulta realizada/.test(hp),'o cardiologista conta consultas');
+    S.pro.consultas[1].data=maisDias(hoje(),-1); S.pro.consultas[1].sit='faltou';
+    a.ok(/1 falta/.test(cardProfissionais()),'falta aparece no resumo');
+    a.eq(termoAtend({esp:'Fisioterapeuta'}).nova,'Nova sessão','folha da fisioterapia diz sessão');
+  } finally { [S.pro,S.acc]=bk; }});
 teste('saúde','exames da consulta recolhem, em ordem, com prazo no resumo',a=>{
   const bk=[S.pro,S.acc];
   try{
@@ -11462,6 +11512,22 @@ teste('águas abertas','nado por tempo: 1x 35\' é minuto, não metro',a=>{
   a.ok(it[2].porTempo&&it[2].minutos===35,'35\' no começo da linha');
   a.ok(!it[3].porTempo&&it[3].dist===50,'8x50 saída 1\' continua sendo 8x50');
   a.ok(!it[4].porTempo&&it[4].dist===400,'400 pausa 1\' continua sendo 400');
+});
+teste('águas abertas','ritmo até o fim: queda nas séries longas e nos nados por tempo',a=>{
+  const mk=(nivel,txt)=>({nivel,data:'2026-12-20',blocos:interpretar(txt,{aa:nivel==='Águas Abertas'}),registros:{A1:{}}});
+  const t=mk('Águas Abertas','Principal\n4x400 livre CSS+5\n2x15 min livre\n1x800 livre contínuo');
+  const [s4,s15,c8]=t.blocos[0].itens;
+  t.registros.A1[s4.id]={tempos:[360000,362000,366000,372000]};
+  t.registros.A1[s15.id]={metros:[900,860]};
+  t.registros.A1[c8.id]={tempos:[780000]};
+  const r=sustentoDoTreino(t,'A1');
+  a.eq(r.series.length,2,'a série de 400 e o nado por tempo repetido');
+  a.eq(Math.round(r.series[0].queda*10)/10,3.3,'último 400 3,3% mais lento que o primeiro');
+  a.eq(Math.round(r.series[1].queda*10)/10,4.4,'900 → 860 m é 4,4% a menos');
+  a.ok(r.cont.some(c=>c.dist===800&&c.fonte==='contínuo')&&r.cont.some(c=>c.dist===900&&c.fonte==='tempo'),'nados contínuos para a etapa da prova');
+  const p=mk('Master','Principal\n4x400 livre'); p.registros.A1[p.blocos[0].itens[0].id]={tempos:[360000,362000,366000,372000]};
+  const rp=sustentoDoTreino(p,'A1');
+  a.eq(rp.series.length+rp.cont.length,0,'treino Master não entra');
 });
 teste('águas abertas','o cartão do treino mostra os minutos do nado por tempo',a=>{
   const t={blocos:interpretar('Aquecimento\n300 livre\n\nPrincipal\n1x 35\' contínuo\n2x10 min livre\n\nSoltura\n200 costas',{aa:true})};
@@ -19559,13 +19625,28 @@ function linkCompartilharProf(p){
   const t=[`*${p.nome}*${p.esp?' · '+p.esp:''}`, p.tel?'WhatsApp: '+telBr(p.tel):'', p.end?'Endereço: '+p.end:''].filter(Boolean).join('\n');
   return 'https://wa.me/?text='+encodeURIComponent(t+'\n\n(contato enviado pelo Meros360)');
 }
+function blocoHistoricoProf(p,pid){
+  const tm=termoAtend(p), hs=historicoProf(pid), feitas=hs.filter(c=>c.sit==='feita'), falt=hs.length-feitas.length;
+  const idH='histprof-'+(pid||'sem');
+  return`<details class="recolhe xs" id="${idH}" ${detAberto(idH)} ontoggle="lembraDetails(this)" style="margin:2px 0 8px">
+      <summary>${feitas.length?`${feitas.length} ${feitas.length===1?tm.um+' realizada':tm.uns+' realizadas'}`:`nenhuma ${tm.um} realizada`}${falt?` · ${falt} ${falt===1?'falta':'faltas'}`:''}</summary>
+      ${hs.map(c=>`<div class="row" style="gap:6px;padding:4px 0;border-top:1px solid var(--line)">
+        <b style="color:${c.sit==='feita'?'var(--ok)':'var(--clock)'}" aria-label="${c.sit==='feita'?'compareceu':'não compareceu'}">${c.sit==='feita'?'✓':'✕'}</b>
+        <span class="grow">${brData(c.data)}${c.hora?' · '+esc(c.hora):''}${c.motivo?` · ${esc(c.motivo)}`:''}${c.sit==='faltou'?' · não compareceu':''}</span>
+        <button class="sm ghost" onclick="abrirConsulta('${c.id}')">abrir</button></div>`).join('')}
+      ${p?`<button class="ghost full" style="margin-top:6px" onclick="abrirConsulta('',null,'${pid}')">+ ${tm.Um}</button>`:''}
+    </details>`;
+}
 function cardProfissionais(){
   const l=[...((S.pro&&S.pro.profissionais)||[])].sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt-BR'));
-  return`${l.length?l.map(p=>`<div class="lst"><span class="grow"><b>${esc(p.nome)}</b>
+  const semProf=historicoProf('');
+  return`${l.length?l.map(p=>`<div class="lst" style="border-bottom:0;padding-bottom:0"><span class="grow"><b>${esc(p.nome)}</b>
       <span class="xs muted" style="display:block">${esc(p.esp||'')}${p.tel?' · '+esc(telBr(p.tel)):''}</span></span>
       <a class="sm ghost btn-link" href="${esc(linkCompartilharProf(p))}" target="_blank" rel="noopener" aria-label="compartilhar o contato de ${esc(p.nome)} pelo WhatsApp">compartilhar</a>
-      <button class="sm ghost" onclick="abrirProfissional('${p.id}')">editar</button></div>`).join('')
+      <button class="sm ghost" onclick="abrirProfissional('${p.id}')">editar</button></div>
+      ${blocoHistoricoProf(p,p.id)}`).join('')
     :'<div class="small muted">Nenhum ainda. Cadastre quem cuida de você para ligar as consultas a ele.</div>'}
+    ${semProf.length?`<div class="lst" style="border-bottom:0;padding-bottom:0"><span class="grow"><b>Sem profissional</b></span></div>${blocoHistoricoProf(null,'')}`:''}
     <button class="primary full" style="margin-top:10px" onclick="abrirProfissional()">+ Profissional</button>`;
 }
 function abrirProfissional(id){
@@ -19598,7 +19679,27 @@ async function removerProfissional(id){
 }
 
 /* ── consultas ───────────────────────────────────────────────────────────── */
-const SIT_CONSULTA={agendada:'agendada',remarcar:'a remarcar',feita:'feita',cancelada:'cancelada'};
+const SIT_CONSULTA={agendada:'agendada',remarcar:'a remarcar',feita:'feita',faltou:'não compareceu',cancelada:'cancelada'};
+/* fisioterapia tem SESSÃO, não consulta. Só muda o nome: o fluxo é o mesmo. */
+function termoAtend(p){
+  return(p&&/fisioterap/i.test(p.esp||''))
+    ?{um:'sessão',uns:'sessões',Um:'Sessão',Uns:'Sessões',nova:'Nova sessão',foi:'Foi à sessão?'}
+    :{um:'consulta',uns:'consultas',Um:'Consulta',Uns:'Consultas',nova:'Nova consulta',foi:'Foi à consulta?'};
+}
+/* ⚠️ DEPOIS DA DATA, O APP PERGUNTA SE ACONTECEU. A consulta passada continuava
+   "agendada" para sempre. Agora ela pede ✓ (fui) ou ✕ (não fui) e, respondida,
+   sai da lista e vai para o histórico do profissional. */
+function aConfirmar(c){ return!!c&&!!c.data&&c.data<hoje()&&(c.sit==='agendada'||c.sit==='remarcar'||!c.sit); }
+function historicoProf(pid){
+  return consultasOrdenadas().filter(c=>(c.profId||'')===(pid||'')&&(c.sit==='feita'||c.sit==='faltou')).reverse();
+}
+async function marcarComparecimento(id,foi){
+  const c=(S.pro.consultas||[]).find(x=>x.id===id); if(!c)return;
+  c.sit=foi?'feita':'faltou'; c.confirmadoEm=Date.now();
+  if(await salvarSaude()===false)return;
+  const tm=termoAtend(profPorId(c.profId));
+  toast(foi?`${tm.Um} registrada no histórico`:'Registrado: não compareceu'); render();
+}
 function consultasOrdenadas(){ return [...((S.pro&&S.pro.consultas)||[])].sort((a,b)=>((a.data||'')+(a.hora||'')).localeCompare((b.data||'')+(b.hora||''))); }
 function proximaConsulta(){ const h=hoje(); return consultasOrdenadas().find(c=>c.data>=h&&c.sit!=='cancelada'&&c.sit!=='feita')||null; }
 /* ⚠️ A LISTA DE EXAMES DA CONSULTA RECOLHE. Um check-up traz vinte e tantos
@@ -19616,7 +19717,10 @@ function linhaConsulta(c){
       ${pend.length?`<details class="exames-cons xs" id="${idEx}" ${detAberto(idEx)} ontoggle="lembraDetails(this)">
         <summary>${pend.length===1?'1 exame a fazer':pend.length+' exames a fazer'}${prazoUnico?` · até ${brCurta(prazoUnico)}`:''}</summary>
         ${pend.map(e=>`<label class="row lbl-texto" style="gap:6px;margin-top:3px"><input type="checkbox" style="width:auto" onchange="toggleExameConsulta('${c.id}','${e.id}')"> ${esc(e.txt)}${e.prazo&&!prazoUnico?` <span class="muted">até ${brCurta(e.prazo)}</span>`:''}</label>`).join('')}</details>`:''}</span>
-    <button class="sm ghost" onclick="abrirConsulta('${c.id}')">abrir</button></div>`;
+    ${aConfirmar(c)?`<span class="row" style="gap:6px;flex:none;align-items:center" role="group" aria-label="${termoAtend(p).foi}">
+      <button class="sm" style="background:var(--ok);color:var(--sobre-acento);font-weight:800;padding:6px 12px" aria-label="fui" title="fui" onclick="marcarComparecimento('${c.id}',true)">✓</button>
+      <button class="sm" style="background:var(--clock);color:var(--sobre-acento);font-weight:800;padding:6px 12px" aria-label="não fui" title="não fui" onclick="marcarComparecimento('${c.id}',false)">✕</button></span>`
+      :`<button class="sm ghost" onclick="abrirConsulta('${c.id}')">abrir</button>`}</div>`;
 }
 /* ⚠️ CONSULTA E PROFISSIONAL MORAM JUNTOS. Eram duas seções, e a consulta
    se liga ao profissional: cadastrar um para marcar a outra exigia ir e
@@ -19626,19 +19730,21 @@ function cardEquipeSaude(){
 }
 function cardConsultas(){
   const h=hoje(), l=consultasOrdenadas();
-  const prox=l.filter(c=>c.data>=h&&c.sit!=='cancelada'&&c.sit!=='feita');
-  const ant=l.filter(c=>!prox.includes(c)).reverse().slice(0,5);
-  return`<div class="eyebrow">consultas</div>${prox.length?prox.map(linhaConsulta).join(''):'<div class="small muted">Nenhuma consulta agendada.</div>'}
-    ${ant.length?`<div class="eyebrow" style="margin-top:12px">anteriores</div>${ant.map(linhaConsulta).join('')}`:''}
-    <button class="primary full" style="margin-top:10px" onclick="abrirConsulta()">+ Consulta</button>
+  const conf=l.filter(aConfirmar);
+  const prox=l.filter(c=>c.data>=h&&c.sit!=='cancelada'&&c.sit!=='feita'&&c.sit!=='faltou');
+  return`${conf.length?`<div class="eyebrow">já passou: aconteceu?</div>
+      <div class="xs muted" style="margin:2px 0 4px">✓ fui · ✕ não fui. Respondida, vai para o histórico do profissional.</div>
+      ${conf.map(linhaConsulta).join('')}<div class="sep"></div>`:''}
+    <div class="eyebrow">consultas e sessões</div>${prox.length?prox.map(linhaConsulta).join(''):'<div class="small muted">Nenhuma agendada.</div>'}
+    <button class="primary full" style="margin-top:10px" onclick="abrirConsulta()">+ Consulta ou sessão</button>
     <button class="ghost full" style="margin-top:8px" onclick="abrirRelatorioConsulta()">Relatório para consulta</button>`;
 }
-function abrirConsulta(id,dataPadrao){
-  const c=(id&&((S.pro.consultas||[]).find(x=>x.id===id)))||{data:dataPadrao||hoje(),sit:'agendada',exames:[]};
+function abrirConsulta(id,dataPadrao,profPadrao){
+  const c=(id&&((S.pro.consultas||[]).find(x=>x.id===id)))||{data:dataPadrao||hoje(),sit:'agendada',exames:[],profId:profPadrao||''};
   const profs=(S.pro.profissionais||[]);
-  const p=profPorId(c.profId);
+  const p=profPorId(c.profId), tm=termoAtend(p);
   const wa=id?linkRemarcar(c):null;
-  sheet(`<h2>${id?'Consulta':'Nova consulta'}</h2>
+  sheet(`<h2>${id?tm.Um:tm.nova}</h2>
     <div class="grid2">
       <div class="field"><label for="ctData">Data</label><input id="ctData" type="date" value="${esc(c.data||'')}"></div>
       <div class="field"><label for="ctHora">Hora</label><input id="ctHora" type="time" value="${esc(c.hora||'')}"></div>
@@ -20001,7 +20107,7 @@ function linhasSaudeDoDia(ds,rec){
 function examesPendentes(){
   const o=[];
   for(const c of ((S.pro&&S.pro.consultas)||[])){
-    if(!c||c.sit==='cancelada'||c.sit==='feita')continue;
+    if(!c||c.sit==='cancelada'||c.sit==='feita'||c.sit==='faltou')continue;
     for(const e of (c.exames||[]))if(e&&!e.ok)o.push({txt:e.txt,prazo:e.prazo||null,consulta:c.id});
   }
   return o;
@@ -21948,7 +22054,7 @@ function verificarEsf(){
 }
 async function coletarEsforcos(opts){
   const _sig=assinaturaEsf();
-  const out=[]; const ses=[]; const vol={}; const aa=[];
+  const out=[]; const ses=[]; const vol={}; const aa=[]; const sr=[], ct=[];
   const diag={janela:(opts&&opts.dias)||null,noIndice:0,semData:0,naoFeitos:0,
     feitos:0,comSessao:0,semSessao:0,tiros:0,naoLidos:0,quandoM:0};
   /* janela TEMPORAL opcional: coletarEsforcos({dias:56}). Sem argumento mantém o
@@ -21990,7 +22096,7 @@ async function coletarEsforcos(opts){
     if(sj.rpe!=null&&sj.dur){ diag.comSessao++; ses.push({data:t.data||meta.data,tipo:'natação',load:sj.rpe*sj.dur,dur:sj.dur}); }
     else diag.semSessao++;
     /* águas abertas: o ritmo por 100 m era digitado e nenhum relatório o lia */
-    { const n=nadoAAdoTreino(t,alvo); if(n)aa.push(n); }
+    { const n=nadoAAdoTreino(t,alvo); if(n)aa.push(n); const su=sustentoDoTreino(t,alvo); sr.push(...su.series); ct.push(...su.cont); }
     for(const b of t.blocos||[])for(const i of ((b&&b.itens)||[])){
       const r=t.registros?.[alvo]?.[i.id]; if(!r)continue;
       const series=r.rd?r.rd:[r];   /* achata rodadas (do interpretador OU manuais) */
@@ -22020,7 +22126,7 @@ async function coletarEsforcos(opts){
     }
     }catch(e){ falhas.push(meta.id); try{console.warn('[consolidação] treino',meta.id,e)}catch(_){} }
   }
-  SESSOES=ses; VOLDIA=vol; AATREINOS=aa;
+  SESSOES=ses; VOLDIA=vol; AATREINOS=aa; AASERIES=sr; AACONT=ct;
   diag.naoLidos=falhas.length; diag.tiros=out.length; ESF_DIAG=diag;
   if(falhas.length)try{console.warn('[consolidação]',falhas.length,'treino(s) ignorado(s):',falhas)}catch(_){}
   ESF_FALHAS=falhas;

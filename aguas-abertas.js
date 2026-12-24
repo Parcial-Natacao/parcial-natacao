@@ -25,6 +25,8 @@ const AA_PRATICA=[
 /* Nados de treino em águas abertas com ritmo digitado. Preenchido por
    coletarEsforcos, junto de SESSOES e VOLDIA. */
 let AATREINOS=[];
+/* séries longas e nados contínuos dos treinos de Águas Abertas (sustentoDoTreino) */
+let AASERIES=[], AACONT=[];
 
 /* ── EXPERIÊNCIA ────────────────────────────────────────────────────────────
    Deduzida das provas de águas abertas registradas, como o Bruno pediu: é
@@ -194,12 +196,39 @@ function aaModalidades(pro){
 }
 /* ── PRIMEIRA PROVA ─────────────────────────────────────────────────────────
    Critérios de ORGANIZAÇÃO do treino, não liberação médica nem técnica. */
+/* o maior nado sem parar: nado por tempo, contínuo de piscina, ou no aberto */
+function aaMaiorContinuo(pro,dias){
+  dias=dias||90;
+  const l=(AACONT||[]).filter(c=>aaDias(c.data)>=0&&aaDias(c.data)<dias).map(c=>c.dist);
+  for(const n of aaBons(pro,dias))l.push(n.maior||n.dist);
+  return l.length?Math.max(...l):0;
+}
+function aaSustentado(){
+  const l=(AASERIES||[]).filter(x=>aaDias(x.data)>=0&&aaDias(x.data)<90&&isFinite(x.queda)).sort((a,b)=>a.data.localeCompare(b.data));
+  if(!l.length)return null;
+  const h=l.length>=6?Math.floor(l.length/2):0;
+  return{n:l.length,mediana:aaMediana(l.map(x=>x.queda)),lista:l.slice(-6).reverse(),
+    antes:h?aaMediana(l.slice(0,h).map(x=>x.queda)):null,depois:h?aaMediana(l.slice(h).map(x=>x.queda)):null};
+}
+function aaCardSustentado(pro){
+  const x=aaSustentado();
+  if(!x)return`<div class="card" data-dom="perf"><div class="eyebrow">ritmo até o fim</div><div class="small">Ainda não há série longa com tempos em treino de Águas Abertas. Entram as séries de 3 ou mais repetições de 200 m ou mais (ex.: <b>4x400 livre</b>) e os nados por tempo repetidos (ex.: <b>2x15 min</b>), com os tempos ou metros anotados.</div></div>`;
+  return`<div class="card" data-dom="perf"><div class="eyebrow">ritmo até o fim${info('Ritmo até o fim',
+      'Quanto a última repetição saiu mais lenta que a primeira, nas séries longas e nos nados por tempo dos treinos de Águas Abertas. É o que, numa prova, aparece como o ritmo caindo no fim.'
+      +'<br><br>Pausa, saída e o que o técnico pediu na série mudam esse número. Por isso o app compara você com você mesmo, sem nota de bom ou ruim.')}</div>
+    <div class="t" style="font-size:26px;margin:4px 0">${x.mediana>=0?'+':''}${aaNum(x.mediana)}%</div>
+    <div class="xs muted">mediana de ${x.n} série(s) nos últimos 90 dias · da primeira para a última repetição</div>
+    ${x.antes!=null?`<div class="note ${x.depois<=x.antes-1?'ok':x.depois>=x.antes+1?'warn':''}" style="margin-top:10px">${Math.abs(x.depois-x.antes)<1?'Estável no período.':x.depois<x.antes?`Melhorando: a queda passou de ${aaNum(x.antes)}% para ${aaNum(x.depois)}%.`:`Piorando: a queda passou de ${aaNum(x.antes)}% para ${aaNum(x.depois)}%.`}</div>`:''}
+    <table style="margin-top:8px;width:100%"><thead><tr><th>data</th><th>série</th><th class="n">queda</th></tr></thead><tbody>
+    ${x.lista.map(s=>`<tr><td>${brCurta(s.data)}</td><td>${esc(s.rotulo)}</td><td class="n">${s.queda>=0?'+':''}${aaNum(s.queda)}%</td></tr>`).join('')}</tbody></table></div>`;
+}
 function aaMarcos(pro){
   const cfg=aaCfg(pro),D=+cfg.dist||0,v=aaVolume(pro),n=aaBons(pro,90),neo=aaRoupa(cfg)==='neo';
   const l=[{t:'Nadar 3 vezes em águas abertas',ok:n.length>=3,v:`${Math.min(n.length,3)} de 3 nos últimos 90 dias`},
     {t:'Nadar pelo menos 2 dias por semana, 4 semanas seguidas',ok:v.diasSem.every(d=>d>=2),
       v:`${v.diasSem.filter(d=>d>=2).length} de 4 semanas`}];
   if(D){ l.push({t:`Somar ${aaKm(D)} num dia de treino`,ok:v.maiorDia>=D,v:v.maiorDia?`maior dia: ${aaKm(v.maiorDia)}`:'sem metragem registrada'});
+    { const mc=aaMaiorContinuo(pro,90); l.push({t:`Nadar ${aaKm(D)} sem parar`,ok:mc>=D,v:mc?`maior nado contínuo: ${aaKm(mc)}`:'nenhum nado contínuo registrado (ex.: 1x 35\' ou 1x800 contínuo)'}); }
     l.push({t:`Nadar ${aaKm(D)} em águas abertas`,ok:v.maiorOw>=D,v:v.maiorOw?`maior nado: ${aaKm(v.maiorOw)}`:'nenhum nado registrado'}); }
   if(neo){const q=n.filter(x=>x.roupa==='neo').length; l.push({t:'Testar o neoprene antes da prova',ok:q>0,v:q?`${q} nado(s)`:'marque o neoprene na atividade'});}
   const pr=cfg.pratica||{};
@@ -305,6 +334,8 @@ function aaCardRitmo(pro){
     h=`<div class="small">${m}</div>`;
   }
   const c=aaCritico(pro,ESF), n=aaBons(pro,120).slice(-8);
+  { const cp=(AACONT||[]).filter(x=>!x.aberto&&x.min>=20&&aaDias(x.data)>=0&&aaDias(x.data)<90&&aaPlausivel(x.ritmo)).sort((a,b)=>a.ritmo-b.ritmo)[0];
+    if(!p.low&&D&&cp)h+=`<div class="note" style="margin-top:10px">Referência de piscina, nado contínuo: no seu nado de ${Math.round(cp.min)} min (${aaRitmo(cp.ritmo)}, ${brCurta(cp.data)}), ${aaKm(D)} sairiam em <b>${aaTempo(D/100*cp.ritmo)}</b> <b>na piscina</b>. No aberto, sem parede e com navegação, espere mais.</div>`; }
   if(!p.low&&D&&c)h+=`<div class="note" style="margin-top:10px">Referência de piscina: no seu ritmo crítico, ${aaKm(D)} sairiam em <b>${aaTempo(D/100*c.ritmo)}</b>. No aberto, espere mais que isso. O quanto a mais depende de você, e só os seus nados vão mostrar.</div>`;
   return`<div class="card" data-dom="prova"><div class="eyebrow">projeção para a prova</div>${h}</div>
   ${n.length?`<div class="card" data-dom="perf"><div class="eyebrow">últimos nados em águas abertas</div>
@@ -396,13 +427,14 @@ function telaRelatorioAA(){
     marcos:['Rumo à primeira prova','O que já está treinado e o que falta.',()=>aaCardMarcos(pro),'prova'],
     ritmo:['Ritmo e projeção','O que você já sustentou em águas abertas, levado para a distância da prova.',()=>aaCardRitmo(pro),'prova'],
     volume:['Volume','Quanto você nada, e quanto disso é em águas abertas.',()=>aaCardVolume(pro),'carga'],
+    sust:['Ritmo até o fim','Quanto o ritmo cai do começo para o fim das séries longas.',()=>aaCardSustentado(pro),'perf'],
     perda:['Da piscina para o aberto','Quanto do seu ritmo de piscina chega às águas abertas.',()=>aaCardPerda(pro),'perf'],
     mpb:['Coração e ritmo','Quanto você anda por batimento.',()=>aaCardMpb(pro),'perf'],
     carga:['Carga e modalidades','Natação, bicicleta, corrida e força na mesma conta.',()=>aaCardModalidades(pro)+cardFadiga(),'carga'],
     provas:['Provas','O seu histórico e a regra do neoprene.',()=>aaCardProvas(pro)+aaCardNeoprene(pro),'prova']};
   /* a ordem segue a pergunta de cada um: posso fazer, em quanto faço, onde melhoro */
-  const ordem={iniciante:['marcos','volume','ritmo','carga','provas'],
-    experiente:['ritmo','volume','mpb','perda','provas','carga']}[exp]||['ritmo','perda','volume','carga','mpb','provas'];
+  const ordem={iniciante:['marcos','volume','ritmo','sust','carga','provas'],
+    experiente:['ritmo','sust','volume','mpb','perda','provas','carga']}[exp]||['ritmo','sust','perda','volume','carga','mpb','provas'];
   return`${S.laudoAtleta?'<div class="row noprint" style="margin:16px 0 4px"><button class="sm ghost" onclick="voltarLaudo()">‹ Equipe</button></div>':''}
   ${relSeletor()}
   <div class="row noprint" style="margin:10px 0 0"><div class="grow"></div><button class="sm ghost" onclick="imprimirRelatorio('completo')">PDF</button>
