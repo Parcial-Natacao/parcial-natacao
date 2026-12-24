@@ -239,5 +239,118 @@ Também há um teste da referência escolhida (vale acima da automática). Sem r
 - Medley: os trechos de cada estilo e as transições são registrados como tipos de trecho. Não há métrica própria por estilo.
 - A referência só pode ser escolhida pelo atleta. O técnico vê a análise, mas não edita, porque a tela do técnico é só leitura.
 
+## P2.1 · Referências individuais (24/12/2026)
+
+### O que foi feito
+- Funções reutilizáveis, versão `ref-v1`: `janelasRef`, `contrasteDiario`, `transformarSaude`, `refTempos`, `contrasteTempos`, `quantil`, `mediana`, `dpAmostral`, `resumoJanela`, `erroTipico`, `transferenciaPct` e `polimentoDeclarado`.
+- **Janelas:** recente [D−7, D) e anterior [D−35, D−7), em dias civis. O dado de hoje aparece à parte.
+- **Saúde (VFC, FC de repouso, sono):**
+  - uma medida por dia e um protocolo só (o do registro mais recente); o resto fica fora e é avisado;
+  - contraste só com 5 de 7 e 20 de 28 dias; média, DP amostral e diferença;
+  - a VFC da noite do relógio é tratada como RMSSD e agregada em ln; a média semanal do relógio não entra na série diária.
+- **Velocidade:** mediana por sessão, depois por dia. Tendência só com 2 dias ou mais em cada janela. Quartis por interpolação, p90 só com 10 dias ou mais.
+- **Cartão "Seu estado atual":** reescrito com essas regras. Mostra a cobertura, e diz quando não há contraste. Peso e massa magra (dados esparsos) continuam com a regra antiga.
+- **Treino → prova:** uma fórmula só, `transferenciaPct`. O cartão explica a fórmula e diz que o polimento é desconhecido quando a equipe não o declarou; o app não credita nem desconta nada por ele.
+- **Privacidade (achado nesta etapa):** a linha de base mandada à IA levava VFC, FC, sono e peso. Agora leva só a velocidade, e o teste B confere isso.
+
+### Testes T35–T42
+Todos passam. A suíte tem 560 casos, todos passando.
+
+| Teste | Resultado |
+|---|---|
+| T35 | Recente 29/01–04/02 e anterior 01/01–28/01, sem dia comum. |
+| T36 | Média 51, DP √(28/27), +2 bpm, z ≈ 1,964. |
+| T37 | 4 de 7 e 19 de 28 ficam sem contraste; 5 e 20 têm contraste. |
+| T38 | Só o RMSSD recebe ln. Protocolos não se misturam. A média semanal fica fora. |
+| T39 | 31 s, 11 tomadas, 2 dias. |
+| T40 | Viés 0, DP 100 ms, erro típico 70,71 ms. |
+| T41 | −1,67%, polimento desconhecido. |
+| T42 | Q1 17,5, mediana 25, Q3 32,5; sem p90 com n = 4. |
+
+### Efeito visível
+Quem tem menos de 20 dias de relógio nos 28 dias anteriores, ou menos de 5 nos últimos 7, passa a ver "SEM CONTRASTE" com os valores e a cobertura. Antes via "NORMAL", "ACIMA" ou "ABAIXO" com 3 registros.
+
+### Telas da equipe (decisão do Bruno, 24/12)
+- Na tela Equipe, o técnico tem o bloco **"Polimento e repetibilidade"**.
+- **Polimentos declarados:** competição (da lista ou digitada), início e fim, volume e intensidade realizados, cobertura e atletas (todos ou escolhidos). Gravado em `eq_<equipe>_polim`.
+- **Pares de teste:** atleta, protocolo, data e tempo dos dois testes, e a confirmação de condições estáveis (obrigatória). Gravado em `eq_<equipe>_repet`.
+- As regras do Firestore já cobrem esses dois documentos: o técnico grava e os atletas aprovados da equipe leem. Nenhuma regra mudou.
+- No relatório, o atleta e o técnico veem o cartão "Repetibilidade e polimento declarados pela equipe" (nível 3):
+  - por protocolo: número de pares, diferença média e erro típico preliminar (com um par só, não há erro típico);
+  - os polimentos declarados, só como descrição.
+- Na tabela treino → prova, a prova com polimento declarado mostra o período ao lado. O app não credita nem desconta nada por ele.
+- Ao sair da conta, esses dados saem da memória.
+- Teste automático das telas; teste manual na demonstração do técnico: 1 polimento e 2 pares gravados, e o cartão mostra erro típico de 0,20 s. A suíte tem 561 casos, todos passando.
+- **Teste para a transferência:** "o último teste elegível" depende do protocolo de teste do P2.3. Até lá, a transferência continua usando o melhor tiro das 6 semanas.
+
+## P2.2 · Registro automático e avaliação das previsões (24/12/2026)
+
+### O que foi feito
+
+**Objetivos e agenda**
+- Os objetivos são as provas das competições do próprio atleta.
+- Cada prova ganhou horário previsto, fase e fuso (o do aparelho), mais a versão da agenda.
+- O horário pode ser informado ao cadastrar a prova ou pelo botão "horário" na linha dela. Sem horário, a prova fica "sem horário para previsão" e a inscrição não é bloqueada.
+- Mudar o horário cria uma versão nova da agenda e guarda a anterior em `agendaHist`.
+
+**Rotina dos cortes**
+- `executarPrevisoes(agoraMs)` é idempotente e tem relógio injetável.
+- Roda quando o atleta abre o app e a cada 5 minutos com o app aberto.
+- Horizontes: 7 dias e 24 horas antes da largada, com tolerância de 15 minutos.
+- Depois da tolerância, o horizonte fica **perdido**, com o motivo. Também ficam perdidos o objetivo cadastrado depois do corte e a prova com resultado já conhecido. Não há previsão retroativa.
+- Candidatos gravados um por um, cada um com sua chave lógica:
+  - `legado-v1`: o modelo suspenso, marcado como legado;
+  - `ultima`: a última prova equivalente;
+  - `melhorTemporada`: a melhor da temporada;
+  - `mediana3`: a mediana das até três provas anteriores.
+- Candidato sem dado vira abstenção com motivo.
+- Entram só dados ocorridos e conhecidos até o corte. Resultados novos passam a ter `conhecidoEm`. A prova-alvo e a mesma competição ficam fora.
+- Nenhum dado de saúde entra no registro.
+- Gravações simultâneas convergem: a rotina tem trava, e duplicatas são resolvidas pela mais antiga.
+
+**Abrir o relatório só consulta**
+- O relatório deixou de gravar previsões (`registrarPrevisao` não é mais chamado ao abrir).
+- O `projLog` antigo fica como histórico legado.
+
+**Resultado**
+- No lançamento do tempo há o campo **Situação**: nadou, não largou, não completou, desclassificado ou prova cancelada. Nenhuma dessas grava tempo zero.
+- Corrigir um tempo cria uma revisão (`tempoRev`); a previsão gravada não muda.
+
+**Avaliação e painel**
+- `avaliarPrevisoes` calcula a partir do resultado vigente:
+  - Erro = P − R; negativo é previsão otimista.
+  - Fica de fora, com o motivo: situação, falta de resultado, fase diferente, agenda alterada e previsão feita depois da largada efetiva.
+  - Revisões do resultado ficam auditadas.
+- Métricas: `metricasErro` (viés, erro absoluto médio, mediana absoluta, p90 com 10 ou mais, % absoluto médio) e `coberturaFaixas` (cobertura, largura média, falhas de cada lado).
+- No nível 3, um painel interno só para o administrador mostra:
+  - oportunidades previstas, tentadas, emitidas, abstenções, perdidas e avaliadas;
+  - os motivos de exclusão;
+  - as métricas por prova, horizonte e modelo, sem juntar distâncias diferentes.
+
+**Privacidade:** as previsões ficam em `pro.prevReg`, só do atleta. Não vão no resumo do técnico.
+
+### Testes T43–T50
+Todos passam. A suíte tem 569 casos, todos passando.
+
+| Teste | Resultado |
+|---|---|
+| T43 | Dois disparos simultâneos: 4 registros únicos no corte de 24 h, 1 registro perdido no de 7 dias. Ler não grava. |
+| T44 | Cadastro tardio, rotina depois da tolerância e resultado já conhecido: só registros perdidos, com a causa. |
+| T45 | Resultado conhecido depois do corte fica fora, e a mesma competição também. |
+| T46 | Quatro situações com motivos separados, mais a fase divergente; nenhum erro calculado. |
+| T47 | Viés +0,50 s, erro absoluto médio 1,50 s, 2,50%. |
+| T48 | Cobertura 50%, largura 2 s, uma falha de cada lado. |
+| T49 | Previsão intacta, erro −0,50 s, revisão anterior com erro −1,00 s. |
+| T50 | Agenda antiga preservada e fora das métricas, sem duplicar. Com a largada antecipada, a previsão fica inelegível. |
+
+**Teste manual na demonstração (competição fictícia):** a linha da prova mostra o horário e o lançamento mostra a Situação. Simulando o corte de 7 dias, a rotina gravou 3 candidatos e 1 abstenção.
+
+### Limites e pendências
+- O app só roda quando está aberto. Sem servidor agendado, quem não abre o app perto do corte perde o horizonte, e isso aparece como "perdido". Rodar os cortes num servidor seria uma etapa à parte.
+- A "largada efetiva" (`largadaEfetivaMs`) existe no modelo de dados, mas não tem campo na tela. Hoje a largada vigente é o horário da agenda.
+- "Temporada" é o ano civil da competição.
+- Tiros de treino não têm a hora em que foram lançados. Na rotina ao vivo, eles valem como conhecidos até o corte se ocorreram antes dele.
+- As provas da equipe (programação do técnico) ainda não geram objetivos; só as competições do próprio atleta.
+
 ### Próximo
-P2.1 (referências individuais), depois do merge do P1.
+P2.3 (calibração adaptativa individual em avaliação interna), depois do merge do P2.2.
