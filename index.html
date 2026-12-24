@@ -4198,7 +4198,9 @@ function temPro(u){ u=u||S.u;
 function montarSnapshotTecnico(){
   return {nome:S.u.nome,nivel:S.u.nivel||null,
     pbs:S.pro.pbs||{},resultados:S.pro.resultados||[],seco:S.pro.seco||[],alvos:S.pro.alvos||null,
-    bioimp:S.pro.bioimp||[],prontidao:(typeof prontidaoSubj==='function'?prontidaoSubj(7):null),
+    /* ⚠️ bioimpedância SAIU (auditoria P0): composição corporal é dado de
+       Saúde, privado do atleta. O técnico recebia o histórico inteiro. */
+    prontidao:(typeof prontidaoSubj==='function'?prontidaoSubj(7):null),
     /* o técnico precisa saber se o atleta está bem para ajustar a carga. Vai só
        o PLACAR (0-100) e a origem — VFC/sono/exames continuam privados. */
     prontidaoGar:(typeof prontidaoGarmin==='function'?(()=>{const p=prontidaoGarmin(S.pro,null);return p?{score:p.score,dias:p.dias}:null;})():null),
@@ -7470,6 +7472,9 @@ function _assert(){
 }
 /* Isola o estado global: os testes mexem em S/ESF/SESSOES e não podem deixar
    o app num estado inventado depois de rodar. */
+const TESTES_LEGADO_EXIBICAO=new Set(['eixo sai do radar e o passo angular acompanha','n=1 é evidência insuficiente, não viés',
+  'cobertura da faixa exige amostra prospectiva','a folha 1 responde as cinco perguntas',
+  'prova sem tiro próprio: projeta ELA, diz de onde veio, e só some sem natação','resumo e completo mostram os MESMOS números']);
 async function rodarTestes(){
   const bk={pro:S.pro,u:S.u,tridx:S.tridx,cidx:S.cidx,acc:S.acc,provaPC:S.provaPC,
     esf:typeof ESF!=='undefined'?ESF:null,ses:typeof SESSOES!=='undefined'?SESSOES:null,
@@ -7478,8 +7483,15 @@ async function rodarTestes(){
   const res=[];
   for(const c of _T){
     const a=_assert();
+    /* ⚠️ TESTES DA LÓGICA LEGADA. A política P0 tirou de vista nota, projeção e
+       gordura no radar, mas a lógica continua (é ela que o P2.2 vai avaliar).
+       Estes testes conferem essa lógica pela TELA antiga; rodam com a exibição
+       antiga ligada só enquanto rodam. A tela nova tem testes próprios (P0). */
+    const legado=TESTES_LEGADO_EXIBICAO.has(c.nome), polBk={...POLITICA_REL};
+    if(legado)Object.keys(POLITICA_REL).forEach(k=>POLITICA_REL[k]=true);
     try{ await c.fn(a); }
     catch(e){ a.falhas.push('EXCEÇÃO: '+((e&&e.message)||String(e))); }
+    finally{ if(legado)Object.assign(POLITICA_REL,polBk); }
     res.push({...c,falhas:a.falhas});
   }
   S.pro=bk.pro;S.u=bk.u;S.tridx=bk.tridx;S.cidx=bk.cidx;S.acc=bk.acc;S.provaPC=bk.provaPC;
@@ -12705,7 +12717,8 @@ teste('relatório','abre com síntese e recuperação, antes do quadro de indica
   ESF=cp.map(e=>({...e,tags:[]})); ESF_ERRO=null; S.pro=pro; S.acc={};
   const d=document.createElement('div'); d.innerHTML=telaRelatorio();
   const t=d.innerText;
-  const iS=t.indexOf('Síntese e prioridade'), iP=t.indexOf('Preparação competitiva'), iR=t.indexOf('Quadro de indicadores');
+  /* a seção 2 virou "Evidência para a prova" com a nota suspensa (auditoria P0) */
+  const iS=t.indexOf('Síntese e prioridade'), iP=Math.max(t.indexOf('Preparação competitiva'),t.indexOf('Evidência para a prova')), iR=t.indexOf('Quadro de indicadores');
   a.ok(iS>=0&&iP>=0&&iR>=0,'as três partes existem');
   a.ok(iS<iR,'síntese antes do quadro de indicadores');
   a.ok(iP<iR,'preparação competitiva antes do quadro');
@@ -12803,6 +12816,73 @@ function _cenarioRel(extra){
   S.provaPC='50|peito|SC25';
   return{pro,cp,motor:motorPerformance(pro,cp,volumePorSemana(),[])};
 }
+teste('auditoria P0','T01 · uma tomada a 100% hoje: a lógica legada daria 78,4, a tela não dá veredito',a=>{
+  /* a conta legada, isolada: forma 100 e especificidade 46 → (30×100+20×46)/50 */
+  a.quase((30*100+20*46)/50,78.4,0.001,'a média legada é 78,4');
+  const bk=[S.pro,ESF];
+  try{
+    const pro=_atleta({pbs:{'50 peito SC25':30000},alvos:['50 peito']});
+    const cp=[{data:hoje(),pis:'SC25',dist:50,estilo:'peito',tags:[],tempo:30000,pct:100}];
+    const motor=motorPerformance(pro,cp,[],[]);
+    const h=cardProntidaoComp(pro,motor,cp);
+    a.ok(!/pronto para competir|parcialmente pronto|pouco pronto/.test(h),'nenhum rótulo de prontidão');
+    a.ok(/Tomadas da prova nos últimos 42 dias<\/td><td[^>]*>1</.test(h),'conta uma tomada');
+    a.ok(!/>\s*78\s*</.test(h),'e não publica 78');
+  } finally { [S.pro,ESF]=bk; }
+});
+teste('auditoria P0','T02 · um critério só: nenhuma saída publica a nota de preparação',a=>{
+  const bk=[S.pro,ESF];
+  try{
+    const pro=_atleta({pbs:{'50 peito SC25':30000},alvos:['50 peito']});
+    const cp=[1,3,5].map(k=>({data:_dAtras(k),pis:'SC25',dist:50,estilo:'peito',tags:[],tempo:30500,pct:98.4}));
+    const motor=motorPerformance(pro,cp,[],[]);
+    const folha=paginaResumo(pro,motor,cp), tela=cardProntidaoComp(pro,motor,cp);
+    for(const [nome,h] of [['quadro',folha],['cartão',tela]])
+      a.ok(!/nome">Preparação competitiva|pronto para competir|parcialmente pronto|pouco pronto/.test(h),'sem nota de preparação no '+nome);
+    a.ok(/Tomadas da prova/.test(folha),'o quadro mostra as tomadas no lugar');
+  } finally { [S.pro,ESF]=bk; }
+});
+teste('auditoria P0','prioridade da semana vira conversa: dados e sugestão, sem ordem',a=>{
+  const m={fadiga:{acwr:1.5,monotonia:1.2},estado:{pr:{score:50}},cobertura:40};
+  const h=cardPrioridadeSemana({},m,{foco:[]});
+  a.ok(!/Manter a carga|Reavaliar a carga|Margem aparente/.test(h),'nenhuma ordem de carga');
+  a.ok(/para conversar com o técnico/.test(h)&&/1,50×/.test(h),'sugestão para a conversa, com o número');
+  a.ok(/não uma prescrição/.test(h),'e diz que não é prescrição');
+});
+teste('auditoria P0','projeção em números não aparece no quadro, nos KPIs nem em Marcas',a=>{
+  const bk=[S.pro,ESF];
+  try{
+    const pro=_atleta({pbs:{'50 peito SC25':30000},alvos:['50 peito'],
+      resultados:[{dist:50,estilo:'peito',piscina:'SC25',tempo:30400,data:_dAtras(40),comp:'Copa Teste'}]});
+    const cp=[1,3,5,8].map(k=>({data:_dAtras(k),pis:'SC25',dist:50,estilo:'peito',tags:[],tempo:30500+k*10,pct:98}));
+    const motor=motorPerformance(pro,cp,[],[]);
+    a.ok(motor.predicaoFoco,'a projeção continua calculada por dentro');
+    const folha=paginaResumo(pro,motor,cp), kpi=cardKPIs(pro,motor,[]);
+    const faixa=`${fmt(motor.predicaoFoco.low,true)}–${fmt(motor.predicaoFoco.high,true)}`;
+    a.ok(folha.indexOf(faixa)<0&&kpi.indexOf(faixa)<0,'a faixa não aparece');
+    a.ok(/última prova comparável/.test(folha)&&/30\.40/.test(folha),'no lugar, a última prova comparável');
+    a.eq(projecoesMarcas(pro).length,0,'Marcas sem projeção');
+    a.eq(cardPredicao(pro,cp,motor.estado),'','cartão de projeção fora');
+  } finally { [S.pro,ESF]=bk; }
+});
+teste('auditoria P0','recuperação não mexe mais no tempo da projeção',a=>{
+  const pro={pbs:{'50 peito SC25':30000},alvos:['50 peito'],resultados:[],garmin:[]};
+  const cp=[1,3].map(k=>({data:_dAtras(k),pis:'SC25',dist:50,estilo:'peito',tags:[],tempo:30500,pct:98.4}));
+  const bom=predicao(pro,cp,{pr:{score:95,dias:20},tend:{dir:'→'}},{todas:true,semRegistro:true});
+  const ruim=predicao(pro,cp,{pr:{score:30,dias:20},tend:{dir:'→'}},{todas:true,semRegistro:true});
+  a.eq(bom[0].central,ruim[0].central,'recuperação 95 ou 30, o mesmo tempo central');
+});
+teste('auditoria P0','T24 · material do técnico sem exames, composição, VFC ou sono',a=>{
+  const bk=[S.pro,S.u];
+  try{
+    S.u={id:'A1',nome:'Teste',equipe:'t',perfil:'pro'};
+    S.pro={pbs:{},resultados:[],seco:[],alvos:[],bioimp:[{data:'2026-12-01',peso:70,gordura:12}],
+      exames:[{data:'2026-12-01',itens:[{nome:'Ferritina',valor:10}]}],garmin:[{data:'2026-12-20',hrv:60,sono:7,fc:50}]};
+    const snap=montarSnapshotTecnico(), j=JSON.stringify(snap);
+    a.ok(!('bioimp' in snap)&&!/gordura|Ferritina|"hrv"|"sono"/.test(j),'o resumo do técnico não leva Saúde');
+    a.eq(radarSemGordura(),true,'gordura fora do radar');
+  } finally { [S.pro,S.u]=bk; }
+});
 teste('relatório','a folha 1 responde as cinco perguntas',a=>{
   const{pro,cp,motor}=_cenarioRel();
   const h=paginaResumo(pro,motor,cp);
@@ -18257,6 +18337,7 @@ async function removerAlvo(k){
    A projeção é a MESMA do relatório (predicao), sobre os tiros consolidados
    em ESF. Sem ESF ainda, diz "calculando" em vez de inventar. */
 function projecoesMarcas(pro){
+  if(!POLITICA_REL.projecaoNumerica)return[];
   if(!ESF||typeof predicao!=='function')return null;
   try{
     const int=ESF.filter(e=>!['pernada','técnica','braçada','filipina'].some(t=>(e.tags||[]).includes(t)));
@@ -22885,10 +22966,10 @@ function dadosParaLaudo(motor){
     tendenciaCurtaPct:(motor.estado.tend&&motor.estado.tend.curto)?motor.estado.tend.curto.pct:null,
     acwr:motor.carga?+motor.carga.acwr.toFixed(2):null,
     speedDropPct:motor.speedDrop,
-    composicao:motor.composicao,
+    composicao:POLITICA_REL.gorduraNoRadar?motor.composicao:null,
     cargaTotal28d:motor.cargaTotal,
     baselines:(motor.baselines||[]).map(b=>({indicador:b.nome,agora:+b.atual.toFixed(b.dec),desvioPct:+b.desvio.toFixed(0)})),
-    predicoes:(motor.predicoes||[]).map(p=>({prova:p.prova,faixa:fmt(p.low)+'–'+fmt(p.high),central:fmt(p.central),pb:fmt(p.pb),deltaLowPct:p.deltaLowPct,deltaHighPct:p.deltaHighPct,referencia:p.referencia,qualidadeDados:p.qual,calibradoPor:p.calN})),
+    predicoes:(POLITICA_REL.projecaoNumerica?(motor.predicoes||[]):[]).map(p=>({prova:p.prova,faixa:fmt(p.low)+'–'+fmt(p.high),central:fmt(p.central),pb:fmt(p.pb),deltaLowPct:p.deltaLowPct,deltaHighPct:p.deltaHighPct,referencia:p.referencia,qualidadeDados:p.qual,calibradoPor:p.calN})),
     fingerprint:(motor.fingerprint||[]).filter(d=>d.score!=null).map(d=>({eixo:d.eixo,score:d.score})),
     mudancas28d:(motor.mudancas&&motor.mudancas.movers||[]).map(x=>({indicador:x.nome,deltaPct:+x.dPct.toFixed(0)})),
     porqueMudou:(motor.mudancas&&motor.mudancas.porque)||[],
@@ -24052,7 +24133,7 @@ function predicao(pro,comPct,est,opts){
   const semNado=diasSemNado(pro,comPct);
   const pbs=(pro&&pro.pbs)||{};
   const pront=est&&est.pr?est.pr.score:null, dias=est&&est.pr?est.pr.dias:0, tend=est&&est.tend?est.tend.dir:'→';
-  const aPr=pront!=null?Math.max(-1.5,Math.min(1.5,-(pront-72)*0.06))/100:0, aTend=tend==='↑'?-0.005:tend==='↓'?0.005:0;
+  const aPr=(POLITICA_REL.recuperacaoNoTempo&&pront!=null)?Math.max(-1.5,Math.min(1.5,-(pront-72)*0.06))/100:0, aTend=tend==='↑'?-0.005:tend==='↓'?0.005:0;
   const out=[];
   for(const a of alvos){
     let re=raceEst(comPct,pbs,a.d,a.e), ev='prova';
@@ -24273,6 +24354,19 @@ function cardProntidaoComp(pro,motor,comPct){
     <td class="n" style="text-align:right;font-weight:800;color:${cor(c.score)}">${c.score==null?'—':c.score}</td></tr>`}).join('');
   /* a conta, escrita: é o que permite conferir o número à mão */
   const conta=r.score!=null?`${r.comps.filter(c=>c.score!=null).map(c=>`${c.score}×${PESOS_PC[c.id]}`).join(' + ')} = ${r.comps.filter(c=>c.score!=null).reduce((a,c)=>a+c.score*PESOS_PC[c.id],0)} ÷ ${pesoOk} = <b>${r.score}</b>`:null;
+  if(!POLITICA_REL.notaPreparacao){
+    const ev=evidenciaProva(pro,comPct,ref.d,ref.e,ref.pis);
+    return`<div class="card sup-brilho" data-dom="prova" id="c-prontcomp"><div class="eyebrow">evidência para ${esc(nome)}${info('Por que não há nota',
+        'A nota de preparação (0 a 100) está suspensa desde a auditoria de 24/12/2026: com uma única tomada a 100% do PB ela já chegava a 78. Até ser validada, o app mostra só o que foi medido.')}</div>
+      <table style="margin-top:8px"><tbody>
+        <tr><td>Tomadas da prova nos últimos 42 dias</td><td class="n" style="text-align:right;font-weight:800">${ev.tomadas}</td></tr>
+        <tr><td>Sessões distintas</td><td class="n" style="text-align:right;font-weight:800">${ev.sessoes}</td></tr>
+        <tr><td>Última tomada</td><td class="n" style="text-align:right">${ev.ultima?brData(ev.ultima):'—'}</td></tr>
+      </tbody></table>
+      <div class="small" style="margin-top:8px">${textoRefComparavel(pro,ref.d,ref.e,ref.pis)}</div>
+      ${r.comps.map(c=>`<div class="xs muted" style="margin-top:4px"><b>${c.rot}:</b> ${esc(c.txt)}</div>`).join('')}
+    </div>`;
+  }
   const topo=r.score!=null
     ? `<div class="row" style="align-items:baseline;gap:9px;margin-top:8px">
         <div class="v t" style="font-size:38px;font-weight:800;line-height:1;color:${cor(r.score)}">${r.score}</div>
@@ -24433,6 +24527,7 @@ function cardParciais(pro,motor,comPct){
   </div>`;
 }
 function cardAprendizado(pro){
+  if(!POLITICA_REL.projecaoNumerica)return'';
   const alvo=(typeof provasAlvo==='function')?provasAlvo(pro):[];
   const a=alvo[0]; if(!a)return'';
   const pbs=pro.pbs||{};
@@ -24514,6 +24609,7 @@ function cardAprendizado(pro){
   </div>`;
 }
 function cardPredicao(pro,comPct,est){
+  if(!POLITICA_REL.projecaoNumerica)return'';
   let ps=predicao(pro,comPct,est); if(!ps.length)return'';
   /* A prova em foco primeiro. O app listava quatro projeções em ordem de
      qualidade do dado, então o 100m podia abrir a lista enquanto a recuperação
@@ -24937,6 +25033,72 @@ function formaAmpla(pro,comPct,d,e){
     txt:`sem tiro cronometrado recente; você nadou ${sn===0?'hoje':sn===1?'ontem':'há '+sn+' dias'} — estimativa conservadora`};
   return null;
 }
+/* ══ POLÍTICA DE EXIBIÇÃO DO RELATÓRIO (auditoria P0, 24/12/2026) ═════════
+   Uma regra só para a tela, os três PDFs, Marcas, o material do técnico, o
+   compartilhamento e a IA. A auditoria mostrou saídas que decidiam sem base
+   validada (ex.: UMA tomada a 100% do PB gerava preparação 78). O Bruno
+   escolheu item a item o que sai de vista. A LÓGICA FICA: continua calculando
+   por dentro (para a avaliação do P2.2), só não é mostrada como conclusão.
+     notaPreparacao     nota 0–100 e "pronto/pouco pronto"          → suspensa
+     direcaoCarga       "aumentar/manter/reduzir" como ordem        → suspensa;
+                        no lugar, sugestões para o atleta CONVERSAR com o técnico
+     recuperacaoNoTempo recuperação 0–100 mexendo no tempo projetado → suspensa
+     projecaoNumerica   faixa de tempo e confiabilidade 0–95         → suspensa;
+                        no lugar, última prova comparável e PB
+     gorduraNoRadar     gordura % no radar e na cobertura            → suspensa
+     vetoExtrato        veto e alerta do extrato mensal              → MANTIDO */
+function radarSemGordura(){ return!POLITICA_REL.gorduraNoRadar; }
+const POLITICA_REL={notaPreparacao:false,direcaoCarga:false,recuperacaoNoTempo:false,
+  projecaoNumerica:false,gorduraNoRadar:false,vetoExtrato:true};
+/* a referência que substitui a projeção: o que já aconteceu, com data e fonte */
+function refComparavel(pro,d,e,pis){
+  const res=((pro&&pro.resultados)||[]).filter(r=>r&&r.tempo>0&&r.data&&r.dist===d&&r.estilo===e&&(r.piscina||'SC25')===pis)
+    .sort((a,b)=>b.data.localeCompare(a.data));
+  const pb=((pro&&pro.pbs)||{})[`${d} ${e} ${pis}`]||null;
+  const pbData=pb?(res.filter(r=>r.tempo===pb).map(r=>r.data).sort().pop()||null):null;
+  return{ultima:res[0]||null,pb,pbData,n:res.length};
+}
+function textoRefComparavel(pro,d,e,pis){
+  const r=refComparavel(pro,d,e,pis), nm=`${d}m ${e} ${pis}`;
+  const partes=[];
+  if(r.ultima)partes.push(`última prova comparável: <b>${fmt(r.ultima.tempo,true)}</b> em ${brData(r.ultima.data)}${r.ultima.comp?` (${esc(r.ultima.comp)})`:''}`);
+  if(r.pb)partes.push(`PB: <b>${fmt(r.pb,true)}</b>${r.pbData?` em ${brData(r.pbData)}`:' (sem data em Marcas)'}`);
+  return partes.length?`${nm}: ${partes.join(' · ')}.`
+    :`${nm}: sem prova nem PB registrados nesta piscina.`;
+}
+const MOTIVO_SEM_PROJ='A projeção de tempo está suspensa até ser validada contra provas reais (auditoria de 24/12/2026). O app segue calculando por dentro para medir o próprio erro.';
+/* ⚠️ SUGESTÃO PARA CONVERSAR, NÃO ORDEM. O Bruno pediu: atletas são adultos e
+   não devem ficar só à espera da decisão do técnico sem entender os dados.
+   O app diz o que os números mostram e o que vale levar à conversa. A decisão
+   é dos dois, juntos. Sem VFC, sono ou exame no texto (vai também ao técnico). */
+function sugestoesConversa(motor){
+  const f=(motor&&motor.fadiga)||{}, l=[], tecnico=!!S.laudoAtleta;
+  const com=tecnico?'com o atleta':'com o técnico';
+  if(f.acwr!=null){
+    const x=f.acwr.toFixed(2).replace('.',',');
+    if(f.acwr>1.3)l.push(`A carga dos últimos 7 dias está <b>${x}×</b> a média semanal das 4 semanas anteriores. Vale conversar ${com} se a próxima semana repete, alivia ou sobe, e como o corpo respondeu.`);
+    else if(f.acwr<0.8)l.push(`A semana foi mais leve que o habitual (<b>${x}×</b> a média das 4 anteriores). Vale alinhar ${com} se foi planejado (descanso, polimento, viagem) ou se é hora de retomar.`);
+    else l.push(`A carga está perto do habitual (<b>${x}×</b> a média das 4 semanas anteriores). Vale confirmar ${com} o plano das próximas semanas.`);
+  }else l.push(`Ainda não há carga habitual para comparar. Registrar RPE e duração dos treinos dá base para a conversa ${com}.`);
+  if(f.monotonia!=null&&f.monotonia>2.2)l.push(`Os dias tiveram carga muito parecida entre si. Pergunte ${tecnico?'ao atleta':'ao técnico'} se cabe alternar dias fortes e leves.`);
+  const pr=motor&&motor.estado&&motor.estado.pr?motor.estado.pr.score:null;
+  if(pr!=null&&pr<55)l.push(tecnico?'A recuperação do atleta está abaixo da faixa dele: vale perguntar como ele está antes do próximo treino forte.'
+    :'A sua recuperação está abaixo da sua faixa. Conte ao técnico como está se sentindo antes do próximo treino forte.');
+  return l;
+}
+function blocoConversa(motor,titulo){
+  const l=sugestoesConversa(motor), tecnico=!!S.laudoAtleta;
+  return`<div class="eyebrow" style="margin-top:6px">${titulo||(tecnico?'para conversar com o atleta':'para conversar com o técnico')}</div>
+    ${l.map(x=>`<div class="note" style="margin:6px 0 0">${x}</div>`).join('')}
+    <div class="xs muted" style="margin-top:6px">Sugestão para a conversa, não uma prescrição. A decisão é ${tecnico?'sua e do atleta':'sua e do técnico'}, juntos.</div>`;
+}
+/* evidência para a prova, no lugar da nota: o que existe de fato */
+function evidenciaProva(pro,comPct,d,e,pis){
+  const h0=new Date(hoje()+'T00:00:00'), idade=x=>Math.floor((h0-new Date((x.data||'')+'T00:00:00'))/86400000);
+  const l=(comPct||[]).filter(x=>x&&x.dist===d&&x.estilo===e&&idade(x)>=0&&idade(x)<42);
+  const dias=[...new Set(l.map(x=>x.data))].sort();
+  return{tomadas:l.length,sessoes:dias.length,ultima:dias.length?dias[dias.length-1]:null,ref:refComparavel(pro,d,e,pis)};
+}
 function prontidaoCompetitiva(pro,comPct,motor,d,e,pis){
   if(!d||!e)return null;
   const comps=[];
@@ -25000,7 +25162,7 @@ function fingerprintDims(velPct,manutCV,pront,composicao,tend,espec){
        suspeito é pior que eixo nenhum: dá ao palpite a mesma aparência de
        medida que os outros quatro. Sem dado utilizável, o eixo sai do radar —
        não fica em zero, que seria afirmar composição ruim. */
-    ...(composicao&&composicao.usavelParaScore
+    ...(POLITICA_REL.gorduraNoRadar&&composicao&&composicao.usavelParaScore
       ?[{eixo:'Composição', score: composicao.score, txt:`~${composicao.gordura}% gordura`}]
       :[]),
     {eixo:'Tendência', score: tScore, txt: tend?('capacidade '+tend.dir+(tend.detalhe?` (${tend.detalhe})`:'')):'s/ dado'}
@@ -25062,7 +25224,7 @@ function motorPerformance(pro,comPct,sem,brk){
      o acerto de uma projeção. Chamar isso de "100% de confiança" ao lado de uma
      projeção com 67% de qualidade era uma contradição na mesma página, e a
      palavra sugeria probabilidade onde não há calibração estatística. */
-  const pts=Math.min(20,inv.tiros*1.5)+Math.min(15,inv.competicoes*3)+Math.min(25,inv.garmin*0.8)+Math.min(10,inv.exames*3)+Math.min(10,inv.bio*3)+Math.min(10,inv.seco*1.5)+(est.pr?5:0)+((corr.rec||corr.carga)?5:0);
+  const pts=Math.min(20,inv.tiros*1.5)+Math.min(15,inv.competicoes*3)+Math.min(25,inv.garmin*0.8)+Math.min(10,inv.exames*3)+(POLITICA_REL.gorduraNoRadar?Math.min(10,inv.bio*3):0)+Math.min(10,inv.seco*1.5)+(est.pr?5:0)+((corr.rec||corr.carga)?5:0);
   const cobertura=Math.round(Math.min(100,pts));
   /* FASE 1 — força estruturada disponível ao relatório e (depois) ao laudo */
   const progF=(typeof progressaoForca==='function')?progressaoForca(pro,90):{exercicios:[]};
@@ -25130,7 +25292,10 @@ function cabecalhoRelatorio(pro,motor){
   const nome=nomeLaudo();
   const preds=motor.predicoes||[];
   const pl=p=>{const q=p.prova.split(' ');return `${q[0]}m ${q[1]} · ${q[2]}`;};
-  const linhas=preds.map(p=>`<tr><td><b>${pl(p)}</b></td><td class="n">${fmt(p.pb,true)}</td><td class="n" style="font-weight:700">${fmt(p.low,true)}–${fmt(p.high,true)}</td></tr>`).join('');
+  const linhas=preds.map(p=>{
+    if(POLITICA_REL.projecaoNumerica)return`<tr><td><b>${pl(p)}</b></td><td class="n">${fmt(p.pb,true)}</td><td class="n" style="font-weight:700">${fmt(p.low,true)}–${fmt(p.high,true)}</td></tr>`;
+    const r=refComparavel(pro,p.d,p.es,p.pis);
+    return`<tr><td><b>${pl(p)}</b></td><td class="n">${fmt(p.pb,true)}</td><td class="n" style="font-weight:700">${r.ultima?`${fmt(r.ultima.tempo,true)} <span class="xs muted">${brCurta(r.ultima.data)}</span>`:'—'}</td></tr>`;}).join('');
   /* O nome e a data saíram daqui: viraram a primeira linha do cartão-chefe, que
      é onde a identificação faz sentido. Aqui ficou só o que é conteúdo — PB
      contra projeção —, para esta não ser mais uma caixa quase vazia ocupando a
@@ -25138,9 +25303,9 @@ function cabecalhoRelatorio(pro,motor){
   return`<div class="card sup-brilho" data-dom="prova" id="c-provas">
     <div class="eyebrow">provas-alvo</div>
     ${preds.length?`<table style="margin:8px 0 0;width:100%">
-      <thead><tr><th>prova</th><th class="n">PB</th><th class="n">projeção hoje</th></tr></thead>
+      <thead><tr><th>prova</th><th class="n">PB</th><th class="n">${POLITICA_REL.projecaoNumerica?'projeção hoje':'última prova'}</th></tr></thead>
       <tbody>${linhas}</tbody></table>
-      <div class="xs muted" style="margin-top:6px">Projeção = tempo de competição provável hoje (detalhes abaixo).</div>`
+      <div class="xs muted" style="margin-top:6px">${POLITICA_REL.projecaoNumerica?'Projeção = tempo de competição provável hoje (detalhes abaixo).':MOTIVO_SEM_PROJ}</div>`
       :'<div class="small muted" style="margin-top:6px">Defina suas provas-alvo em <b>Marcas</b> para ver PB × projeção aqui.</div>'}
   </div>`;
 }
@@ -25230,7 +25395,7 @@ function paginaResumo(pro,motor,comPct){
      if(!pm.coberturaValida)lim.push(`<b>A faixa é heurística</b> — ainda não tem cobertura medida (${pm.nFaixa} de ${pm.minCobertura} previsões prospectivas).`);
      if(pm.nRec)lim.push(`<b>${pm.nRec} das ${pm.n} comparações são reconstruções</b> retrospectivas, não previsões que você viu antes de competir.`);
    }}
-  if(pc&&pc.score==null)lim.push(`<b>Preparação competitiva indisponível</b> — ${esc(pc.motivo||'faltam componentes')}.`);
+  if(POLITICA_REL.notaPreparacao&&pc&&pc.score==null)lim.push(`<b>Preparação competitiva indisponível</b> — ${esc(pc.motivo||'faltam componentes')}.`);
   else if(pc&&pc.confiabilidade<100)lim.push(`<b>${100-pc.confiabilidade}% do peso da preparação competitiva está sem dado</b> — os pesos foram redistribuídos sobre o que sobrou.`);
   if(!p&&ref)lim.push(`<b>Sem projeção para ${esc(nome)}</b> — ${motivoSemProjecao(pro,ref)}.`);
   else if(p&&p.evidencia&&p.evidencia!=='prova')lim.push(`<b>Projeção de ${esc(nome)} sem tiros recentes desta prova</b> — estimada por ${ROT_EVIDENCIA[p.evidencia]}, e por isso mais conservadora e com faixa mais larga.`);
@@ -25274,7 +25439,13 @@ function paginaResumo(pro,motor,comPct){
         interpretacao:e.tend.txt,
         limitacao:e.tend.divergencia?`diverge da leitura curta (últimos 7 dias: ${e.tend.curto.pct>=0?'+':''}${e.tend.curto.pct}%) — janelas diferentes`:'olha o histórico inteiro, não a janela de análise'}):''))}
     ${bloco(2,`Situação da prova em foco${nome?` — ${esc(nome)}`:''}`,
-      ref?fichaIndicador({nome:'Preparação competitiva',valor:pc&&pc.score!=null?pc.score:null,unidade:'0–100',
+      ref&&!POLITICA_REL.notaPreparacao?(()=>{const ev=evidenciaProva(pro,comPct,ref.d,ref.e,ref.pis);
+        return fichaIndicador({nome:'Tomadas da prova',valor:ev.tomadas,unidade:`em ${ev.sessoes} sessão(ões)`,
+          periodo:'últimos 42 dias',fonte:'tempos lançados nos treinos',atualizado:idade('tiros'),n:`${ev.tomadas} tomada(s), ${ev.sessoes} dia(s)`,
+          interpretacao:`${ev.ultima?`última em ${brData(ev.ultima)}. `:''}${textoRefComparavel(pro,ref.d,ref.e,ref.pis)}`,
+          limitacao:'a nota de preparação (0–100) está suspensa até ser validada: o app mostra o que foi medido',
+          porqueIndisponivel:'sem tomada desta prova nos últimos 42 dias'});})()
+      :ref?fichaIndicador({nome:'Preparação competitiva',valor:pc&&pc.score!=null?pc.score:null,unidade:'0–100',
         cor:pc&&pc.score!=null?cor(pc.score):'',
         periodo:'forma 42d · especificidade 28d · fisiológica 7d · carga 7/28d',
         fonte:'tiros, relógio, carga e resultados desta prova',atualizado:idade('tiros'),
@@ -25295,8 +25466,9 @@ function paginaResumo(pro,motor,comPct){
         periodo:'últimos 7 dias',fonte:'carga diária de sessão',atualizado:idade('carga'),n:null,
         interpretacao:f.monotonia>2.2?'estímulo pouco variado na semana':'variação de estímulo dentro do habitual',
         limitacao:'sensível a semana com poucos treinos registrados'}):''))}
-    ${bloco(4,`Estimativa para ${nome?esc(nome):'a prova em foco'}`,
-      p?fichaIndicador({nome:'Tempo provável hoje',valor:`${fmt(p.low,true)}–${fmt(p.high,true)}`,unidade:`central ~${fmt(p.central,true)} · PB ${fmt(p.pb,true)}`,
+    ${bloco(4,`${POLITICA_REL.projecaoNumerica?'Estimativa para':'Referência para'} ${nome?esc(nome):'a prova em foco'}`,
+      !POLITICA_REL.projecaoNumerica?`<p class="small" style="margin:6px 0 0">${ref?textoRefComparavel(pro,ref.d,ref.e,ref.pis):'Sem prova em foco.'}</p><p class="xs muted" style="margin:4px 0 0">${MOTIVO_SEM_PROJ}</p>`
+      :p?fichaIndicador({nome:'Tempo provável hoje',valor:`${fmt(p.low,true)}–${fmt(p.high,true)}`,unidade:`central ~${fmt(p.central,true)} · PB ${fmt(p.pb,true)}`,
         periodo:'melhores tiros dos últimos 120 dias, convertidos para condição de prova',
         fonte:'tiros de treino + calibração pelas suas competições',atualizado:idade('tiros'),
         n:`${p.calN||0} prova(s) usada(s) na calibração`,interpretacao:`${p.banda}. Qualidade dos dados ${p.qual}%`,
@@ -25319,7 +25491,10 @@ function cardKPIs(pro,motor,sem){
   return`<div class="kpis">
     ${/* a FAIXA inteira, nunca só a ponta rápida: mostrar 31.50 de uma projeção
           de 31.50–33.32 é prometer o melhor caso como se fosse a previsão */''}
-    ${tile(p?`${fmt(p.low,true)}–${fmt(p.high,true)}`:'—', p?`projeção ${p.prova.split(' ')[0]}m ${p.prova.split(' ')[1]} ${p.prova.split(' ')[2]}`:'sem prova-alvo', '', p?'c-provas':null, !!p)}
+    ${POLITICA_REL.projecaoNumerica
+      ?tile(p?`${fmt(p.low,true)}–${fmt(p.high,true)}`:'—', p?`projeção ${p.prova.split(' ')[0]}m ${p.prova.split(' ')[1]} ${p.prova.split(' ')[2]}`:'sem prova-alvo', '', p?'c-provas':null, !!p)
+      :(()=>{const r=motor.provaRef, rc=r?refComparavel(pro,r.d,r.e,r.pis):null, v=rc&&(rc.ultima?rc.ultima.tempo:rc.pb);
+        return tile(v?fmt(v,true):'—', r?`${rc&&rc.ultima?'última prova':'PB'} ${r.d}m ${r.e} ${r.pis}`:'sem prova-alvo','', r?'c-provas':null);})()}
     ${tile(a!=null?a.toFixed(2):'—','fadiga / fitness',corAC,'c-fadiga')}
     ${tile(pg?pg.score:'—','recuperação',corPr,'c-prontidao')}
   </div>`;
@@ -25404,8 +25579,9 @@ function cardPrioridadeSemana(pro,motor,diag){
   const ri=recomendaIntensidade(motor), foco=(diag.foco||[])[0];
   return`<div class="card report-lead"><div>
     <div class="eyebrow">${esc(nomeLaudo())} · ${brData(hoje())}</div>
-    <div class="eyebrow" style="margin-top:9px">prioridade desta semana</div>
-    <h2 style="margin:5px 0 8px">${esc(ri.nivel)}</h2><p style="margin:0">${ri.txt}</p>
+    ${POLITICA_REL.direcaoCarga?`<div class="eyebrow" style="margin-top:9px">prioridade desta semana</div>
+    <h2 style="margin:5px 0 8px">${esc(ri.nivel)}</h2><p style="margin:0">${ri.txt}</p>`
+    :`<h2 style="margin:9px 0 2px">A semana em números</h2>${blocoConversa(motor)}`}
     ${foco?`<div class="note ${foco.t}" style="margin-top:12px">${foco.txt}</div>`:''}</div>
     ${(()=>{const p=motor.predicaoFoco;
       /* Dois números distintos, lado a lado, com nomes distintos: quanto dado
@@ -25413,7 +25589,7 @@ function cardPrioridadeSemana(pro,motor,diag){
          palavra — e um dizia 100% enquanto o outro dizia 67%. */
       const rot=q=>q>=60?'boa':q>=35?'moderada':'baixa';
       return`<div class="report-meta"><div><b>${motor.cobertura}%</b><span>cobertura dos dados</span></div>
-      ${p?`<div><b>${p.qual}%</b><span>confiabilidade da projeção (${rot(p.qual)})</span></div>`:''}
+      ${p&&POLITICA_REL.projecaoNumerica?`<div><b>${p.qual}%</b><span>confiabilidade da projeção (${rot(p.qual)})</span></div>`:''}
       ${/* A JANELA FICA, AS DEFINIÇÕES VÃO. “Últimos 120 dias” é o alcance de tudo
            o que está acima e precisa ser lido junto; o resto é dicionário, igual
            todo dia. A ressalva de que nenhum dos dois é probabilidade continua
@@ -25438,7 +25614,8 @@ function cardPlanoAcao(pro,motor,diag,comPct){
   if(regr.length)comp.push({t:'warn',txt:`Performance competitiva em queda nas últimas provas: <b>${regr.join(', ')}</b>. <i>Avaliação pelo técnico.</i>`});
   if(evoluiu.length)comp.push({t:'ok',txt:`Performance competitiva em evolução: <b>${evoluiu.join(', ')}</b>.`});
   const pred=motor.predicaoFoco;
-  if(pred){const q=pred.prova.split(' ');const nm=`${q[0]}m ${q[1]} · ${q[2]}`;
+  if(!POLITICA_REL.projecaoNumerica&&motor.provaRef){const r=motor.provaRef; comp.push({t:'',txt:textoRefComparavel(pro,r.d,r.e,r.pis)});}
+  else if(pred){const q=pred.prova.split(' ');const nm=`${q[0]}m ${q[1]} · ${q[2]}`;
     comp.push({t:'',txt:`Projeção de hoje para <b>${nm}</b>: <b>${fmt(pred.low,true)}–${fmt(pred.high,true)}</b> (seu PB ${fmt(pred.pb,true)}). Encurtar essa diferença passa por sustentar o ritmo nos metros finais e chegar descansado à prova.`});}
   const ri=recomendaIntensidade(motor);
   /* "Plano de ação" soava como prescrição — e o app não prescreve treino, essa
@@ -25446,8 +25623,8 @@ function cardPlanoAcao(pro,motor,diag,comPct){
   return`<div class="card"><div class="eyebrow">indicadores para decisão${info('Indicadores para decisão',
       `Leitura dos dados para o <b>técnico decidir</b>. <b>O app não prescreve treino</b> — essa decisão é de quem treina você.`
       +`<br><br>O card era chamado de "plano de ação", que soava como prescrição. O nome mudou para dizer o que ele de fato entrega.`)}</div>
-    <div class="eyebrow" style="margin-top:6px">direção da carga</div>
-    <div class="note ${ri.t}" style="margin:6px 0 10px"><b>${ri.nivel}:</b> ${ri.txt}</div>
+    ${POLITICA_REL.direcaoCarga?`<div class="eyebrow" style="margin-top:6px">direção da carga</div>
+    <div class="note ${ri.t}" style="margin:6px 0 10px"><b>${ri.nivel}:</b> ${ri.txt}</div>`:`${blocoConversa(motor)}<div style="height:10px"></div>`}
     ${treinos.length?`<div class="eyebrow">pontos a trabalhar</div>${treinos.map(f=>`<div class="note ${f.t}" style="margin:6px 0 0">${f.txt}</div>`).join('')}`:''}
     <div class="sep"></div>
     <h3 style="margin:4px 0 8px">Para a competição</h3>
@@ -25510,7 +25687,8 @@ function cabecalhoDocumento(pro,motor){
       ${(S.u&&S.u.equipeNome)?linha('Equipe',esc(S.u.equipeNome)):''}
       ${linha('Provas-alvo',alvos.length?alvos.join(' · '):'—')}
       ${linha('Prova em foco',ref?`${ref.d} m ${esc(ref.e)} · ${ref.pis}`:'—')}
-      ${linha('Projeção para hoje',p
+      ${!POLITICA_REL.projecaoNumerica?linha('Referência',ref?textoRefComparavel(pro,ref.d,ref.e,ref.pis).replace(/^[^:]+: /,''):'sem prova-alvo definida')
+      :linha('Projeção para hoje',p
         ?`${fmt(p.low,true)}–${fmt(p.high,true)} <span class="xs" style="font-weight:400">(PB ${fmt(p.pb,true)} · ${p.prova.split(' ').slice(-1)[0]})</span>`
         :(ref?`<span style="font-weight:400">indisponível para ${ref.d} m ${esc(ref.e)} ${ref.pis}</span><div class="xs" style="font-weight:400">${motivoSemProjecao(pro,ref)}</div>`:'sem prova-alvo definida'))}
       ${/* "26 competições" era leitura errada do próprio dado: pro.resultados
@@ -25590,7 +25768,7 @@ function telaRelatorio(){
   ${(()=>{const S1=montarSecoes([
     ['Síntese e prioridade','O que os dados apontam como mais importante nesta semana, e com quanta base.',
       sc('prioridade',()=>cardPrioridadeSemana(pro,motor,diag))+sc('indicadores do topo',()=>cardKPIs(pro,motor,sem)),'prova'],
-    ['Preparação competitiva','Não é como você está hoje: é o quanto você está preparado para nadar esta prova — e em que dimensão você está forte ou curto.',
+    [POLITICA_REL.notaPreparacao?'Preparação competitiva':'Evidência para a prova',POLITICA_REL.notaPreparacao?'Não é como você está hoje: é o quanto você está preparado para nadar esta prova — e em que dimensão você está forte ou curto.':'O que já foi medido para a prova em foco, e em que dimensão você está forte ou curto.',
       sc('preparação competitiva',()=>cardProntidaoComp(pro,motor,comPct))
       +sc('assinatura de sprint',()=>cardFingerprint(motor)),'prova']
   ]); _N_FEITAS=S1.n; return S1.html;})()}
@@ -25970,14 +26148,8 @@ async function compartilharRelatorio(){
   t+=`\n*Onde concentrar*\n`+diag.foco.slice(0,5).map(f=>'• '+semTags(f.txt)).join('\n')+'\n';
   const ev=evolucaoProvas(pro);
   if(ev.length)t+=`\n*Evolução em competições*\n`+ev.map(x=>`• ${x.prova} ${x.piscina}: ${x.melhora?'melhorou':'piorou'} ${fmt(Math.abs(x.delta),true)}`).join('\n')+'\n';
-  const exUlt=[...(pro.exames||[])].sort((a,b)=>b.data.localeCompare(a.data))[0];
-  if(exUlt){const fl=flagsExame(exUlt); if(fl.length)t+=`\n*Saúde — exame de ${brData(exUlt.data)}*\n`+fl.map(f=>'• '+semTags(f.txt)).join('\n')+'\n';}
-  const bioUlt=[...(pro.bioimp||[])].sort((a,b)=>b.data.localeCompare(a.data))[0];
-  if(bioUlt){const susp=bioSuspeita(bioUlt),tm=tmbDe(bioUlt),imc=imcDe(bioUlt),ps=[];
-    if(bioUlt.peso!=null)ps.push(`peso ${bioUlt.peso}kg`);
-    if(bioUlt.gordura!=null&&!susp)ps.push(`gordura ${bioUlt.gordura}%`);
-    if(imc!=null)ps.push(`IMC ${imc}`); if(tm)ps.push(`TMB ~${tm}kcal`);
-    t+=`\n*Composição — ${brData(bioUlt.data)}*\n${susp?`(bioimpedância com valor suspeito: ${susp} — verificar)\n`:''}${ps.join(' · ')||'—'}\n`;}
+  /* ⚠️ exames e composição corporal SAÍRAM daqui (auditoria P0): este texto
+     oferece o técnico como destino, e Saúde é privada do atleta. */
   const pbs=Object.entries(pro.pbs||{}).slice(0,8);
   if(pbs.length)t+=`\n*Melhores marcas*\n${pbs.map(([k,v])=>`  ${k}: ${fmt(v,true)}`).join('\n')}\n`;
   t+=`\n_Análise automática de apoio — não substitui avaliação médica._\n${APP_NOME} ${VER}`;

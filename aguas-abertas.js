@@ -302,7 +302,8 @@ function aaSintese(pro){
   else{tit='Falta nado em águas abertas';txt='Nenhum nado em águas abertas registrado nos últimos 120 dias. Sem ele não há projeção nem comparação com a piscina.';}
   return`<div class="card report-lead"><div><h2 style="margin:0 0 8px">${tit}</h2><p style="margin:0">${txt}</p></div></div>
   <div class="grid3" style="margin-top:10px">
-    ${aaKpi(p.low?`${aaTempo(p.low)}–${aaTempo(p.high)}`:'—',D?`projeção ${aaKm(D)}`:'projeção',!!p.low)}
+    ${POLITICA_REL.projecaoNumerica?aaKpi(p.low?`${aaTempo(p.low)}–${aaTempo(p.high)}`:'—',D?`projeção ${aaKm(D)}`:'projeção',!!p.low)
+      :aaKpi(D?aaKm(D):'—','distância da prova')}
     ${aaKpi(v.maiorOw?aaKm(v.maiorOw):'—','maior nado aberto')}
     ${aaKpi(v.media4?aaKm(Math.round(v.media4/100)*100):'—','por semana (4 sem.)')}</div>`;
 }
@@ -321,7 +322,8 @@ function aaCardMarcos(pro){
 }
 function aaCardRitmo(pro){
   const cfg=aaCfg(pro),p=aaProjecao(pro),D=+cfg.dist||0,neo=aaRoupa(cfg)==='neo'; let h='';
-  if(p.low)h=`<div class="t" style="font-size:26px;margin:4px 0">${aaTempo(p.low)} a ${aaTempo(p.high)}</div>
+  if(p.low&&!POLITICA_REL.projecaoNumerica)h=`<div class="small">${MOTIVO_SEM_PROJ}</div><div class="xs muted" style="margin-top:6px">Base que ela usaria: ${p.n} ${p.daProva?'prova(s) sua(s)':'nado(s) de treino'} de pelo menos ${aaKm(Math.ceil(D/300)*100)}.</div>`;
+  else if(p.low)h=`<div class="t" style="font-size:26px;margin:4px 0">${aaTempo(p.low)} a ${aaTempo(p.high)}</div>
     <div class="small">${aaKm(D)} · ritmo entre ${aaTempo(p.low/(D/100))} e ${aaRitmo(p.high/(D/100))}</div>
     <div class="xs muted" style="margin-top:6px">Calculada de ${p.n} ${p.daProva?'prova(s) sua(s)':'nado(s) de treino'} ${neo?'com':'sem'} neoprene.${p.daProva?'':' Treino costuma sair mais lento que prova.'}${info('Projeção em águas abertas',
       `Parte do que você já nadou no aberto e estica até a distância da prova. Usa os três nados mais recentes que tenham pelo menos um terço dela; se houver prova sua no último ano, só as provas contam.`
@@ -335,8 +337,8 @@ function aaCardRitmo(pro){
   }
   const c=aaCritico(pro,ESF), n=aaBons(pro,120).slice(-8);
   { const cp=(AACONT||[]).filter(x=>!x.aberto&&x.min>=20&&aaDias(x.data)>=0&&aaDias(x.data)<90&&aaPlausivel(x.ritmo)).sort((a,b)=>a.ritmo-b.ritmo)[0];
-    if(!p.low&&D&&cp)h+=`<div class="note" style="margin-top:10px">Referência de piscina, nado contínuo: no seu nado de ${Math.round(cp.min)} min (${aaRitmo(cp.ritmo)}, ${brCurta(cp.data)}), ${aaKm(D)} sairiam em <b>${aaTempo(D/100*cp.ritmo)}</b> <b>na piscina</b>. No aberto, sem parede e com navegação, espere mais.</div>`; }
-  if(!p.low&&D&&c)h+=`<div class="note" style="margin-top:10px">Referência de piscina: no seu ritmo crítico, ${aaKm(D)} sairiam em <b>${aaTempo(D/100*c.ritmo)}</b>. No aberto, espere mais que isso. O quanto a mais depende de você, e só os seus nados vão mostrar.</div>`;
+    if((!p.low||!POLITICA_REL.projecaoNumerica)&&D&&cp)h+=`<div class="note" style="margin-top:10px">Referência de piscina, nado contínuo: no seu nado de ${Math.round(cp.min)} min (${aaRitmo(cp.ritmo)}, ${brCurta(cp.data)}), ${aaKm(D)} sairiam em <b>${aaTempo(D/100*cp.ritmo)}</b> <b>na piscina</b>. No aberto, sem parede e com navegação, espere mais.</div>`; }
+  if((!p.low||!POLITICA_REL.projecaoNumerica)&&D&&c)h+=`<div class="note" style="margin-top:10px">Referência de piscina: no seu ritmo crítico, ${aaKm(D)} sairiam em <b>${aaTempo(D/100*c.ritmo)}</b>. No aberto, espere mais que isso. O quanto a mais depende de você, e só os seus nados vão mostrar.</div>`;
   return`<div class="card" data-dom="prova"><div class="eyebrow">projeção para a prova</div>${h}</div>
   ${n.length?`<div class="card" data-dom="perf"><div class="eyebrow">últimos nados em águas abertas</div>
     <table style="margin-top:6px;width:100%"><thead><tr><th>data</th><th class="n">distância</th><th class="n">tempo</th><th class="n">ritmo /100 m</th></tr></thead><tbody>
@@ -525,7 +527,7 @@ function aaParaTecnico(pro){
 function textoRelatorioAA(pro){
   const c=aaCfg(pro),p=aaProjecao(pro),v=aaVolume(pro),x=aaPerda(pro,ESF),l=[`*Relatório de águas abertas — ${nomeLaudo()}*`,brData(hoje()),''];
   if(c.dist)l.push(`Objetivo: ${aaNomeObjetivo(c)}${c.data?` em ${brData(c.data)}`:''}`);
-  if(p.low)l.push(`Projeção: ${aaTempo(p.low)} a ${aaTempo(p.high)}`);
+  if(p.low&&POLITICA_REL.projecaoNumerica)l.push(`Projeção: ${aaTempo(p.low)} a ${aaTempo(p.high)}`);
   if(v.media4)l.push(`Volume: ${aaKm(Math.round(v.media4/100)*100)} por semana (4 semanas)`);
   if(v.maiorOw)l.push(`Maior nado em águas abertas: ${aaKm(v.maiorOw)}`);
   if(x.pct!=null)l.push(`Aberto × ritmo crítico de piscina: ${x.pct>=0?'+':''}${aaNum(x.pct)}%`);

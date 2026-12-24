@@ -1,0 +1,31 @@
+# Execução da auditoria P0–P2.3 (relatórios de performance)
+
+Plano de origem: `Meros360-Claude-Code-P0-a-P2.3.md` (24/12/2026), sobre a v2.27.4.
+Este registro é atualizado a cada etapa: o que mudou, testes, limitações e próximo passo.
+
+## Decisões do Bruno (24/12/2026)
+
+- Entrega por **commit e PR**, uma etapa por vez (o plano pedia só local; o fluxo do projeto é PR revisado por ele).
+- Saídas suspensas (escolhidas item a item), em `POLITICA_REL` no `index.html`:
+  - nota de preparação 0–100 e rótulos "pronto / pouco pronto";
+  - "aumentar / manter / reduzir carga" como ordem; **no lugar, sugestões para o
+    atleta conversar com o técnico** (atletas adultos discutem com o técnico);
+  - recuperação 0–100 mexendo no tempo projetado;
+  - projeção em números e confiabilidade 0–95 (continua calculada por dentro);
+  - gordura % no radar e na cobertura.
+- **Mantido:** veto e alerta do extrato mensal.
+
+## P0 · andamento
+
+### Feito
+- Baseline: v2.27.4, suíte interna (`rodarTestes()` no app, cópia com Firebase desligado) com 504 casos, todos passando.
+- Item 2 (conclusões indevidas e privacidade):
+  - `POLITICA_REL` aplicada na tela, nos três PDFs (mesma montagem), Marcas, cabeçalho, KPIs, quadro, "indicadores para decisão", texto da IA e relatório de águas abertas (síntese, cartão de ritmo, texto compartilhado).
+  - Preparação: o cartão e o quadro mostram tomadas da prova (42 dias), sessões distintas, última data, última prova comparável e PB (com data, se houver).
+  - Prioridade da semana → "A semana em números" + `sugestoesConversa` (sem VFC, sono ou exame; serve atleta e técnico).
+  - Privacidade: o resumo do técnico (`montarSnapshotTecnico`) deixou de levar bioimpedância; o texto de "Enviar" (que oferece o técnico) deixou de levar exames e composição.
+  - Testes que conferiam a lógica legada pela tela rodam com a exibição antiga ligada só enquanto rodam (`TESTES_LEGADO_EXIBICAO`).
+  - Novos: T01, T02, T24, prioridade como conversa, projeção fora de vista, recuperação fora do tempo.
+
+### Próximo
+Itens 3 (sessões e duplicatas), 4 (PB estimado), 5 (carga), 6 (CSS) e 7 (águas abertas), depois o PR do P0.
