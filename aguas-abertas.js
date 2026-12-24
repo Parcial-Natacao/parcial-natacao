@@ -67,21 +67,17 @@ const aaPlausivel=r=>r>=55000&&r<=300000;
    No mar o relógio é a fonte primária (TREINOS-E-RELOGIO.md, princípio 6). O
    ritmo digitado no treino entra só nos dias SEM atividade do relógio: os dois
    no mesmo dia são o mesmo nado visto duas vezes. */
-/* ⚠️ SESSÕES DISTINTAS SOMAM (auditoria P0, item 3). Antes o ritmo digitado só
-   entrava nos dias SEM relógio, e dois nados reais no mesmo dia viravam um.
-   Agora: a reimportação do MESMO identificador é duplicata certa e não conta
-   de novo; o nado escrito e o do relógio que são a mesma sessão (mesmo dia,
-   distância e duração a até 10%) viram um registro, juntando os dados; na
-   dúvida (distância parecida, duração diferente) os dois ficam e o par é
-   marcado "a conferir" — nunca somado em dobro nem descartado em silêncio. */
-function aaMesmoNado(a,b){
-  if(!a||!b||a.data!==b.data||!(a.dist>0)||!(b.dist>0))return'nao';
-  if(Math.abs(a.dist-b.dist)/Math.max(a.dist,b.dist)>0.10)return'nao';
-  if(a.min>0&&b.min>0&&Math.abs(a.min-b.min)/Math.max(a.min,b.min)>0.10)return'duvida';
-  return'sim';
-}
+/* ⚠️ SESSÕES: SEMELHANÇA NÃO JUNTA (revisão do P0, ponto A). Reimportar o
+   mesmo identificador do relógio é duplicata certa. Duas atividades do relógio
+   com identificadores diferentes são duas sessões. Treino escrito e nado do
+   relógio no mesmo dia: o app não sabe se é a mesma sessão (o treino não tem
+   hora), e distância e duração parecidas não autorizam juntar. Sem a resposta
+   do atleta (`rec.concil`), os dois ficam guardados e o dia fica "a conferir";
+   o provisório usa o do relógio, que é medido. "mesma" junta (vale o escrito
+   para metros, com roupa e RPE manuais); "diferentes" conta as duas. */
 function aaNados(pro){
-  const out=[], chaves=new Set();
+  const out=[], chaves=new Set(), recDia={};
+  for(const g of ((pro&&pro.garmin)||[]))if(g&&g.data)recDia[g.data]=g;
   for(const g of ((pro&&pro.garmin)||[]))for(const x0 of ((g&&g.ativs)||[])){
     const x=atividadeEfetiva(x0);
     if(!x||x.fora||!aaAberta(x.tipo)||!(x.dist>=200)||!(x.min>0))continue;
@@ -89,23 +85,26 @@ function aaNados(pro){
     if(chave){ if(chaves.has(chave))continue; chaves.add(chave); }   /* reimportação do mesmo nado */
     const ritmo=x.min*60000/(x.dist/100);
     out.push({data:g.data,dist:x.dist,maior:x.dist,min:x.min,ritmo,fc:x.fc||null,roupa:aaRoupa(x),
-      fonte:'relógio',nome:x.nome||'',suspeito:!aaPlausivel(ritmo),chave});
+      fonte:'relógio',nome:x.nome||'',suspeito:!aaPlausivel(ritmo),chave,ini:x0.ini||null});
   }
   for(const t of (AATREINOS||[])){
     const n={...t,fc:null,roupa:aaRoupa(t),fonte:'treino',nome:'',suspeito:!aaPlausivel(t.ritmo)};
-    const igual=out.find(o=>o.fonte==='relógio'&&aaMesmoNado(o,n)==='sim');
-    if(igual){ if(!igual.roupa&&n.roupa)igual.roupa=n.roupa; igual.complemento='treino'; continue; }
-    const duvida=out.find(o=>o.fonte==='relógio'&&aaMesmoNado(o,n)==='duvida');
-    if(duvida){ duvida.conferir=true; n.conferir=true; }
+    const rel=out.filter(o=>o.fonte==='relógio'&&o.data===n.data);
+    const esc_=concilDoDia(recDia[n.data]);
+    if(rel.length&&esc_==='mesma'){
+      const o=rel.sort((p,q)=>Math.abs(p.dist-n.dist)-Math.abs(q.dist-n.dist))[0];
+      if(n.roupa)o.roupa=n.roupa; o.complemento='treino'; continue;
+    }
+    if(rel.length&&esc_!=='diferentes'){ n.conferir=true; n.provisorioFora=true; rel.forEach(o=>o.conferir=true); }
     out.push(n);
   }
   /* espelho do técnico: a lista resumida que o app do atleta enviou, sem FC */
   for(const s of (aaCfg(pro).sess||[]))
-    if(!out.some(o=>aaMesmoNado(o,{...s,dist:s.dist})!=='nao'))
+    if(!out.some(o=>o.data===s.data&&o.dist===s.dist))
       out.push({...s,maior:s.maior||s.dist,fc:null,suspeito:!aaPlausivel(s.ritmo)});
   return out.sort((a,b)=>a.data.localeCompare(b.data));
 }
-const aaBons=(pro,dias,min)=>aaNados(pro).filter(n=>!n.suspeito&&n.dist>=(min||0)&&aaDias(n.data)>=0&&aaDias(n.data)<dias);
+const aaBons=(pro,dias,min)=>aaNados(pro).filter(n=>!n.suspeito&&!n.provisorioFora&&n.dist>=(min||0)&&aaDias(n.data)>=0&&aaDias(n.data)<dias);
 
 /* ── RITMO CRÍTICO DE PISCINA ───────────────────────────────────────────────
    (400−200)/(t400−t200): dois tempos que o nadador consegue tirar sozinho.
@@ -159,8 +158,13 @@ function aaProjecao(pro){
   const est=n=>{const t=n.ritmo*n.maior/100,k=D/n.maior,a=t*Math.pow(k,1.03),b=t*Math.pow(k,1.08);
     return{lo:Math.min(a,b)*(1-mg),hi:Math.max(a,b)*(1+mg),c:(a+b)/2};};
   const es=usa.map(est);
-  return{low:Math.min(...es.map(e=>e.lo)),high:Math.max(...es.map(e=>e.hi)),central:aaMediana(es.map(e=>e.c)),
-    n:usa.length,daProva,dist:D,maior:Math.max(...usa.map(n=>n.maior))};
+  /* ⚠️ EXTRAPOLAÇÃO IDENTIFICADA (auditoria P0, T21): base de 10 km para alvo de
+     5 km (D/d = 0,5) inverte a ordem dos expoentes; os limites são ordenados
+     depois da conta e o sentido da extrapolação viaja junto. */
+  let low=Math.min(...es.map(e=>e.lo)), high=Math.max(...es.map(e=>e.hi)); if(low>high)[low,high]=[high,low];
+  const maior=Math.max(...usa.map(n=>n.maior));
+  return{low,high,central:aaMediana(es.map(e=>e.c)),
+    n:usa.length,daProva,dist:D,maior,extrap:usa.some(n=>n.maior>D)?'para_menos':(maior<D?'para_mais':null)};
 }
 /* ── PISCINA → ABERTO ─────────────────────────────────────────────────────── */
 function aaPerda(pro,esf){
@@ -186,21 +190,14 @@ function aaMpb(pro){
    Metragem do dia pela precedência que já existe. Treino escrito e nado aberto
    no mesmo dia NÃO se somam (podem ser o mesmo nado): vale o maior. */
 function aaVolume(pro){
-  const ow={}; for(const n of aaBons(pro,120))ow[n.data]=(ow[n.data]||0)+n.dist;
+  const ow={}; for(const n of aaBons(pro,120))if(n.fonte!=='treino')ow[n.data]=(ow[n.data]||0)+n.dist;
   const dias=new Set([...diasDaProntidao(pro&&pro.garmin),...Object.keys(ow)]), dia={}, conferir=new Set();
   for(const d of dias){ const m=metragemDoDia(d,((pro&&pro.garmin)||[]).find(g=>g&&g.data===d)||null);
-    /* dia com treino escrito: soma os nados do relógio no aberto que NÃO são a
-       mesma sessão do treino (sessões distintas). Dia só com relógio: o total
-       do relógio já inclui o aberto, então vale o maior, como antes. */
+    /* dia com treino escrito: a regra geral (metragemDoDia) já concilia o
+       escrito com o relógio, e marca conflito sem a resposta do atleta. Dia só
+       com relógio: o total do relógio já inclui o aberto, vale o maior. */
     let v;
-    const alvo=(typeof _alvoId==='function')?_alvoId():null;
-    const escritoAA=(S.tridx||[]).some(t=>t&&t.data===d&&(t.nivel==='Águas Abertas'||t.piscina==='AA')&&(!alvo||(t.para||[]).includes(alvo)));
-    const extra=aaBons(pro,120).filter(n=>n.data===d&&n.fonte==='relógio'&&!n.complemento).reduce((t,n)=>t+n.dist,0);
-    if(m&&m.fonte==='treino'&&extra&&escritoAA){
-      /* treino escrito de águas abertas + nado do relógio: podem ser a mesma
-         sessão. Não soma em dobro: vale o maior e o dia fica a conferir. */
-      v=Math.max(m.cent*100,ow[d]||0); conferir.add(d);
-    }else if(m&&m.fonte==='treino')v=m.cent*100+extra;
+    if(m&&m.fonte==='treino'){ v=m.cent*100; if(m.conflito)conferir.add(d); }
     else v=Math.max(m?m.cent*100:0,ow[d]||0);
     if(v>0)dia[d]=v; }
   const sem=[]; for(let s=7;s>=0;s--)sem.push({s,m:0,ow:0,dias:0});
@@ -472,7 +469,7 @@ function aaCardNeoprene(pro){
         :cfg.mod!=='triathlon'?'Em maratonas aquáticas a permissão depende da temperatura da água e do regulamento da prova.'
         :'Informe no objetivo a organização (World Triathlon) e a categoria (faixa etária ou elite) para ver a regra.'}</div>`
       :`<div class="small">World Triathlon, ${r.cat}, ${aaKm(cfg.dist)} (edição ${AA_NEO_EDICAO}): <b>proibido a partir de ${g(r.proibido)}</b>${r.obrigatorio!=null?` e obrigatório até ${g(r.obrigatorio)}`:''}.</div>
-        ${dec?`<div class="note" style="margin-top:8px">Com a água a ${g(temp)}: <b>${dec}</b>. A decisão final é da arbitragem no dia.</div>`:''}`}
+        ${dec?`<div class="note" style="margin-top:8px"><b>Cenário preliminar</b>, com a água prevista a ${g(temp)}: ${dec}. Não é decisão oficial: vale a temperatura medida pela organização no dia.</div>`:''}`}
     <div class="xs muted" style="margin-top:6px">Ironman e provas locais podem ter regra própria. O neoprene muda o ritmo, então o app não mistura nados com e sem. Marque com ou sem neoprene na atividade, em Treinos.</div></div>`;
 }
 function aaCardProvas(pro){

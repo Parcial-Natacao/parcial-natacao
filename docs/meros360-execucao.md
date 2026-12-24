@@ -66,29 +66,112 @@ Este registro é atualizado a cada etapa: o que mudou, testes, limitações e pr
   - **Não mexi** em `metragemDoDia`, a regra geral de volume (escrito × relógio), que também serve aos treinos de piscina.
   - Teste T17.
 
+## Revisão do P0 antes do merge (24/12/2026)
+
+Base: `Meros360-Revisao-PR-P0.md`. O código foi conferido antes de cada edição, e só se usaram dados fictícios (cópia de teste com o Firebase desligado). Nada do P1 entra aqui.
+
+**Decisão do Bruno (24/12):** se no mesmo dia há treino escrito (ou nado lançado à mão) e nado do relógio, sem horário para comparar, o dia fica **em conflito até o atleta resolver**. O app não junta as duas sessões só por distância ou duração parecida.
+
+### A. Sessões e volume do dia
+
+O que foi feito:
+- `conciliacaoDoDia` virou a regra geral, dentro de `metragemDoDia`. Ela serve à piscina, às águas abertas (`aaNados`, `aaVolume`), à tabela da Recuperação, à carga (`cargaDasAtividades`, `coberturaCarga`) e ao relatório de águas abertas.
+- Relógio contra relógio: o mesmo identificador é duplicata, e identificadores diferentes são sessões diferentes.
+- Treino escrito contra relógio: só a mesma modalidade disputa (piscina contra piscina, aberto contra aberto). Sem a resposta do atleta, o dia fica "a conferir". O número provisório é o do treino escrito, marcado como parcial, e a tela mostra também quanto daria somando.
+- A resposta ("é a mesma sessão" ou "são sessões diferentes") fica no registro do dia (`concil`). Ela vai junto com a Saúde, sobrevive à sincronia e pode ser reaberta.
+- Carga: o nado do relógio que disputa com o treino escrito só soma quando a resposta é "diferentes". Dia a conferir deixa a carga da semana parcial.
+- A importação passou a guardar o horário de início da atividade (`ini`). O treino escrito não tem hora, então isso ainda não resolve nada sozinho.
+
+| Caso | Resultado |
+|---|---|
+| A1 | A conferir: provisório 3.000 m e 360 UA. Com "diferentes": 2 sessões, 6.000 m, 120 min, 780 UA. Passa. |
+| A2 | 3.000 m e 2.900 m não se fundem: fica a conferir. Com "diferentes": 5.900 m. Passa. |
+| A3 | Com "mesma" e a atividade importada três vezes: 1 sessão, 3.000 m, carga só do treino (RPE 6), roupa do lançamento manual mantida. Passa. |
+| A4 | Conflito explícito na tela com os dois botões. "Mesma" dá 2.000, "diferentes" dá 4.000, reabrir volta ao conflito, e a semana fica parcial. Passa. |
+| A5 | Piscina 2.500 m e aberto 3.000 m: 5.500 m no dia, 2.500 m de piscina e 3.000 m de aberto. Passa. |
+| A6 | Piscina escrita 2.000 m e relógio 2.000 m: a conferir; com "diferentes", 4.000 m. Duas atividades do relógio com identificadores diferentes: 4.000 m. Passa. |
+
+### B. Privacidade
+
+Vazamentos encontrados e fechados nesta revisão:
+- **"Enviar":** o texto, que oferece o técnico como destino, levava "Gordura corporal 31,37%" em "Onde concentrar". O foco agora é montado sem os dados de Saúde.
+- **IA:** o pacote levava exames (datas) e a bioimpedância inteira num segundo campo. Os dois saíram.
+- **Resumo antigo:** um resumo gravado antes do P0 ainda podia ter bioimpedância, e o técnico copiava para a tela dele. Agora só o administrador copia. A tela do técnico também limpa as sessões fora d'água (`secoParaTecnico`): observação, FC e anexo ficam com o atleta. Quando o atleta entra no app, um resumo antigo é regravado uma vez, já limpo.
+- **Troca de conta:** `sair()` agora zera os dados do atleta, a consolidação dos treinos, a CSS e os nados da conta anterior.
+
+| Caso | Resultado |
+|---|---|
+| B1/B2 | Atleta fictício com marcadores em exame, composição, VFC, sono, consulta e observação. Ficaram limpos: o resumo do técnico, o texto de "Enviar", o texto de águas abertas e a entrada da IA (teste automático). Ficaram limpos também os três PDFs gerados na conta do técnico, com 3.016, 6.363 e 11.511 caracteres. Neles só aparecem nomes de método ("Fonte relógio (VFC…)", "0 exame(s)"), nenhum valor. Depois de `sair()`, nada da conta anterior ficou em memória (verificação manual). |
+| B3 | O resumo continua com PB, resultados, duração e RPE. A tela do próprio atleta mantém exames, composição e observações. |
+| B4 | **Lacuna.** As regras do Firestore (técnico sem vínculo, vínculo revogado) não foram testadas: não há emulador aqui. Com o Firebase desligado, o teste cobre só o que o código do cliente percorre. O técnico continua recebendo o placar de recuperação (0–100) e a origem, sem VFC nem sono, como já estava decidido antes do P0. |
+
+### C. CSS
+
+O que foi feito:
+- A CSS só usa esforço que o técnico declarou como teste ou máximo ("teste", "CSS" ou "máximo" no texto ou no título do bloco). Série só marcada "forte" não entra (C1).
+- Esforço com nadadeira, palmar ou snorkel não entra.
+- O par precisa ter o mesmo protocolo: prova com prova, ou tiro de treino com tiro de treino. Protocolo desconhecido não forma par (C3).
+- A janela é de até 14 dias de calendário entre as duas datas, para os dois lados: 14 entra, 15 não (C4).
+- A CSS guardada em memória é refeita quando se grava marca, tempo ou série (`invalidarCss` em `salvarPro`, `gravarReg` e `mutarRegistro`).
+
+| Caso | Resultado |
+|---|---|
+| C1 | "2x200 forte" e "teste com nadadeira" não entram; "1x200 máximo" entra. Passa. |
+| C2 | 80.000 ms/100 m, 1,25 m/s, D′ de 25 m; CSS+3 no 200 dá 166.000 ms. Passa. |
+| C3 | Prova com tiro, protocolo desconhecido, outra piscina e 15 dias: sem par. Duas provas formam par. Passa. |
+| C4 | 14 dias entra e 15 não, nos dois sentidos. A memória se apaga nos três caminhos de gravação. Passa. |
+
+### Reforços e exceções
+
+- **T12:** contagem exata. Dez tomadas num dia com VFC contam como 1; outro dia válido faz 2; zero continua zero. O corte agora é de 6 dias distintos, não de 6 tomadas.
+- **T01/T02:** os testes legados ligam a exibição antiga só enquanto rodam e a restauram mesmo com erro. No fim da suíte, a política atual é conferida e o T02 roda de novo.
+- **T07–T10:**
+  - dia sem registro (sem treino, relógio, check-in ou fora d'água) não vira folga: a monotonia não se calcula e a razão fica parcial;
+  - RPE zero informado conta como dado;
+  - carga parcial aparece escrita na conversa;
+  - a cobertura confere duas atividades com RPE no mesmo dia.
+- **T21:** base de 10 km para alvo de 5 km: limites em ordem e extrapolação identificada (`extrap`). A projeção em número continua fora de vista.
+- **T22:** temperatura prevista vira "cenário preliminar", não decisão oficial. Sem organização ou edição conhecida, o app pede para confirmar com a organização.
+- **Terminologia:** "% da velocidade do PB" em legendas e explicações (31 trechos). Marca sem data aparece como "(sem data em Marcas)" e não forma par de CSS.
+- **Extrato:** veto e alerta mantidos, por decisão do Bruno. A regra: a razão aguda:crônica do mês acima de 1,50, com cobertura e histórico suficientes, vira veto ("não é hora de subir carga"). Com cobertura abaixo do mínimo, o extrato recusa concluir. A leitura semanal só descreve; o extrato decide. Testes: 1,51 com dados completos dá veto, e com lacuna dá recusa.
+  - **Proposta para o Bruno decidir:** o alerta de dissociação diz "vale verificar a possibilidade de overtraining". Uma versão descritiva seria: "a carga subiu, o desempenho nos tiros caiu e o corpo deu sinal contrário no mesmo mês; vale conversar com o técnico e, se persistir, procurar avaliação profissional". Não foi alterado.
+- **T06:** os créditos de saída e polimento saíram da tela, mas o modelo interno legado ainda os aplica. As previsões dele ficam marcadas como legadas e fora da nova calibração. O caso da tomada de 60.000 ms sem crédito fica para o P2.3.
+- **T13:** transferido para o P2.2 (congelar entradas e fazer uma avaliação por horizonte, sem reconstruir previsões antigas).
+
 ## Situação dos testes T01–T24 (P0)
 
-| Teste | Situação |
-|---|---|
-| T01, T02 | automatizados, passam |
-| T03, T04, T05 | automatizados, passam |
-| T06 | coberto: a tomada continua com o tempo original e nenhum crédito aparece na tela; o modelo interno legado ainda aplica saída e polimento (fica para o P2.3) |
-| T07–T12 | automatizados, passam (T12 com verificação fraca) |
-| T13 | **não feito**: congelar previsões e uma avaliação por horizonte é do P2.2 |
-| T14, T15, T16 | automatizados, passam |
-| T17 | automatizado, passa |
-| T18, T19, T20 | automatizados, passam |
-| T21 | **não feito**: marcar extrapolação (distância-alvo menor que a do teste); a projeção está fora de vista |
-| T22, T23 | automatizados, passam |
-| T24 | automatizado no resumo do técnico; texto de "Enviar" e IA revisados no código, sem teste automático |
+| Teste | Situação | Onde o teste chega |
+|---|---|---|
+| T01, T02 | aprovado | cálculo e tela (atleta), mais a repetição depois da suíte legada |
+| T03, T04, T05 | aprovado | cálculo; o T05 chega também à tela (tomadas a conferir) |
+| T06 | parcial | tela sem crédito; modelo interno para o P2.3 |
+| T07–T12 | aprovado | cálculo e texto da conversa |
+| T13 | transferido (P2.2) | — |
+| T14, T15, T16 | aprovado | cálculo; C1 também com leitura dos treinos gravados |
+| T17 | aprovado (regra nova) | cálculo, tela do dia e carga |
+| T18, T19, T20 | aprovado | cálculo |
+| T21 | aprovado com a projeção fora de vista | cálculo e texto de águas abertas |
+| T22, T23 | aprovado | cálculo e cartão do neoprene |
+| T24 | aprovado no cliente; lacuna nas regras do Firestore | resumo, Enviar, IA, texto de águas abertas, PDFs e troca de conta |
 
-Suíte: 504 casos antes, **523 depois**, todos passando. Verificação manual: relatório de piscina e de águas abertas da demonstração, expandidos, sem NaN, undefined, null ou Infinity.
+**Contagem.** A suíte tem **540 casos, todos passando**: 25 da auditoria P0, 16 da revisão do P0 e o restante anterior.
+- 6 testes antigos rodam com a exibição legada ligada (`TESTES_LEGADO_EXIBICAO`).
+- Testes antigos reescritos para a regra nova: 3 de águas abertas (nado escrito × relógio), o da monotonia, o do volume do item 3, o T12 e o do glossário. Mais 7 linhas de testes de CSS ganharam o protocolo declarado.
+- A diferença de 504 para 540 é saldo de casos, não equivale a requisitos.
+
+**Testes manuais (demonstração com dados fictícios):** relatório de piscina e Saúde expandidos, sem NaN, undefined ou Infinity; os três PDFs do técnico; a limpeza ao sair da conta.
+
+**Como repetir:**
+1. Gerar a cópia de teste com o Firebase desligado: `sed "s/apiKey:'<chave>',/apiKey:'',/" index.html > _tmp_testes.html`.
+2. Servir a pasta (porta 8790), limpar o service worker e o cache, e rodar `localStorage.clear()`.
+3. Abrir `_tmp_testes.html` e, no console, rodar `await rodarTestes()`.
 
 ### Pendências conhecidas do P0
 - Item 1: o mapa completo função → consumidor ficou só neste registro e nos commits, sem documento próprio.
-- Item 8: as previsões antigas continuam preservadas; o congelamento de entradas e o modelo sem créditos ficam para o P2.2 e o P2.3.
-- "% da velocidade do PB": o nome novo entrou nas tomadas a conferir; o resto do app ainda diz "% do PB".
-- Treinos de piscina: a leitura do texto não mudou. Só o % da série some quando não há PB na mesma piscina.
+- B4: as regras do Firestore precisam de teste em emulador ou ambiente local. A publicação de regras é do Bruno.
+- O horário do treino escrito não existe, então a conciliação depende da resposta do atleta. Se o técnico passar a informar a hora do treino, o app pode separar sozinho as sessões distantes.
+- Texto do alerta de overtraining no extrato: proposta acima, aguardando a decisão do Bruno.
+- T06 vai para o P2.3 e T13 vai para o P2.2.
 
 ### Próximo
-P1 (análise de prova por trechos), depois do merge do P0.
+P1 (análise de prova por trechos), começando pelo T25 e pelo T26, depois do merge do P0.
