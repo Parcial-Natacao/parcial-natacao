@@ -352,5 +352,109 @@ Todos passam. A suíte tem 569 casos, todos passando.
 - Tiros de treino não têm a hora em que foram lançados. Na rotina ao vivo, eles valem como conhecidos até o corte se ocorreram antes dele.
 - As provas da equipe (programação do técnico) ainda não geram objetivos; só as competições do próprio atleta.
 
-### Próximo
-P2.3 (calibração adaptativa individual em avaliação interna), depois do merge do P2.2.
+## P2.3 · Calibração adaptativa individual em avaliação interna (24/12/2026)
+
+### O que foi feito
+- `calibrarTempoIndividual` é exatamente a função da auditoria.
+- **Base de piscina (`baseDeTeste`):** o teste confirmado mais recente nos 42 dias até o corte, de mesma distância, estilo e piscina, com saída da parede e sem equipamento. Empate: data, depois id.
+- **Testes confirmados (`testesConfirmados`):** séries que o técnico marcou como teste, CSS ou máximo, sem nadadeira, palmar, snorkel, broken ou educativo.
+- **Base de águas abertas (`baseAguasAbertas`):** exige a mesma distância oficial, percurso, tipo de prova e roupa conhecida; senão se abstém e não extrapola.
+- **Pares (`paresCalibracao`):**
+  - mesmo atleta, prova, piscina, fase, horizonte e método;
+  - competição nos 365 dias antes do corte, com resultado conhecido até ele;
+  - fora da competição-alvo, um par por competição e um uso por teste (o primeiro).
+  - Os motivos das exclusões ficam registrados.
+- **Candidatos novos na rotina dos cortes:**
+  - `base-teste-v1`: o tempo bruto do teste, registrado desde o primeiro teste;
+  - `calibrado-v1`: base × mediana das razões, com 3 pares ou mais. Abaixo disso, "histórico insuficiente".
+- **Interruptor:** `POLITICA_REL.calibracaoInterna`. Desligado, não gera o calibrado e continua registrando as bases e os resultados.
+- **Visibilidade:** a calibração não aparece na tela do atleta, do técnico nem nos PDFs. Só o painel interno do administrador mostra os erros por modelo.
+
+### Ensaio cronológico local (dados fictícios, só em memória)
+**Comando:** na cópia de teste, no console, rodar `ensaioCronologico(dadosFicticiosP23())`.
+
+| Evento | Base | Calibrado | Resultado | Erro bruto | Erro calibrado | Erro "última prova" |
+|---|---:|---:|---:|---:|---:|---:|
+| e1 | 60,00 | — (0 pares) | 58,80 | +1,20 | — | +0,70 |
+| e2 | 60,00 | — (1 par) | 59,40 | +0,60 | — | −0,60 |
+| e3 | 60,00 | — (2 pares) | 60,60 | −0,60 | — | −1,20 |
+| e4 | 62,00 | 61,38 (fator 0,99) | 61,50 | +0,50 | −0,12 | −0,90 |
+| e5 | 61,00 | 60,45 (fator 0,991) | 61,30 | −0,30 | −0,85 | +0,20 |
+
+No conjunto comum (n = 2):
+
+| Candidato | Erro absoluto médio | Viés |
+|---|---:|---:|
+| Bruto | 0,40 s | +0,10 s |
+| Calibrado | 0,49 s | −0,49 s |
+| Última prova | 0,55 s | −0,35 s |
+
+**A calibração piorou o erro no e5.** O caso fica no registro, sem escolher vencedor depois. O método continua experimental.
+
+### Testes T51–T60
+Todos passam. A suíte tem 580 casos, todos passando.
+
+| Teste | Resultado |
+|---|---|
+| T51 | 0, 1 ou 2 pares: histórico insuficiente; o bruto é registrado na rotina. |
+| T52 | Fator 0,99, 61.380 ms, erro −120 ms; o bruto erraria +500 ms. |
+| T53 | Fator 1,00 pela média das duas centrais. |
+| T54 | 61,20 s, com fator acima de 1. |
+| T55 | O teste reaproveitado conta uma vez; outro atleta e outro horizonte ficam fora; as avaliações continuam. |
+| T56 | 10 km sem roupa conhecida, ou só com histórico de 5 km: abstenção sem extrapolar. |
+| T57 | Águas abertas: fator 1,01 e 7.272 s. |
+| T58 | Outra ordem de entrada, com prova futura e outro atleta: linhas idênticas e nenhum vazamento. |
+| T59 | Erro bruto 0, calibrado 1,20 s, e o caso fica na avaliação. |
+| T60 | Desligado: sem calibrado, com a base mantida. O resumo do técnico não leva previsões, o painel é só do administrador, e a troca de conta limpa os dados. |
+
+## Relatório de execução (P0 a P2.3)
+
+**Versões.** Início em v2.27.4; o P2.2 entrou em v2.27.9. A versão é automática a cada merge.
+
+**Arquivos modificados:** `index.html`, `aguas-abertas.js` e `docs/meros360-execucao.md`.
+
+**Funções que já existiam e foram reaproveitadas:** `baselineSerie`, `transferenciaProva`, `registrarPrevisao`, `fecharPrevisoes` (legados mantidos), `predicao`, `raceEst`, `baseProva` e `cssDeMarcas`.
+
+| Etapa | Estado | Demonstração no app |
+|---|---|---|
+| P0 | concluído, com pendências declaradas (T06 parcial; T13 foi atendido pelo P2.2; regras do Firestore sem emulador) | relatório e PDFs da demonstração, telas do técnico |
+| P1 | concluído | Marcas → Analisar trechos; águas abertas → trechos; três PDFs |
+| P2.1 | concluído | cartão "Seu estado atual"; Equipe → Polimento e repetibilidade |
+| P2.2 | concluído no cliente (sem servidor agendado) | horário da prova, Situação, registro nos cortes, painel interno |
+| P2.3 | concluído como avaliação interna; o método segue experimental | candidatos na rotina, ensaio cronológico, painel interno |
+
+**Testes.** 504 casos antes, 580 depois, todos passando. Ambiente: cópia de teste com o Firebase desligado, servida na porta 8790, com `await rodarTestes()`.
+- Não executado: as regras do Firestore em emulador.
+- Verificação manual pendente: impressão real em papel e o compartilhamento pelo WhatsApp num aparelho.
+
+**Relatórios fictícios.**
+- 100 m peito: T25, mais o fluxo em Marcas na demonstração.
+- 10 km: T26 e T33.
+- Previsão → resultado → erro → nova previsão: T43, T49, T50 e o ensaio do P2.3.
+- A versão do técnico não leva dados sensíveis: testes B, T24 e T60.
+
+**Campos novos (todos opcionais; registros antigos continuam válidos):**
+- No `pro`: `analises`, `prevReg` e `resultados[].conhecidoEm`.
+- No dia do relógio: `concil`; nas atividades: `ini`.
+- Na prova do atleta: `hora`, `fuso`, `fase`, `agendaVer`, `agendaHist`, `criadoEm`, `situacao`, `tempoRev` e `conhecidoEm`.
+- No treino e no índice de treinos: `hora` e `piscina`.
+- Documentos novos da equipe: `eq_<equipe>_polim` e `eq_<equipe>_repet`.
+- Nenhum índice novo no Firestore.
+
+**Tarefas agendadas.** Nenhuma no servidor. A rotina roda no app ao abrir e a cada 5 minutos, e grava no `pro` só quando há registro novo, uma escrita por corte.
+
+**Custo de leitura.** Num corte aberto, a rotina lê os treinos dos últimos 52 dias para achar os testes.
+
+**Como desligar cada recurso:**
+- calibração: `POLITICA_REL.calibracaoInterna=false`;
+- exibições suspensas: as chaves de `POLITICA_REL`;
+- rotina de previsão: tirar a chamada de `executarPrevisoes` do carregamento e o `setInterval`.
+
+**Reversão.** Reverter o merge do PR correspondente no GitHub. Os campos novos ficam nos documentos e são ignorados pelas versões antigas.
+
+**Pré-requisitos para ir além:**
+- regras do Firestore testadas em emulador;
+- uma função agendada no servidor, para os cortes não dependerem do app aberto;
+- avaliação independente do método por prova, população e horizonte antes de qualquer exibição.
+
+**O sistema não está validado** para uso competitivo de alto rendimento.

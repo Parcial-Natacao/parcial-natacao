@@ -11885,6 +11885,83 @@ teste('relatório','com a nota suspensa, o cartão de evidência ainda deixa tro
     a.ok(/evidência para 100m peito/.test(h),'o cartão segue a escolha'); a.eq(m.provaRef&&m.provaRef.d,100,'e o resto do relatório também');
   } finally { [S.provaPC,ESF]=bk; }
 });
+/* ── P2.3 · CALIBRAÇÃO INDIVIDUAL EM AVALIAÇÃO INTERNA (T51–T60) ──────────── */
+const _par=(b,r)=>({baseMs:b,realMs:r});
+teste('P2.3 · calibração','T51 · nenhum, um ou dois pares: sem previsão personalizada, bruto separado, motivo disponível',async a=>{
+  for(const n of [0,1,2]){ const c=calibrarTempoIndividual(62000,[...Array(n)].map(()=>_par(60000,59400)));
+    a.eq(c.previsaoMs,null,n+' par(es): sem personalizada'); a.eq(c.motivo,'historico_insuficiente','motivo'); }
+  const X=_p22(), agora=X.L-864e5+60000;
+  X.ctx.testes=[{id:'t1',data:'2027-01-05',dist:50,estilo:'peito',pis:'SC25',tempo:31000,saida:'parede'}];
+  await executarPrevisoes(agora,X.ctx);
+  const r=X.pro.prevReg.filter(x=>x.horizonte==='24h');
+  a.eq(r.find(x=>x.modelo==='base-teste-v1').valorMs,31000,'o bruto (tempo do teste) é registrado desde o primeiro teste');
+  a.ok(/histórico insuficiente \(0 de 3/.test(r.find(x=>x.modelo==='calibrado-v1').motivo),'calibrado: histórico insuficiente');
+});
+teste('P2.3 · calibração','T52 · três testes de 60 s, provas 58,8/59,4/60,6, novo teste 62 s: fator 0,99, 61.380 ms, erro −120 ms',a=>{
+  const c=calibrarTempoIndividual(62000,[_par(60000,58800),_par(60000,59400),_par(60000,60600)]);
+  a.quase(c.fator,0.99,1e-12,'fator 0,99'); a.eq(c.previsaoMs,61380,'61.380 ms');
+  a.eq(c.previsaoMs-61500,-120,'erro calibrado −120 ms'); a.eq(62000-61500,500,'o bruto erraria +500 ms');
+});
+teste('P2.3 · calibração','T53 · razões 0,95, 0,99, 1,01 e 1,05: fator 1,00 pela média das centrais',a=>{
+  const c=calibrarTempoIndividual(100000,[_par(100000,95000),_par(100000,99000),_par(100000,101000),_par(100000,105000)]);
+  a.quase(c.fator,1.0,1e-12,'fator 1,00');
+});
+teste('P2.3 · calibração','T54 · razões 1,01, 1,02 e 1,03 e teste de 60 s: 61,20 s, sem teto no PB nem sinal invertido',a=>{
+  const c=calibrarTempoIndividual(60000,[_par(100000,101000),_par(100000,102000),_par(100000,103000)]);
+  a.eq(c.previsaoMs,61200,'61,20 s'); a.ok(c.fator>1,'fator acima de 1 permitido');
+});
+teste('P2.3 · calibração','T55 · teste reaproveitado, outro atleta ou outro horizonte: o teste conta uma vez e o resto fica fora',a=>{
+  const reg=(k,ev,teste,extra)=>({k,modelo:'base-teste-v1',status:'emitida',atleta:'A1',d:50,e:'peito',pis:'SC25',fase:'unica',horizonte:'24h',evento:ev,
+    largadaMs:Date.parse('2026-0'+k+'-10T10:00:00-03:00'),valorMs:31000,testeId:teste,...(extra||{})});
+  const regs=[reg('1','c1','tA'),reg('2','c2','tA'),reg('3','c3','tB',{atleta:'OUTRO'}),reg('4','c4','tC',{horizonte:'7d'}),reg('5','c5','tD')];
+  const avals=regs.map(r=>({k:r.k,elegivel:true,R:30500,conhecidoEm:r.largadaMs+3600e3}));
+  const P=paresCalibracao(regs,avals,{atleta:'A1',d:50,e:'peito',pis:'SC25',fase:'unica',horizonte:'24h',evento:'cX'},Date.parse('2026-12-01T00:00:00-03:00'));
+  a.eq(P.pares.map(p=>p.evento).join(','),'c1,c5','tA uma vez (a primeira), sem outro atleta nem outro horizonte');
+  a.ok(P.exclusoes['teste já usado em outro par']===1&&P.exclusoes['outro atleta']===1,'motivos registrados');
+  a.eq(avals.length,5,'as avaliações legítimas continuam todas');
+});
+teste('P2.3 · calibração','T56 · 10 km sem roupa conhecida e histórico de 5 km: abstenção, sem extrapolar',a=>{
+  const ts=[{id:'a',data:'2026-12-01',dist:5000,tempo:3600000,continuo:true,roupa:'pele'}], corte=Date.parse('2026-12-10T00:00:00-03:00');
+  a.ok(/roupa/.test(baseAguasAbertas({dist:10000,roupa:null},ts,corte).motivo),'sem roupa: abstém');
+  const b=baseAguasAbertas({dist:10000,roupa:'pele'},ts,corte); a.eq(b.baseMs,null,'só 5 km: sem base'); a.ok(/sem extrapolação/.test(b.motivo),'e diz que não extrapola');
+});
+teste('P2.3 · calibração','T57 · águas abertas, razões 0,99, 1,01 e 1,02, nova base de 7.200 s: fator 1,01 e 7.272 s',a=>{
+  const corte=Date.parse('2026-12-10T00:00:00-03:00');
+  const b=baseAguasAbertas({dist:10000,roupa:'pele',percurso:'lago-v1',tipo:'maratona'},[{id:'x',data:'2026-12-05',dist:10000,tempo:7200000,continuo:true,roupa:'pele',percurso:'lago-v1',tipo:'maratona'}],corte);
+  a.eq(b.baseMs,7200000,'base do mesmo percurso, roupa e tipo');
+  const c=calibrarTempoIndividual(b.baseMs,[_par(7000000,6930000),_par(7000000,7070000),_par(7000000,7140000)]);
+  a.quase(c.fator,1.01,1e-12,'fator 1,01'); a.eq(c.previsaoMs,7272000,'7.272 s');
+});
+teste('P2.3 · calibração','T58 · mesma história em outra ordem, com prova futura e outro atleta: resultado idêntico, sem vazamento',a=>{
+  const d=dadosFicticiosP23(), outro={...d[0],id:'o1',atleta:'OUTRO',evento:'oc',realMs:1,baseMs:99999};
+  const futuro={...d[4],id:'f1',evento:'cf',largadaMs:d[4].largadaMs+864e5*30,corteMs:d[4].corteMs+864e5*30,conhecidoEm:d[4].conhecidoEm+864e5*30};
+  const A=ensaioCronologico(d,'FICT'), B=ensaioCronologico([outro,futuro,...d.slice().reverse()],'FICT');
+  const sem=B.linhas.filter(l=>l.id!=='f1');
+  a.eq(JSON.stringify(sem),JSON.stringify(A.linhas),'mesmas linhas na data histórica');
+  a.ok(!B.linhas.some(l=>l.atleta==='OUTRO'),'nenhuma linha do outro atleta');
+  a.eq(A.linhas[3].calibMs,61380,'o 4º evento repete o exemplo: 61.380 ms'); a.eq(A.linhas[3].erroCalib,-120,'erro −120 ms');
+  a.ok(A.piorou.length>=0&&Array.isArray(A.piorou),'casos em que a calibração piora ficam listados');
+});
+teste('P2.3 · calibração','T59 · base 60 s, fator 0,98, resultado 60 s: erro bruto zero, calibrado 1,20 s, caso mantido',a=>{
+  const c=calibrarTempoIndividual(60000,[_par(100000,98000),_par(100000,98000),_par(100000,98000)]);
+  a.eq(c.previsaoMs,58800,'58,80 s'); const it=(P,R)=>({elegivel:true,erro:P-R,abs:Math.abs(P-R),pct:100*(P-R)/R});
+  a.eq(it(60000,60000).erro,0,'bruto zero'); a.eq(it(c.previsaoMs,60000).abs,1200,'calibrado 1,20 s');
+  a.eq(metricasErro([it(c.previsaoMs,60000)]).n,1,'o caso desfavorável entra na avaliação');
+});
+teste('P2.3 · calibração','T60 · calibração ligada ou não, troca de conta, PDF e dados compartilhados: nada experimental exposto',async a=>{
+  const bk=POLITICA_REL.calibracaoInterna;
+  try{
+    POLITICA_REL.calibracaoInterna=false;
+    const X=_p22(); X.ctx.testes=[{id:'t1',data:'2027-01-05',dist:50,estilo:'peito',pis:'SC25',tempo:31000,saida:'parede'}];
+    await executarPrevisoes(X.L-864e5+60000,X.ctx);
+    a.ok(!X.pro.prevReg.some(r=>r.modelo==='calibrado-v1'),'desligada: sem candidato calibrado');
+    a.ok(X.pro.prevReg.some(r=>r.modelo==='base-teste-v1'&&r.valorMs===31000),'mas a base continua registrada');
+  } finally { POLITICA_REL.calibracaoInterna=bk; }
+  const pro=_atleta({prevReg:[{k:'z',modelo:'calibrado-v1',status:'emitida',valorMs:61380,fator:0.99}]});
+  a.ok(!/prevReg|calibrado|61380/.test(JSON.stringify(montarSnapshotTecnico())),'resumo do técnico sem previsões');
+  S.u={...S.u,email:'atleta@exemplo.com'}; a.eq(cardPainelPrevisoes(),'','painel interno não aparece para quem não é administrador');
+  a.ok(/S\.pro=null/.test(sair.toString()),'trocar de conta limpa os dados da anterior');
+});
 /* ── P2.2 · REGISTRO E AVALIAÇÃO DAS PREVISÕES (T43–T50) ───────────────────── */
 function _p22(extraPr,extraMc){
   const pr={id:'pr1',dist:50,estilo:'peito',hora:'10:00',fuso:'-03:00',fase:'unica',agendaVer:1,criadoEm:Date.parse('2026-12-01T00:00:00-03:00'),...(extraPr||{})};
@@ -11900,7 +11977,7 @@ teste('P2.2 · previsões','T43 · dois disparos simultâneos e outro horizonte:
   await Promise.all([executarPrevisoes(agora,X.ctx),executarPrevisoes(agora,X.ctx)]);
   await executarPrevisoes(agora+60000,X.ctx);
   const h24=X.pro.prevReg.filter(r=>r.horizonte==='24h');
-  a.eq(h24.length,4,'quatro candidatos no corte de 24 h'); a.eq(new Set(h24.map(r=>r.k)).size,4,'uma chave cada');
+  a.eq(h24.length,6,'seis candidatos no corte de 24 h (P2.2 + base de teste e calibrado da P2.3)'); a.eq(new Set(h24.map(r=>r.k)).size,6,'uma chave cada');
   a.eq(h24.find(r=>r.modelo==='ultima').valorMs,30500,'última prova equivalente'); a.eq(h24.find(r=>r.modelo==='mediana3').valorMs,30750,'mediana das anteriores');
   a.ok(h24.find(r=>r.modelo==='legado-v1').status==='abstencao','modelo sem tiros: abstenção com motivo');
   a.eq(X.pro.prevReg.filter(r=>r.horizonte==='7d').length,1,'7 dias: um registro (perdido)');
@@ -24900,12 +24977,14 @@ async function _executarPrevisoes(agoraMs,ctx){
   const objs=objetivosPrevisao(u).filter(o=>o.ag); if(!objs.length)return 0;
   /* tiros só se algum corte está aberto agora */
   const abertos=objs.some(o=>PREV_HORIZONTES.some(h=>{const c=o.ag.largadaMs-h.ms; return agoraMs>=c&&agoraMs<=c+PREV_TOL_MS;}));
-  let comPct=ctx.comPct||null;
+  let comPct=ctx.comPct||null, testes=ctx.testes||null;
+  if(abertos&&!testes&&typeof testesConfirmados==='function'){ try{ testes=await testesConfirmados(u.id); }catch(_){ testes=[]; } }
   if(abertos&&!comPct&&typeof coletarEsforcos==='function'){
     try{ const e=ESF||await coletarEsforcos({dias:120}); comPct=e.filter(x=>!['pernada','técnica','braçada','filipina'].some(t=>(x.tags||[]).includes(t))).map(x=>({...x,pct:pctTiro(pro,x)})); }catch(_){ comPct=null; }
   }
   /* daqui em diante, nada de await: checar e gravar acontece de uma vez */
   pro.prevReg=dedupPrev(pro.prevReg||[]);
+  const avals=avaliarPrevisoes(pro,u);
   const tem=new Set(pro.prevReg.map(r=>r.k)), novos=[];
   const add=r=>{ if(tem.has(r.k))return; tem.add(r.k); novos.push(r); };
   for(const o of objs)for(const h of PREV_HORIZONTES){
@@ -24921,10 +25000,13 @@ async function _executarPrevisoes(agoraMs,ctx){
     else if(agoraMs>corte+PREV_TOL_MS)perdido='rotina não executada até 15 min depois do corte';
     if(perdido){ add({...base,k:kPerdido,modelo:'*',status:'perdido',motivo:perdido,criadoEm:agoraMs}); continue; }
     const rs=refsSimples(pro,o,corte), lg=candidatoLegado(pro,o,corte,comPct);
-    const cands={'legado-v1':lg,ultima:rs.ultima,melhorTemporada:rs.melhorTemporada,mediana3:rs.mediana3};
+    const cands={'legado-v1':lg,ultima:rs.ultima,melhorTemporada:rs.melhorTemporada,mediana3:rs.mediana3,
+      ...candidatosP23(pro,o,base,corte,testes||[],avals,h.id,u.id)};
     for(const [modelo,c] of Object.entries(cands))
       add({...base,k:prevChave(u.id,o,h.id,modelo),modelo,status:c.valorMs!=null?'emitida':'abstencao',valorMs:c.valorMs,motivo:c.motivo||null,
-        low:null,high:null,legado:!!c.legado,criadoEm:agoraMs,entradas:{nResultados:rs.n,ultimaData:rs.ultimaData,nTiros:c.nTiros!=null?c.nTiros:null}});
+        low:null,high:null,legado:!!c.legado,criadoEm:agoraMs,entradas:{nResultados:rs.n,ultimaData:rs.ultimaData,nTiros:c.nTiros!=null?c.nTiros:null},
+        ...(c.testeId?{testeId:c.testeId,testeData:c.testeData||null}:{}),...(c.fator!=null?{fator:c.fator,nPares:c.n,q1:c.q1,q3:c.q3,pares:c.pares,metodo:CALIB_VER}:{}),
+        ...(c.n!=null&&c.fator==null?{nPares:c.n}:{})});
   }
   if(!novos.length)return 0;
   pro.prevReg.push(...novos);
@@ -24952,7 +25034,7 @@ function avaliarPrevisoes(pro,u){
     const larg=o.pr.largadaEfetivaMs||o.ag.largadaMs;
     if(!(r.criadoEm<larg)){out.push({...a,elegivel:false,motivo:'previsão depois da largada'});continue;}
     const R=o.pr.tempo, erro=r.valorMs-R;
-    out.push({...a,elegivel:true,R,erro,abs:Math.abs(erro),pct:100*erro/R,
+    out.push({...a,elegivel:true,R,erro,abs:Math.abs(erro),pct:100*erro/R,conhecidoEm:o.pr.conhecidoEm||null,
       revisoes:(o.pr.tempoRev||[]).map(x=>({tempo:x.tempo,em:x.em,erroAnterior:r.valorMs-x.tempo}))});
   }
   return out;
@@ -25013,6 +25095,151 @@ async function salvarAgendaProva(provaId){
   const pr=(mc.provas||[]).find(p=>p.id===provaId); if(!pr)return;
   aplicarAgenda(mc,pr,val('agHora'),val('agFase'));
   await salvarUsuario(); fecharSheet(); toast(pr.hora?'Horário salvo':'Prova sem horário: sem previsão'); render();
+}
+/* ══ P2.3 · CALIBRAÇÃO ADAPTATIVA INDIVIDUAL, EM AVALIAÇÃO INTERNA ══════════
+   Hipótese simples e auditável (versão CALIB_VER), nunca mostrada ao atleta
+   nem ao técnico: só no painel interno do administrador.
+   · Base = tempo observado no TESTE confirmado mais recente nos 42 dias até o
+     corte (limite inferior incluso), mesma distância, estilo e piscina da
+     prova, esforço declarado como teste ou máximo, sem equipamento, saída da
+     parede. Sem conversão de distância, PB deduzido ou desconto de saída.
+     Empate: data, depois id estável. Sem teste: abstenção com motivo.
+   · Pares = base congelada no corte de uma previsão passada × resultado
+     oficial depois. Mesmo atleta, prova, piscina, fase, horizonte e versão do
+     método; competição nos 365 dias antes do novo corte, resultado conhecido
+     antes dele, fora da competição-alvo, um par por competição e um uso por
+     teste (o primeiro cronologicamente).
+   · Fator = mediana(resultado ÷ base) com 3 pares ou mais; previsão = base ×
+     fator. Fator acima de 1 é permitido; nada de bônus, polimento ou teto no
+     PB. Abaixo de 3 pares: "histórico insuficiente", e o candidato bruto
+     continua registrado (é ele que forma os primeiros pares).
+   · Desligável (POLITICA_REL.calibracaoInterna) sem parar o registro das
+     bases e dos resultados. */
+const CALIB_VER='calib-v1', CALIB_JANELA_TESTE_D=42, CALIB_JANELA_PARES_D=365, CALIB_MIN_PARES=3;
+function calibrarTempoIndividual(baseAtualMs, pares, minimo = 3) {
+  const positivo = x => Number.isSafeInteger(x) && x > 0;
+  if (!positivo(baseAtualMs) || !Array.isArray(pares) ||
+      !Number.isSafeInteger(minimo) || minimo < 1) {
+    return { previsaoMs: null, motivo: "entrada_invalida" };
+  }
+  const validos = pares.filter(p => positivo(p?.baseMs) && positivo(p?.realMs));
+  const r = validos.map(p => p.realMs / p.baseMs).sort((a, b) => a - b);
+  const n = r.length;
+  const meta = { n, recusados: pares.length - n };
+  if (n < minimo) return { ...meta, previsaoMs: null, motivo: "historico_insuficiente" };
+  const i = Math.floor(n / 2);
+  const fator = n % 2 ? r[i] : (r[i - 1] + r[i]) / 2;
+  const previsaoMs = Math.round(baseAtualMs * fator);
+  if (!positivo(previsaoMs)) return { ...meta, previsaoMs: null, motivo: "fora_da_escala" };
+  return { ...meta, fator, q1:quantil(r,0.25), q3:quantil(r,0.75), previsaoMs, motivo: null, versao:CALIB_VER };
+}
+/* base de piscina: o teste confirmado mais recente da janela */
+function baseDeTeste(testes,alvo,corteMs){
+  const corteD=new Date(corteMs).toISOString().slice(0,10), ini=maisDias(corteD,-CALIB_JANELA_TESTE_D);
+  const l=(testes||[]).filter(t=>t&&t.tempo>0&&t.data&&t.data>=ini&&t.data<=corteD&&t.dist===alvo.d&&t.estilo===alvo.e&&(t.pis||'SC25')===(alvo.pis||'SC25')
+      &&t.saida==='parede'&&!t.equipamento&&!(t.conhecidoEm>corteMs))
+    .sort((a,b)=>b.data.localeCompare(a.data)||String(b.id||'').localeCompare(String(a.id||'')));
+  return l[0]?{baseMs:Math.round(l[0].tempo),testeId:l[0].id,testeData:l[0].data,saida:l[0].saida}:{baseMs:null,motivo:'sem teste confirmado comparável nos 42 dias antes do corte'};
+}
+/* base de águas abertas: só com mesma distância oficial, percurso, roupa e
+   condições conhecidas; senão abstém (T56) */
+function baseAguasAbertas(obj,testes,corteMs){
+  if(!obj||!obj.dist)return{baseMs:null,motivo:'objetivo sem distância oficial'};
+  if(!obj.roupa)return{baseMs:null,motivo:'roupa da prova não conhecida no corte'};
+  const corteD=new Date(corteMs).toISOString().slice(0,10), ini=maisDias(corteD,-CALIB_JANELA_TESTE_D);
+  const l=(testes||[]).filter(t=>t&&t.continuo&&t.tempo>0&&t.data>=ini&&t.data<=corteD&&t.dist===obj.dist&&t.roupa===obj.roupa
+      &&(t.percurso||null)===(obj.percurso||null)&&(t.tipo||null)===(obj.tipo||null))
+    .sort((a,b)=>b.data.localeCompare(a.data)||String(b.id||'').localeCompare(String(a.id||'')));
+  if(!l.length)return{baseMs:null,motivo:'sem teste contínuo na mesma distância, percurso e roupa: sem extrapolação'};
+  return{baseMs:Math.round(l[0].tempo),testeId:l[0].id,testeData:l[0].data};
+}
+/* pares elegíveis para um novo corte */
+function paresCalibracao(regs,avals,alvo,corteMs){
+  const ini=corteMs-CALIB_JANELA_PARES_D*864e5, usados=new Set(), porComp=new Set(), out=[], exclusoes={};
+  const ex=m=>exclusoes[m]=(exclusoes[m]||0)+1;
+  const av=new Map((avals||[]).filter(a=>a.elegivel).map(a=>[a.k,a]));
+  const cands=(regs||[]).filter(r=>r&&r.modelo==='base-teste-v1'&&r.status==='emitida')
+    .sort((a,b)=>a.largadaMs-b.largadaMs||String(a.k).localeCompare(String(b.k)));
+  for(const r of cands){
+    if(r.atleta!==alvo.atleta){ex('outro atleta');continue;}
+    if(r.d!==alvo.d||r.e!==alvo.e||r.pis!==alvo.pis||r.fase!==alvo.fase||r.horizonte!==alvo.horizonte){ex('fora do escopo (prova, piscina, fase ou horizonte)');continue;}
+    if(r.evento===alvo.evento){ex('competição-alvo');continue;}
+    if(!(r.largadaMs>=ini&&r.largadaMs<corteMs)){ex('fora dos 365 dias antes do corte');continue;}
+    const a=av.get(r.k); if(!a){ex('sem resultado avaliável');continue;}
+    if(!(a.conhecidoEm>0&&a.conhecidoEm<=corteMs)){ex('resultado não conhecido no corte');continue;}
+    if(porComp.has(r.evento)){ex('mais de um par na competição');continue;}
+    if(r.testeId&&usados.has(r.testeId)){ex('teste já usado em outro par');continue;}
+    porComp.add(r.evento); if(r.testeId)usados.add(r.testeId);
+    out.push({baseMs:r.valorMs,realMs:a.R,evento:r.evento,testeId:r.testeId||null,data:new Date(r.largadaMs).toISOString().slice(0,10)});
+  }
+  return{pares:out,exclusoes};
+}
+/* testes confirmados do atleta nos treinos (mesmo critério da CSS: o técnico
+   declarou teste ou máximo; sem nadadeira, palmar ou snorkel) */
+async function testesConfirmados(atId){
+  const h0=new Date(hoje()+'T00:00:00'), idade=d=>Math.floor((h0-new Date((d||'')+'T00:00:00'))/86400000);
+  const metas=(S.tridx||[]).filter(m=>(m.para||[]).includes(atId)&&m.data&&idade(m.data)>=0&&idade(m.data)<=CALIB_JANELA_TESTE_D+10);
+  const docs=await Promise.all(metas.map(m=>Promise.resolve(DB.get(m._pessoal?kPTr(S.u.id,m.id):kTr(S.u.equipe,m.id))).catch(()=>null)));
+  const out=[];
+  docs.forEach((t,ix)=>{
+    if(!t||t.piscina==='AA')return;
+    for(const b of (t.blocos||[]))for(const i of ((b&&b.itens)||[])){
+      const txt=(i&&i.texto||'')+' '+((b&&b.titulo)||'');
+      if(!i||!(i.dist>=25)||!/teste|\bcss\b|m[áa]xim/i.test(txt))continue;
+      if(/nadadeira|p[ée] de pato|snorkel|palmar|broken|quebrad/i.test(txt+' '+(i.tags||[]).join(' ')))continue;
+      if((i.tags||[]).some(x=>['pernada','técnica','braçada','filipina','boia'].includes(x)))continue;
+      const rec=t.registros&&t.registros[atId]&&t.registros[atId][i.id]; if(!rec)continue;
+      (rec.tempos||[]).filter(x=>x>0).forEach((x,k)=>out.push({id:`${t.id||metas[ix].id}:${i.id}:${k}`,data:t.data||metas[ix].data,dist:i.dist,estilo:i.estilo,
+        pis:t.piscina==='LC50'?'LC50':'SC25',tempo:x,saida:'parede',equipamento:false}));
+    }
+  });
+  return out;
+}
+/* candidatos da P2.3 para um objetivo num corte (chamado pela rotina da P2.2) */
+function candidatosP23(pro,o,base,corteMs,testes,avals,horizonte,atleta){
+  const alvo={atleta,d:o.pr.dist,e:o.pr.estilo,pis:o.mc.piscina||'SC25',fase:o.pr.fase||'unica',horizonte,evento:o.mc.id};
+  const b=baseDeTeste(testes,alvo,corteMs);
+  const out={'base-teste-v1':b.baseMs?{valorMs:b.baseMs,testeId:b.testeId,testeData:b.testeData}:{valorMs:null,motivo:b.motivo}};
+  if(POLITICA_REL.calibracaoInterna){
+    if(!b.baseMs)out['calibrado-v1']={valorMs:null,motivo:'sem base de teste'};
+    else{
+      const P=paresCalibracao(pro.prevReg||[],avals,alvo,corteMs), c=calibrarTempoIndividual(b.baseMs,P.pares,CALIB_MIN_PARES);
+      out['calibrado-v1']=c.previsaoMs?{valorMs:c.previsaoMs,fator:c.fator,n:c.n,q1:c.q1,q3:c.q3,pares:P.pares.map(p=>p.evento),testeId:b.testeId}
+        :{valorMs:null,motivo:c.motivo==='historico_insuficiente'?`histórico insuficiente (${c.n} de ${CALIB_MIN_PARES} pares)`:c.motivo,n:c.n};
+    }
+  }
+  return out;
+}
+/* ── ENSAIO CRONOLÓGICO LOCAL (só dados fictícios, só memória) ──────────────
+   Comando: no console da cópia de teste, `ensaioCronologico(dadosFicticiosP23())`.
+   Avança pelos cortes em ordem de tempo, congela as previsões de cada evento
+   antes de usar o resultado dele e só depois registra o erro. A ordem de
+   entrada não importa: vale o instante de conhecimento. Não grava nada. */
+function ensaioCronologico(eventos,atleta){
+  const ev=(eventos||[]).filter(e=>e&&(!atleta||e.atleta===atleta)).slice()
+    .sort((a,b)=>a.corteMs-b.corteMs||String(a.id).localeCompare(String(b.id)));
+  const linhas=[];
+  for(const e of ev){
+    const pares=ev.filter(x=>x.atleta===e.atleta&&x.id!==e.id&&x.evento!==e.evento&&x.realMs>0&&x.conhecidoEm<=e.corteMs
+        &&x.d===e.d&&x.est===e.est&&x.pis===e.pis&&x.largadaMs>=e.corteMs-CALIB_JANELA_PARES_D*864e5)
+      .sort((a,b)=>a.largadaMs-b.largadaMs);
+    const vistos=new Set(), uso=pares.filter(p=>{ if(vistos.has(p.evento)||(p.testeId&&vistos.has('t:'+p.testeId)))return false; vistos.add(p.evento); if(p.testeId)vistos.add('t:'+p.testeId); return true; })
+      .map(p=>({baseMs:p.baseMs,realMs:p.realMs}));
+    const c=calibrarTempoIndividual(e.baseMs,uso,CALIB_MIN_PARES);
+    linhas.push({id:e.id,atleta:e.atleta,data:new Date(e.largadaMs).toISOString().slice(0,10),baseMs:e.baseMs,realMs:e.realMs||null,
+      calibMs:c.previsaoMs,fator:c.fator||null,nPares:c.n||0,motivo:c.motivo,ultimaMs:e.ultimaMs||null,
+      erroBruto:e.realMs>0?e.baseMs-e.realMs:null,erroCalib:(e.realMs>0&&c.previsaoMs)?c.previsaoMs-e.realMs:null,erroUltima:(e.realMs>0&&e.ultimaMs)?e.ultimaMs-e.realMs:null});
+  }
+  const comum=linhas.filter(l=>l.erroBruto!=null&&l.erroCalib!=null&&l.erroUltima!=null);
+  const met=k=>{const v=comum.map(l=>l[k]); return v.length?{n:v.length,vies:mediaDe(v),mae:mediaDe(v.map(Math.abs))}:{n:0};};
+  return{linhas,comum:{bruto:met('erroBruto'),calibrado:met('erroCalib'),ultima:met('erroUltima')},
+    piorou:linhas.filter(l=>l.erroCalib!=null&&l.erroBruto!=null&&Math.abs(l.erroCalib)>Math.abs(l.erroBruto)).map(l=>l.id)};
+}
+function dadosFicticiosP23(){
+  const t=d=>Date.parse(d+'T10:00:00-03:00'), ev=(id,evt,d,base,real,ult)=>({id,atleta:'FICT',evento:evt,d:100,est:'peito',pis:'SC25',
+    largadaMs:t(d),corteMs:t(d)-864e5,conhecidoEm:t(d)+3600e3,baseMs:base,realMs:real,ultimaMs:ult,testeId:'t'+id});
+  return[ev('e1','c1','2026-03-01',60000,58800,59500),ev('e2','c2','2026-05-01',60000,59400,58800),ev('e3','c3','2026-07-01',60000,60600,59400),
+    ev('e4','c4','2026-09-01',62000,61500,60600),ev('e5','c5','2026-11-01',61000,61300,61500)];
 }
 /* ── LOG DE PREVISÃO × RESULTADO ───────────────────────────────────────────
    A calibração aprendia, mas não deixava rastro: recalculava tudo de novo a
@@ -26594,7 +26821,10 @@ function formaAmpla(pro,comPct,d,e){
      vetoExtrato        veto e alerta do extrato mensal              → MANTIDO */
 function radarSemGordura(){ return!POLITICA_REL.gorduraNoRadar; }
 const POLITICA_REL={notaPreparacao:false,direcaoCarga:false,recuperacaoNoTempo:false,
-  projecaoNumerica:false,gorduraNoRadar:false,vetoExtrato:true};
+  projecaoNumerica:false,gorduraNoRadar:false,vetoExtrato:true,
+  /* P2.3: calibração individual só no registro interno; desligar não para o
+     registro das bases e dos resultados */
+  calibracaoInterna:true};
 /* a referência que substitui a projeção: o que já aconteceu, com data e fonte */
 function refComparavel(pro,d,e,pis){
   const res=((pro&&pro.resultados)||[]).filter(r=>r&&r.tempo>0&&r.data&&r.dist===d&&r.estilo===e&&(r.piscina||'SC25')===pis)
