@@ -4581,40 +4581,50 @@ function aplicarParciais(blocos,piscina,parcial25){
    MARCAS E ZONAS
    ===================================================================== */
 const pbKey=(d,e,p)=>`${d} ${e} ${p||'SC25'}`;
-/* `pis` é opcional e MUDA a resposta: o PB da piscina em que o esforço foi
-   nadado é o único denominador comparável. Sem ele, um tiro de 50 m numa
-   piscina de 25 m (uma virada) era dividido pelo melhor PB de qualquer
-   piscina — às vezes o de 50 m, que não tem virada nenhuma — e o %PB saía
-   sistematicamente distorcido para um dos lados. Quando não existe PB na
-   piscina do esforço, voltamos ao melhor disponível, que é melhor que nada. */
+/* ⚠️ PB ESTRITO (auditoria P0, item 4). Só o PB OFICIAL da mesma distância,
+   estilo e PISCINA. Antes, sem ele, o app recuava para o PB de outra piscina
+   e, sem nenhum, INVENTAVA um a partir do 50 m (×0,465 / ×2,22 / ×4,75):
+   com PB50 de 30 s surgiam "PBs" de 142,50 e 254,40 s que entravam em zonas,
+   tendência e preparação. Sem referência, o tempo é mostrado e o % fica nulo,
+   com o motivo — nunca uma estimativa no lugar. */
 function pbDe(dados,dist,estilo,pis){
   if(!dados)return null;
-  const p=dados.pbs||{};
-  if(pis&&p[`${dist} ${estilo} ${pis}`]!=null)return p[`${dist} ${estilo} ${pis}`];
-  const c=Object.entries(p).filter(([k])=>{const[d,e]=k.split(' ');return +d===dist&&e===estilo}).map(([,v])=>v);
-  if(c.length)return Math.min(...c);
-  const p50=Object.entries(p).find(([k])=>k.startsWith(`50 ${estilo}`));
-  if(p50&&dist>=25){const b=p50[1];
-    if(dist===25)return b*.465; if(dist===100)return b*2.22; if(dist===200)return b*4.75;
-    return b*(dist/50)*1.06}
-  return null;
+  const v=(dados.pbs||{})[`${dist} ${estilo} ${pis||'SC25'}`];
+  return(Number.isFinite(v)&&v>0)?v:null;
 }
-/* ⚠️ TIRO A 122% DO PB. Sem PB de 25 peito em Marcas, o app estima um a partir
-   do 50 (× 0,465), e um tiro 22% mais rápido que isso foi parar no relatório
-   como “forma específica” e puxou a projeção. Treino não sai 10% acima do
-   melhor tempo: acima disso é tempo digitado errado, palmar/nadadeira ou PB
-   estimado fora da realidade. O tiro continua no treino; só não entra em conta. */
+/* Acima de 110% da velocidade do PB a tomada NÃO some: fica marcada para
+   conferência (tempo digitado errado, palmar, nadadeira, saída de revezamento).
+   Confirmada pelo atleta, volta às contas. O PB oficial nunca muda sozinho. */
 const PCT_TIRO_MAX=110;
-function pctTiro(dados,e){
-  const pb=e&&e.tempo?pbDe(dados,e.dist,e.estilo,e.pis):null;
-  if(!pb)return null;
-  const p=pb/e.tempo*100;
-  return p>PCT_TIRO_MAX?null:p;
+const chaveTiro=e=>`${e.data}|${e.dist}|${e.estilo}|${e.pis||'SC25'}|${e.tempo}`;
+function pctBruto(dados,e){
+  const pb=e&&e.tempo>0?pbDe(dados,e.dist,e.estilo,e.pis):null;
+  return pb?100*pb/e.tempo:null;
 }
-/* PB que o atleta não cadastrou e o app deduziu de outra distância */
-function pbEstimado(dados,dist,estilo){
-  const p=(dados&&dados.pbs)||{};
-  return !Object.keys(p).some(k=>{const[d,e]=k.split(' ');return +d===dist&&e===estilo});
+function tiroConfirmado(dados,e){ return((dados&&dados.tirosConfirmados)||[]).includes(chaveTiro(e)); }
+function pctTiro(dados,e){
+  const p=pctBruto(dados,e);
+  if(p==null)return null;
+  return(p>PCT_TIRO_MAX&&!tiroConfirmado(dados,e))?null:p;
+}
+function tirosAConferir(dados,esf){
+  return(esf||[]).filter(e=>{const p=pctBruto(dados,e); return p!=null&&p>PCT_TIRO_MAX&&!tiroConfirmado(dados,e);})
+    .map(e=>({...e,pctBruto:pctBruto(dados,e),chave:chaveTiro(e)}));
+}
+async function confirmarTiro(chave){
+  if(S.laudoAtleta)return;
+  S.pro.tirosConfirmados=[...new Set([...(S.pro.tirosConfirmados||[]),chave])];
+  await salvarPro(); toast('Tomada confirmada: volta às contas'); render();
+}
+function cardTirosConferir(pro,esf){
+  const l=tirosAConferir(pro,esf); if(!l.length)return'';
+  const eu=!S.laudoAtleta;
+  return`<div class="card"><div class="eyebrow">tomadas a conferir${info('Por que conferir',
+      'Treino raramente passa de 110% da velocidade do PB. Acima disso costuma ser tempo digitado errado, palmar, nadadeira ou saída de revezamento. A tomada fica guardada, mas fora das contas até ser confirmada. Confirmar não muda o PB oficial.')}</div>
+    ${l.slice(0,8).map(e=>`<div class="lst"><span class="grow"><b>${brData(e.data)} · ${e.dist}m ${esc(e.estilo)} ${e.pis||'SC25'}</b>
+      <span class="xs muted" style="display:block">${fmt(e.tempo,true)} · ${e.pctBruto.toFixed(1).replace('.',',')}% da velocidade do PB</span></span>
+      ${eu?`<button class="sm ghost" onclick="confirmarTiro('${esc(e.chave)}')">confirmar</button>`:''}</div>`).join('')}
+    ${l.length>8?`<div class="xs muted">e mais ${l.length-8}.</div>`:''}</div>`;
 }
 /* ── CSS — VELOCIDADE CRÍTICA DE NADO (águas abertas, fase 1) ─────────────
    A equipe não faz teste de referência, então a CSS sai do que já existe: os
@@ -5374,7 +5384,7 @@ function linhaSerie(t,i,at,blocoSolto,tituloBloco){
   const dadosPB=at.id===S.u.id?S.pro:null;
   const mel=ts.length?Math.min(...ts):null;                                  /* só p/ destacar o melhor tiro */
   const med=ts.length?ts.reduce((a,b)=>a+b,0)/ts.length:null;                /* %PB da SÉRIE = média dos tiros */
-  const pbSerie=dadosPB?(pbDe(dadosPB,bkSerie?bkSerie.dist:i.dist,i.estilo)||0):0;
+  const pbSerie=dadosPB&&!aa?(pbDe(dadosPB,bkSerie?bkSerie.dist:i.dist,i.estilo,t.piscina==='LC50'?'LC50':'SC25')||0):0;
   const pct=(!aa&&pbSerie&&med)?(pbSerie/med*100)||null:null;
   const pctMel=(!aa&&pbSerie&&mel)?(pbSerie/mel*100)||null:null;
   const z=zona(pct);
@@ -5672,7 +5682,7 @@ function abrirBroken(itemId,atletaId,item,at,rec,nrd){
   const atual=nrd>1?((rec.rd&&rec.rd[rd])||{tempos:[]}):rec;
   const tv=atual.tempos||[];
   const soma=somaBroken(tv.slice(0,bk.n));
-  const pb=pbDe(S.pro&&at.id===S.u.id?S.pro:null,bk.dist,item.estilo);
+  const pb=pbDe(S.pro&&at.id===S.u.id?S.pro:null,bk.dist,item.estilo,S.treino&&S.treino.piscina==='LC50'?'LC50':'SC25');
   const campos=bk.trechos.map((m,k)=>`
     <div class="field" style="margin:0">
       <label>${k+1}º trecho · ${m}m</label>
@@ -9014,9 +9024,15 @@ teste('%PB','usa o PB da piscina do esforço',a=>{
   const pro=_atleta({pbs:{'50 peito SC25':parseTempo('31.35'),'50 peito LC50':parseTempo('32.80')}});
   a.eq(pbDe(pro,50,'peito','SC25'),parseTempo('31.35'),'SC25');
   a.eq(pbDe(pro,50,'peito','LC50'),parseTempo('32.80'),'LC50');});
-teste('%PB','sem PB na piscina, recua para o melhor',a=>{
+teste('auditoria P0','T04 · PB só de SC25 e tomada em LC50: sem PB comparável, sem recuo',a=>{
   const pro=_atleta({pbs:{'50 peito SC25':parseTempo('31.35')}});
-  a.eq(pbDe(pro,50,'peito','LC50'),parseTempo('31.35'),'recuo');});
+  a.eq(pbDe(pro,50,'peito','LC50'),null,'não recua para a outra piscina');
+  a.eq(pctTiro(pro,{data:'2026-12-20',dist:50,estilo:'peito',pis:'LC50',tempo:parseTempo('32.00')}),null,'o % fica nulo; o tempo continua no treino');});
+teste('auditoria P0','T03 · PB50 de 30 s não cria PB de 200 ou 400',a=>{
+  const pro=_atleta({pbs:{'50 livre SC25':30000}});
+  a.eq(pbDe(pro,200,'livre','SC25'),null,'sem 142,50 s inventado');
+  a.eq(pbDe(pro,400,'livre','SC25'),null,'sem 254,40 s inventado');
+  a.eq(pctTiro(pro,{data:'2026-12-20',dist:200,estilo:'livre',pis:'SC25',tempo:150000}),null,'sem zona a partir de PB deduzido');});
 teste('%PB','mais rápido = percentual maior',a=>{
   const pro=_atleta({pbs:{'50 peito SC25':parseTempo('30.00')}});
   const pb=pbDe(pro,50,'peito','SC25');
@@ -11572,11 +11588,14 @@ teste('águas abertas','ritmo por 100m sai de distância e tempo',a=>{
   a.eq(ritmoAA(0,1000),null,'sem distância não há ritmo');
   a.eq(fmtPace(95400),'1:35','ritmo arredondado ao segundo');
 });
-teste('marcas','tiro acima de 110% do PB fica fora das contas',a=>{
-  const pro={pbs:{'50 peito SC25':40}};               /* 25 estimado: 18,6 s */
-  a.eq(pctTiro(pro,{dist:25,estilo:'peito',tempo:15.2}),null,'15,2 s seria 122%: fora');
-  a.quase(pctTiro(pro,{dist:25,estilo:'peito',tempo:19}),97.9,0.1,'19 s entra normal');
-  a.ok(pbEstimado(pro,25,'peito')&&!pbEstimado(pro,50,'peito'),'sabe quando o PB foi deduzido');
+teste('auditoria P0','T05 · PB 30 s e tomada 27 s: 111,11% sinalizada, reinclusão possível, PB intacto',a=>{
+  const pro={pbs:{'50 peito SC25':30000}}, e={data:'2026-12-20',dist:50,estilo:'peito',pis:'SC25',tempo:27000};
+  a.quase(pctBruto(pro,e),111.11,0.01,'111,11% da velocidade do PB');
+  a.eq(pctTiro(pro,e),null,'fora das contas até conferir');
+  a.eq(tirosAConferir(pro,[e]).length,1,'aparece para conferência');
+  pro.tirosConfirmados=[chaveTiro(e)];
+  a.quase(pctTiro(pro,e),111.11,0.01,'confirmada, volta às contas');
+  a.eq(pro.pbs['50 peito SC25'],30000,'o PB oficial não muda sozinho');
 });
 teste('relatório','o foco fala do presente com número do presente',a=>{
   /* ⚠️ ERAM TRÊS PORCENTAGENS NO MESMO RELATÓRIO. 82% aqui, 87% na leitura de
@@ -13016,7 +13035,8 @@ teste('conversão','piscina diferente fica fora da mediana',a=>{
   a.eq(t.n,1,'a mediana usa só a comparável');
   a.ok(!t.soOutraPiscina,'há base comparável');});
 teste('conversão','só piscina diferente vira comparação descritiva',a=>{
-  const pro=_atleta({pbs:{'50 peito LC50':parseTempo('31.00')},alvos:['50 peito'],
+  /* com PB estrito (auditoria P0) a tomada em SC25 precisa do PB de SC25 para ter % */
+  const pro=_atleta({pbs:{'50 peito LC50':parseTempo('31.00'),'50 peito SC25':parseTempo('30.40')},alvos:['50 peito'],
     resultados:[_res(50,'peito','LC50','2026-06-10','31.50')]});
   const ex=[{data:'2026-05-10',pis:'SC25',dist:50,estilo:'peito',tags:[],tempo:parseTempo('32.00'),p1:null,forte:true,vol:200}];
   const t=transferenciaProva(pro,_comPct(pro,ex),50,'peito','LC50');
@@ -25107,7 +25127,7 @@ function prontidaoCompetitiva(pro,comPct,motor,d,e,pis){
   comps.push({id:'forma',rot:'Forma específica',
     score: fe?Math.round(Math.max(0,Math.min(100,(fe.efetivo-80)*5))):(fa?fa.score:null),
     estimada: !!fa,
-    txt: fe?(fe.naProva?`melhor tiro a ${fe.pct.toFixed(0)}% do PB${pbEstimado(pro,d,e)?` (PB de ${d}m estimado pelo 50m — cadastre o seu em Marcas)`:''} (há ${fe.dias}d)`
+    txt: fe?(fe.naProva?`melhor tiro a ${fe.pct.toFixed(0)}% do PB (há ${fe.dias}d)`
                        :`melhor tiro a ${fe.pct.toFixed(0)}% do PB em ${fe.dist}m (há ${fe.dias}d) — distância vizinha, entra descontada`)
             :(fa?fa.txt:`sem treino de natação nos últimos ${DIAS_SEM_NADO_PROJ} dias`)});
   const esp=especificidadeProva(comPct,d,e);
@@ -25761,6 +25781,7 @@ function telaRelatorio(){
     ${temIA()?`<button class="sm primary" onclick="gerarLaudoIA()">Laudo por IA</button>`:''}</div>
   ${sc('cabeçalho',()=>cabecalhoDocumento(pro,motor))}
   ${sc('coerência',()=>avisoCoerencia(pro,motor))}
+  ${sc('tomadas a conferir',()=>cardTirosConferir(pro,int))}
   ${/* O documento abre com o que se DECIDE (prioridade da semana e recuperação
        para a prova), não com a rastreabilidade. O quadro de indicadores vem logo
        abaixo, na mesma folha: elas destrincham estes mesmos números. */''}

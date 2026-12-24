@@ -27,5 +27,11 @@ Este registro é atualizado a cada etapa: o que mudou, testes, limitações e pr
   - Testes que conferiam a lógica legada pela tela rodam com a exibição antiga ligada só enquanto rodam (`TESTES_LEGADO_EXIBICAO`).
   - Novos: T01, T02, T24, prioridade como conversa, projeção fora de vista, recuperação fora do tempo.
 
+- Item 4 (PB estimado):
+  - `pbDe` estrito: só o PB oficial da mesma distância, estilo e piscina. Acabaram a dedução a partir do 50 m e o recuo para outra piscina.
+  - Tomada acima de 110% da velocidade do PB fica guardada e aparece em "tomadas a conferir" no relatório. Confirmada pelo atleta, volta às contas; o PB oficial nunca muda sozinho.
+  - Testes T03, T04 e T05.
+  - Efeito visível: tomadas sem PB na mesma piscina deixam de ter % e zona.
+
 ### Próximo
-Itens 3 (sessões e duplicatas), 4 (PB estimado), 5 (carga), 6 (CSS) e 7 (águas abertas), depois o PR do P0.
+Itens 3 (sessões e duplicatas), 5 (carga), 6 (CSS) e 7 (águas abertas), depois o PR do P0.
