@@ -450,3 +450,40 @@ describe('P2.4 · documentos individuais dentro da equipe (A01/A09)', () => {
     await assertFails(getDoc(kv(fora(), 'eq_a3_tridx')));
   });
 });
+
+describe('P2.4 · previsão interna em documento próprio (A06)', () => {
+  const at = () => banco('UID_ATLETA', 'atleta@x.com');
+  const tec = () => banco('UID_TECNICO', 'tecnico@x.com');
+  const fora = () => banco('UID_OUTRO', 'outro@x.com');
+  const prev = (dono, v) => ({ v: JSON.stringify(v || { k: 'x', valorMs: 30500 }), dono, categoria: 'prev', donoEmail: null, equipe: null, perfil: null, aprovado: null });
+  test('T72a. dois clientes criam a mesma chave ao mesmo tempo: uma só emissão', async () => {
+    const [r1, r2] = await Promise.allSettled([
+      setDoc(kv(at(), 'prv_UID_ATLETA_abc'), prev('UID_ATLETA', { k: 'x', valorMs: 30500 })),
+      setDoc(kv(at(), 'prv_UID_ATLETA_abc'), prev('UID_ATLETA', { k: 'x', valorMs: 99999 })),
+    ]);
+    const ok = [r1, r2].filter(r => r.status === 'fulfilled').length;
+    if (ok !== 1) throw new Error('esperava 1 emissão, vieram ' + ok);
+  });
+  test('T72b. emissão gravada não é sobrescrita nem pelo dono', async () => {
+    await assertSucceeds(setDoc(kv(at(), 'prv_UID_ATLETA_def'), prev('UID_ATLETA')));
+    await assertFails(setDoc(kv(at(), 'prv_UID_ATLETA_def'), prev('UID_ATLETA', { k: 'x', valorMs: 1 })));
+    await assertFails(updateDoc(kv(at(), 'prv_UID_ATLETA_def'), { v: '{}' }));
+  });
+  test('T72c. dono lê e confere ausência; técnico, outro atleta e anônimo não leem', async () => {
+    await assertSucceeds(getDoc(kv(at(), 'prv_UID_ATLETA_nao_existe')));
+    await assertSucceeds(setDoc(kv(at(), 'prv_UID_ATLETA_ghi'), prev('UID_ATLETA')));
+    await assertSucceeds(getDoc(kv(at(), 'prv_UID_ATLETA_ghi')));
+    await assertFails(getDoc(kv(tec(), 'prv_UID_ATLETA_ghi')));
+    await assertFails(getDoc(kv(fora(), 'prv_UID_ATLETA_ghi')));
+    await assertFails(getDoc(kv(env.unauthenticatedContext().firestore(), 'prv_UID_ATLETA_ghi')));
+  });
+  test('T72d. ninguém cria previsão na chave de outro atleta, nem com dono trocado', async () => {
+    await assertFails(setDoc(kv(fora(), 'prv_UID_ATLETA_jkl'), prev('UID_OUTRO')));
+    await assertFails(setDoc(kv(fora(), 'prv_UID_ATLETA_jkl'), prev('UID_ATLETA')));
+    await assertFails(setDoc(kv(at(), 'prv_UID_ATLETA_mno'), prev('UID_OUTRO')));
+  });
+  test('T72e. dono apaga as próprias previsões (conta apagada)', async () => {
+    await assertSucceeds(setDoc(kv(at(), 'prv_UID_ATLETA_pqr'), prev('UID_ATLETA')));
+    await assertSucceeds(deleteDoc(kv(at(), 'prv_UID_ATLETA_pqr')));
+  });
+});

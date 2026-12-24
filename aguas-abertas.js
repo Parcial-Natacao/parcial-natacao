@@ -90,12 +90,12 @@ function aaNados(pro){
   for(const t of (AATREINOS||[])){
     const n={...t,fc:null,roupa:aaRoupa(t),fonte:'treino',nome:'',suspeito:!aaPlausivel(t.ritmo)};
     const rel=out.filter(o=>o.fonte==='relógio'&&o.data===n.data);
-    const esc_=concilDoDia(recDia[n.data]);
-    if(rel.length&&esc_==='mesma'){
-      const o=rel.sort((p,q)=>Math.abs(p.dist-n.dist)-Math.abs(q.dist-n.dist))[0];
-      if(n.roupa)o.roupa=n.roupa; o.complemento='treino'; continue;
-    }
-    if(rel.length&&esc_!=='diferentes'){ n.conferir=true; n.provisorioFora=true; rel.forEach(o=>o.conferir=true); }
+    /* resposta por atividade (P2.4, A10); a do dia só vale sozinha com um nado */
+    const rc=recDia[n.data], porK=(rc&&rc.concil&&rc.concil.porK)||{}, esc_=concilDoDia(rc);
+    const mesmaO=rel.find(o=>porK[o.chave]==='mesma')||(rel.length===1&&esc_==='mesma'&&!porK[rel[0].chave]?rel[0]:null);
+    if(mesmaO){ if(n.roupa)mesmaO.roupa=n.roupa; mesmaO.complemento='treino'; continue; }
+    const todosDif=rel.every(o=>porK[o.chave]==='diferentes'||(!porK[o.chave]&&esc_==='diferentes'));
+    if(rel.length&&!todosDif){ n.conferir=true; n.provisorioFora=true; rel.forEach(o=>o.conferir=true); }
     out.push(n);
   }
   /* espelho do técnico: a lista resumida que o app do atleta enviou, sem FC */

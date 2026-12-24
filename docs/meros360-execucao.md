@@ -560,6 +560,88 @@ Base: `Meros360-Claude-Code-P2.4.md`. Decisão do Bruno: a projeção continua f
 
 **Compatibilidade e reversão:** todos os campos são opcionais. Registro antigo continua sendo lido (fica de fora dos cortes até ser carimbado). Para reverter, basta reverter o PR; os campos extras são ignorados.
 
-### Próximo
-PR 3 · Persistência e concorrência (A06, A07).
+### PR 3 · Persistência e concorrência (A06, A07)
+
+**A06**
+- A trava da rotina dos cortes era só local, e a lista morava dentro do `pro_`, que é regravado inteiro.
+- Agora existe `gravarPrevAtomica`: um documento `prv_<uid>_<código da chave lógica>` criado numa transação que **só cria**. Se o documento já existe, fica o que está lá. Uma falha no meio é reconhecida na nova tentativa (`sincronizarPrevisoes`).
+- **Regra nova de `prv_`:** só o dono cria e lê, ninguém altera, o técnico não lê, e o dono apaga ao apagar a conta.
+- **Desligado** (`PREV_DOCS=false`) até o Bruno publicar a regra.
+
+**A07**
+- `orcamentoPro` mede o tamanho de cada campo do `pro_` contra o limite de 1 MiB, e o resultado aparece no painel do administrador.
+- Um registro de previsão ocupa cerca de 500 bytes. São 12 registros por prova, então o `pro_` suporta mais de cem provas antes do limite seguro (sem contar o resto do documento).
+- Quando `PREV_DOCS` for ligado, os registros novos passam a ir para documentos próprios.
+
+**Testes**
+
+| ID | Resultado |
+|---|---|
+| T72 | aprovado no app (fila por chave) e **no emulador** (dois clientes, uma emissão; sem sobrescrita; leitura só do dono) |
+| T73 | aprovado: falha depois de gravar é reconhecida na nova tentativa |
+| T74 | aprovado: migração repetida sem duplicidade |
+| T75 | aprovado: cerca de 500 B por registro; mil registros com folga |
+
+**Contagens:** regras 102 → 107 no emulador; app 609.
+
+### PR 4 · Agendamento no servidor (A02, A14): **não implementado**
+Depende de decisão e autorização do Bruno: onde rodar, conta de serviço e possível custo. A proposta, com as opções, os custos estimados e a recomendação (Apps Script, congelando só as entradas no corte), está em `docs/meros360-agendamento-proposta.md`. T76–T81 ficam como não executados.
+
+### PR 5 · Revisão metodológica (A08, A10–A13)
+
+| Item | O que foi feito | Teste |
+|---|---|---|
+| A08 | Veto mantido, com cobertura insuficiente levando à recusa; o texto não diagnostica | T82 aprovado |
+| A10 | A resposta "mesma sessão" vale por atividade do relógio (`concil.porK`). A resposta do dia inteiro só vale sozinha com um nado, ou quando é "diferentes". Dois nados que o horário diria serem o mesmo treino ficam em conflito. Também vale no módulo de águas abertas | T83 aprovado |
+| A11 | A calibração guarda exclusões e o período dos pares; o painel mostra fator, número de pares, quartis e exclusões como **experimental** | T84 aprovado |
+| A12 | `comparacaoConjuntoComum`: modelos comparados nas mesmas oportunidades, por prova, piscina, fase e horizonte, com desempenho próprio, emitidas e abstenções; sem vencedor declarado | T85 aprovado |
+| A13 | Teste de 60.000 ms fica 60.000 ms; previsão congelada não muda com resultado novo; legado rotulado | T86 e T87 aprovados |
+
+### PR 6 · Exportações e travas (A15)
+
+| ID | Resultado |
+|---|---|
+| T88 | aprovado no navegador: seis PDFs (piscina e águas abertas, nos três níveis) sem NaN, undefined, null ou Infinity |
+| T89 | **pendente, manual:** impressão real e WhatsApp num aparelho; só o Bruno faz |
+| T90 | aprovado: travas desligadas por padrão; nenhum caminho expõe previsão interna (quadro, KPIs, Marcas, resumo do técnico, IA, Enviar, águas abertas) |
+
+### P2.5 · Assinatura de Sprint
+Ver `docs/meros360-execucao-P2.5.md`: causa raiz, antes e depois, série de referência e P25-01 a P25-20.
+
+## ⏸ PONTO DE PARADA DAS FÉRIAS (25/12/2026 → volta em 01/01/2027)
+
+**Branch:** `relatorio-marca`. Todos os commits sobem num PR só.
+
+**Estado:**
+
+| Etapa | Situação |
+|---|---|
+| P0 a P2.3 | concluídos; aguardam auditoria independente |
+| P2.4 PR 1 (segurança) e PR 2 (tempo) | concluídos, publicados e conferidos |
+| P2.4 PR 3, PR 5 e PR 6 | concluídos neste PR |
+| P2.4 PR 4 | proposta escrita; aguarda decisão do Bruno |
+| P2.5 | concluído neste PR |
+
+**Testes no fechamento:** app com 609 casos, todos passando; regras com 107 no emulador, todos passando.
+
+**Ações do Bruno:**
+1. Merge deste PR.
+2. Publicar a regra nova de `prv_` (`firebase/firestore.rules`). Depois disso, um PR de uma linha liga `PREV_DOCS=true`.
+3. Decidir o PR 4 (ver `docs/meros360-agendamento-proposta.md`) e o A14.
+4. Fazer o T89 num aparelho (imprimir e enviar pelo WhatsApp).
+
+**Não fazer até lá:** P3.1, liberar a projeção ou começar coleta prospectiva sistemática.
+
+**Próximo comando seguro na volta:**
+1. `git fetch && git merge origin/main`.
+2. Rodar a suíte do app na cópia de teste.
+3. Rodar a suíte de regras, na pasta `firebase`:
+   `npx firebase-tools emulators:exec --only firestore --config firebase.test.json --project parcial-regras-test "npm run test:rules"`
+   (precisa do JDK 25 em `JAVA_HOME`).
+
+**Riscos que continuam:**
+- A previsão só é registrada com o app aberto, até o PR 4.
+- O "conhecido" vem do relógio do aparelho.
+- O ritmo competitivo fica indisponível no uso real (saída da parede × PB do bloco).
+- A Tendência é geral.
 
