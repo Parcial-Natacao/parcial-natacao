@@ -4693,6 +4693,35 @@ function nadoAAdoTreino(t,atId){
   }
   return d?{data:t.data,dist:d,maior,min:ms/60000,ritmo:ms/(d/100),roupa:neo?'neo':'pele'}:null;
 }
+/* ── RITMO ATÉ O FIM (águas abertas, fase 2) ──────────────────────────────
+   O desacoplamento que a especificação original queria medir pela FC por
+   trecho, que o app não recebe. Aqui sai do RITMO, que existe: nas séries
+   longas (3+ repetições de 200 m ou mais, livre) e nos nados por tempo
+   repetidos ("2x15 min"), quanto a última repetição saiu mais lenta que a
+   primeira. Só em treino de Águas Abertas. Devolve também os nados contínuos
+   (nado por tempo, 1 repetição contínua de 400 m+, nado anotado no aberto),
+   que alimentam a etapa "nadar a distância da prova sem parar". */
+function sustentoDoTreino(t,atId){
+  const series=[],cont=[];
+  if(!ehTreinoAA(t))return{series,cont};
+  const fora=['pernada','braçada','técnica','filipina','palmar','boia'], aberto=t.piscina==='AA';
+  for(const b of (t.blocos||[]))for(const i of ((b&&b.itens)||[])){
+    const r=t.registros&&t.registros[atId]&&t.registros[atId][i.id]; if(!r||!i)continue;
+    if(i.porTempo){
+      const ms=metrosDoRegistro(r).filter(m=>m>0);
+      for(const m of ms)cont.push({data:t.data,dist:m,min:i.minutos,ritmo:i.minutos*60000/(m/100),aberto,fonte:'tempo'});
+      if(ms.length>=2)series.push({data:t.data,rotulo:`${ms.length}x${i.minutos}'`,n:ms.length,queda:(ms[0]-ms[ms.length-1])/ms[0]*100});
+      continue;
+    }
+    if(aberto&&r.distAA>0&&r.tempoAA>0){ cont.push({data:t.data,dist:r.distAA,min:r.tempoAA/60000,ritmo:r.tempoAA/(r.distAA/100),aberto,fonte:'anotado'}); continue; }
+    if(aberto||i.estilo!=='livre'||(i.tags||[]).some(x=>fora.includes(x)))continue;
+    const ts=(r.tempos||[]).filter(x=>x>0);
+    if((i.reps||1)===1&&i.dist>=400&&(i.tags||[]).includes('contínuo')&&ts[0])
+      cont.push({data:t.data,dist:i.dist,min:ts[0]/60000,ritmo:ts[0]/(i.dist/100),aberto:false,fonte:'contínuo'});
+    if(i.dist>=200&&ts.length>=3)series.push({data:t.data,rotulo:`${ts.length}x${i.dist}`,n:ts.length,queda:(ts[ts.length-1]-ts[0])/ts[0]*100});
+  }
+  return{series,cont};
+}
 function fmtPace(ms){ if(ms==null||isNaN(ms))return'—'; const t=Math.round(ms/1000); return`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`; }
 function ritmoAA(dist,ms){ return(dist>0&&ms>0)?Math.round(ms/dist*100):null; }
 /* os esforços de livre do atleta: provas (com data), tiros fortes lançados nos
@@ -7444,7 +7473,7 @@ function _assert(){
 async function rodarTestes(){
   const bk={pro:S.pro,u:S.u,tridx:S.tridx,cidx:S.cidx,acc:S.acc,provaPC:S.provaPC,
     esf:typeof ESF!=='undefined'?ESF:null,ses:typeof SESSOES!=='undefined'?SESSOES:null,
-    vol:typeof VOLDIA!=='undefined'?VOLDIA:null,aat:AATREINOS,relv:S.relVista,
+    vol:typeof VOLDIA!=='undefined'?VOLDIA:null,aat:AATREINOS,aas:AASERIES,aac:AACONT,relv:S.relVista,
     compFut:typeof _compFut!=='undefined'?_compFut:null};
   const res=[];
   for(const c of _T){
@@ -7455,7 +7484,7 @@ async function rodarTestes(){
   }
   S.pro=bk.pro;S.u=bk.u;S.tridx=bk.tridx;S.cidx=bk.cidx;S.acc=bk.acc;S.provaPC=bk.provaPC;
   if(bk.esf!==null)ESF=bk.esf; if(bk.ses!==null)SESSOES=bk.ses; if(bk.compFut!==null)_compFut=bk.compFut;
-  if(bk.vol!==null)VOLDIA=bk.vol; AATREINOS=bk.aat; S.relVista=bk.relv;
+  if(bk.vol!==null)VOLDIA=bk.vol; AATREINOS=bk.aat; AASERIES=bk.aas; AACONT=bk.aac; S.relVista=bk.relv;
   return res;
 }
 async function abrirTestes(){
@@ -7487,7 +7516,7 @@ const _comPct=(pro,arr)=>arr.map(e=>({...e,pct:pctTiro(pro,e)})).filter(e=>e.pct
 function _atleta(extra){
   S.u={id:'A1',nome:'Teste',email:ADMIN_EMAILS[0],equipe:'t',equipeNome:'T',
     perfil:'pro',esporte:'Natação',aprovado:true,nascimento:'1984-03-10'};
-  S.tridx=[];S.cidx=[];_compFut={};S.provaPC=null;SESSOES=[];VOLDIA={};AATREINOS=[];S.relVista=null;
+  S.tridx=[];S.cidx=[];_compFut={};S.provaPC=null;SESSOES=[];VOLDIA={};AATREINOS=[];AASERIES=[];AACONT=[];S.relVista=null;
   S.pro=Object.assign({pbs:{},alvos:[],garmin:[],exames:[],bioimp:[],seco:[],resultados:[]},extra||{});
   return S.pro;
 }
@@ -11483,6 +11512,22 @@ teste('águas abertas','nado por tempo: 1x 35\' é minuto, não metro',a=>{
   a.ok(it[2].porTempo&&it[2].minutos===35,'35\' no começo da linha');
   a.ok(!it[3].porTempo&&it[3].dist===50,'8x50 saída 1\' continua sendo 8x50');
   a.ok(!it[4].porTempo&&it[4].dist===400,'400 pausa 1\' continua sendo 400');
+});
+teste('águas abertas','ritmo até o fim: queda nas séries longas e nos nados por tempo',a=>{
+  const mk=(nivel,txt)=>({nivel,data:'2026-12-20',blocos:interpretar(txt,{aa:nivel==='Águas Abertas'}),registros:{A1:{}}});
+  const t=mk('Águas Abertas','Principal\n4x400 livre CSS+5\n2x15 min livre\n1x800 livre contínuo');
+  const [s4,s15,c8]=t.blocos[0].itens;
+  t.registros.A1[s4.id]={tempos:[360000,362000,366000,372000]};
+  t.registros.A1[s15.id]={metros:[900,860]};
+  t.registros.A1[c8.id]={tempos:[780000]};
+  const r=sustentoDoTreino(t,'A1');
+  a.eq(r.series.length,2,'a série de 400 e o nado por tempo repetido');
+  a.eq(Math.round(r.series[0].queda*10)/10,3.3,'último 400 3,3% mais lento que o primeiro');
+  a.eq(Math.round(r.series[1].queda*10)/10,4.4,'900 → 860 m é 4,4% a menos');
+  a.ok(r.cont.some(c=>c.dist===800&&c.fonte==='contínuo')&&r.cont.some(c=>c.dist===900&&c.fonte==='tempo'),'nados contínuos para a etapa da prova');
+  const p=mk('Master','Principal\n4x400 livre'); p.registros.A1[p.blocos[0].itens[0].id]={tempos:[360000,362000,366000,372000]};
+  const rp=sustentoDoTreino(p,'A1');
+  a.eq(rp.series.length+rp.cont.length,0,'treino Master não entra');
 });
 teste('águas abertas','o cartão do treino mostra os minutos do nado por tempo',a=>{
   const t={blocos:interpretar('Aquecimento\n300 livre\n\nPrincipal\n1x 35\' contínuo\n2x10 min livre\n\nSoltura\n200 costas',{aa:true})};
@@ -22009,7 +22054,7 @@ function verificarEsf(){
 }
 async function coletarEsforcos(opts){
   const _sig=assinaturaEsf();
-  const out=[]; const ses=[]; const vol={}; const aa=[];
+  const out=[]; const ses=[]; const vol={}; const aa=[]; const sr=[], ct=[];
   const diag={janela:(opts&&opts.dias)||null,noIndice:0,semData:0,naoFeitos:0,
     feitos:0,comSessao:0,semSessao:0,tiros:0,naoLidos:0,quandoM:0};
   /* janela TEMPORAL opcional: coletarEsforcos({dias:56}). Sem argumento mantém o
@@ -22051,7 +22096,7 @@ async function coletarEsforcos(opts){
     if(sj.rpe!=null&&sj.dur){ diag.comSessao++; ses.push({data:t.data||meta.data,tipo:'natação',load:sj.rpe*sj.dur,dur:sj.dur}); }
     else diag.semSessao++;
     /* águas abertas: o ritmo por 100 m era digitado e nenhum relatório o lia */
-    { const n=nadoAAdoTreino(t,alvo); if(n)aa.push(n); }
+    { const n=nadoAAdoTreino(t,alvo); if(n)aa.push(n); const su=sustentoDoTreino(t,alvo); sr.push(...su.series); ct.push(...su.cont); }
     for(const b of t.blocos||[])for(const i of ((b&&b.itens)||[])){
       const r=t.registros?.[alvo]?.[i.id]; if(!r)continue;
       const series=r.rd?r.rd:[r];   /* achata rodadas (do interpretador OU manuais) */
@@ -22081,7 +22126,7 @@ async function coletarEsforcos(opts){
     }
     }catch(e){ falhas.push(meta.id); try{console.warn('[consolidação] treino',meta.id,e)}catch(_){} }
   }
-  SESSOES=ses; VOLDIA=vol; AATREINOS=aa;
+  SESSOES=ses; VOLDIA=vol; AATREINOS=aa; AASERIES=sr; AACONT=ct;
   diag.naoLidos=falhas.length; diag.tiros=out.length; ESF_DIAG=diag;
   if(falhas.length)try{console.warn('[consolidação]',falhas.length,'treino(s) ignorado(s):',falhas)}catch(_){}
   ESF_FALHAS=falhas;

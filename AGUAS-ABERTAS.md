@@ -29,6 +29,24 @@ Os cartões são os mesmos. A ordem segue a pergunta de cada um.
 - **Lançamento de águas abertas** com distância, tempo total, neoprene e
   condição da água; o neoprene marcado separa o nado na curva com neoprene.
 
+## 1.2 Fase 2 (v2.27)
+
+- **Só com a marcação do técnico.** Tudo o que é de águas abertas na leitura
+  do treino (CSS+N, nado por tempo, etiquetas) só liga em treino lançado como
+  Águas Abertas (nível ou tipo). Master e Condicionamento são lidos como
+  sempre; conferido contra a v2.25.26. O relatório abre em águas abertas
+  quando a maioria dos treinos recebidos em 60 dias é de Águas Abertas.
+- **Ritmo até o fim.** Queda da primeira para a última repetição nas séries
+  longas (3+ × 200 m+, livre) e nos nados por tempo repetidos (2x15 min), em
+  treino de Águas Abertas. Mediana de 90 dias e tendência; sem nota de bom ou
+  ruim, porque pausa e saída mudam o número.
+- **Nadar a distância da prova sem parar.** Nova etapa do estreante, pelo
+  maior nado contínuo (nado por tempo, 1 repetição contínua de 400 m+ ou nado
+  no aberto).
+- **Referência de piscina contínua.** Sem nado no aberto que sirva para
+  projetar, o nado por tempo de 20 min+ na piscina dá uma referência, sempre
+  marcada como piscina.
+
 ## 2. Fórmulas
 
 | indicador | conta | exige |
