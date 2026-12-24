@@ -67,21 +67,41 @@ const aaPlausivel=r=>r>=55000&&r<=300000;
    No mar o relógio é a fonte primária (TREINOS-E-RELOGIO.md, princípio 6). O
    ritmo digitado no treino entra só nos dias SEM atividade do relógio: os dois
    no mesmo dia são o mesmo nado visto duas vezes. */
+/* ⚠️ SESSÕES DISTINTAS SOMAM (auditoria P0, item 3). Antes o ritmo digitado só
+   entrava nos dias SEM relógio, e dois nados reais no mesmo dia viravam um.
+   Agora: a reimportação do MESMO identificador é duplicata certa e não conta
+   de novo; o nado escrito e o do relógio que são a mesma sessão (mesmo dia,
+   distância e duração a até 10%) viram um registro, juntando os dados; na
+   dúvida (distância parecida, duração diferente) os dois ficam e o par é
+   marcado "a conferir" — nunca somado em dobro nem descartado em silêncio. */
+function aaMesmoNado(a,b){
+  if(!a||!b||a.data!==b.data||!(a.dist>0)||!(b.dist>0))return'nao';
+  if(Math.abs(a.dist-b.dist)/Math.max(a.dist,b.dist)>0.10)return'nao';
+  if(a.min>0&&b.min>0&&Math.abs(a.min-b.min)/Math.max(a.min,b.min)>0.10)return'duvida';
+  return'sim';
+}
 function aaNados(pro){
-  const out=[], comRelogio=new Set();
+  const out=[], chaves=new Set();
   for(const g of ((pro&&pro.garmin)||[]))for(const x0 of ((g&&g.ativs)||[])){
     const x=atividadeEfetiva(x0);
     if(!x||x.fora||!aaAberta(x.tipo)||!(x.dist>=200)||!(x.min>0))continue;
+    const chave=x0.k||x0.id||null;
+    if(chave){ if(chaves.has(chave))continue; chaves.add(chave); }   /* reimportação do mesmo nado */
     const ritmo=x.min*60000/(x.dist/100);
-    comRelogio.add(g.data);
     out.push({data:g.data,dist:x.dist,maior:x.dist,min:x.min,ritmo,fc:x.fc||null,roupa:aaRoupa(x),
-      fonte:'relógio',nome:x.nome||'',suspeito:!aaPlausivel(ritmo)});
+      fonte:'relógio',nome:x.nome||'',suspeito:!aaPlausivel(ritmo),chave});
   }
-  for(const t of (AATREINOS||[]))if(!comRelogio.has(t.data)){ comRelogio.add(t.data);
-    out.push({...t,fc:null,roupa:aaRoupa(t),fonte:'treino',nome:'',suspeito:!aaPlausivel(t.ritmo)}); }
+  for(const t of (AATREINOS||[])){
+    const n={...t,fc:null,roupa:aaRoupa(t),fonte:'treino',nome:'',suspeito:!aaPlausivel(t.ritmo)};
+    const igual=out.find(o=>o.fonte==='relógio'&&aaMesmoNado(o,n)==='sim');
+    if(igual){ if(!igual.roupa&&n.roupa)igual.roupa=n.roupa; igual.complemento='treino'; continue; }
+    const duvida=out.find(o=>o.fonte==='relógio'&&aaMesmoNado(o,n)==='duvida');
+    if(duvida){ duvida.conferir=true; n.conferir=true; }
+    out.push(n);
+  }
   /* espelho do técnico: a lista resumida que o app do atleta enviou, sem FC */
-  for(const s of (aaCfg(pro).sess||[]))if(!comRelogio.has(s.data)||s.fonte==='relógio')
-    if(!out.some(o=>o.data===s.data&&o.dist===s.dist))
+  for(const s of (aaCfg(pro).sess||[]))
+    if(!out.some(o=>aaMesmoNado(o,{...s,dist:s.dist})!=='nao'))
       out.push({...s,maior:s.maior||s.dist,fc:null,suspeito:!aaPlausivel(s.ritmo)});
   return out.sort((a,b)=>a.data.localeCompare(b.data));
 }
@@ -167,9 +187,22 @@ function aaMpb(pro){
    no mesmo dia NÃO se somam (podem ser o mesmo nado): vale o maior. */
 function aaVolume(pro){
   const ow={}; for(const n of aaBons(pro,120))ow[n.data]=(ow[n.data]||0)+n.dist;
-  const dias=new Set([...diasDaProntidao(pro&&pro.garmin),...Object.keys(ow)]), dia={};
+  const dias=new Set([...diasDaProntidao(pro&&pro.garmin),...Object.keys(ow)]), dia={}, conferir=new Set();
   for(const d of dias){ const m=metragemDoDia(d,((pro&&pro.garmin)||[]).find(g=>g&&g.data===d)||null);
-    const v=Math.max(m?m.cent*100:0,ow[d]||0); if(v>0)dia[d]=v; }
+    /* dia com treino escrito: soma os nados do relógio no aberto que NÃO são a
+       mesma sessão do treino (sessões distintas). Dia só com relógio: o total
+       do relógio já inclui o aberto, então vale o maior, como antes. */
+    let v;
+    const alvo=(typeof _alvoId==='function')?_alvoId():null;
+    const escritoAA=(S.tridx||[]).some(t=>t&&t.data===d&&(t.nivel==='Águas Abertas'||t.piscina==='AA')&&(!alvo||(t.para||[]).includes(alvo)));
+    const extra=aaBons(pro,120).filter(n=>n.data===d&&n.fonte==='relógio'&&!n.complemento).reduce((t,n)=>t+n.dist,0);
+    if(m&&m.fonte==='treino'&&extra&&escritoAA){
+      /* treino escrito de águas abertas + nado do relógio: podem ser a mesma
+         sessão. Não soma em dobro: vale o maior e o dia fica a conferir. */
+      v=Math.max(m.cent*100,ow[d]||0); conferir.add(d);
+    }else if(m&&m.fonte==='treino')v=m.cent*100+extra;
+    else v=Math.max(m?m.cent*100:0,ow[d]||0);
+    if(v>0)dia[d]=v; }
   const sem=[]; for(let s=7;s>=0;s--)sem.push({s,m:0,ow:0,dias:0});
   let maiorDia=0;
   for(const d in dia){ const k=aaDias(d); if(k<0)continue;
@@ -177,7 +210,8 @@ function aaVolume(pro){
     const w=sem[7-Math.floor(k/7)]; if(w){w.m+=dia[d];w.ow+=Math.min(ow[d]||0,dia[d]);w.dias++;} }
   const nados=aaBons(pro,120);
   return{sem,media4:sem.slice(-4).reduce((t,w)=>t+w.m,0)/4,ow4:sem.slice(-4).reduce((t,w)=>t+w.ow,0)/4,
-    maiorDia,maiorOw:nados.length?Math.max(...nados.map(n=>n.maior)):0,diasSem:sem.slice(-4).map(w=>w.dias)};
+    maiorDia,maiorOw:nados.length?Math.max(...nados.map(n=>n.maior)):0,diasSem:sem.slice(-4).map(w=>w.dias),
+    diasConferir:[...conferir].sort()};
 }
 /* ── TEMPO POR MODALIDADE (28 dias) ─────────────────────────────────────────
    Atividade adotada já virou sessão: conta a sessão. Na natação do mesmo dia,

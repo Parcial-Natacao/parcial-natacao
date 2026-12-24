@@ -7608,9 +7608,17 @@ teste('águas abertas','metros por batimento CAI quando a FC sobe no mesmo ritmo
   const pro=_atleta({garmin:[_aaDia(40,1500,30,130),_aaDia(30,1500,30,130),_aaDia(20,1500,30,150),_aaDia(10,1500,30,150)]});
   a.ok(aaMpb(pro).pct<-10,'mais coração para o mesmo ritmo é piora, nunca melhora');
   pro.garmin.pop(); a.ok(aaMpb(pro).pct==null,'com 3 nados não conclui');});
-teste('águas abertas','volume não soma treino escrito com o nado do mesmo dia',a=>{
+teste('águas abertas','volume: sessões distintas somam; treino escrito de águas abertas + relógio fica a conferir',a=>{
+  /* auditoria P0, item 3: treino de piscina de 3 km e nado no aberto de 2 km
+     no mesmo dia são DUAS sessões. Se o treino escrito é de águas abertas,
+     pode ser o mesmo nado: vale o maior e o dia fica a conferir. */
   const pro=_atleta({garmin:[_aaDia(2,2000,40)]}); derivarTotaisDoDia(pro.garmin[0]); VOLDIA={[_dAtras(2)]:3000};
-  a.eq(aaVolume(pro).sem[7].m,3000,'vale o maior, não 5.000');});
+  a.eq(aaVolume(pro).sem[7].m,5000,'piscina 3 km + aberto 2 km = 5 km');
+  S.tridx=[{id:'x',data:_dAtras(2),nivel:'Águas Abertas',para:[S.u.id]}];
+  const v=aaVolume(pro);
+  a.eq(v.sem[7].m,3000,'treino escrito de águas abertas: não soma em dobro');
+  a.eq(v.diasConferir.length,1,'e o dia fica a conferir');
+  S.tridx=[];});
 teste('águas abertas','neoprene no triathlon: distância e idade mudam o limite',a=>{
   a.eq(aaNeopreneTri(1500,40).proibido,22,'até 1.500 m'); a.eq(aaNeopreneTri(1900,40).proibido,24.6,'acima de 1.500 m');
   a.eq(aaNeopreneTri(750,60).proibido,24.6,'60 anos ou mais');});
@@ -11576,6 +11584,22 @@ teste('auditoria P0','T12 · dez tomadas no mesmo dia e uma VFC: uma exposição
   const r=correlacoes(pro,cp);
   const tot=r.rec?(r.rec.n||((r.rec.bom||{}).n||0)):null;
   a.ok(r.rec==null||JSON.stringify(r.rec).indexOf('"10"')<0,'as dez tomadas não viram dez observações');
+});
+teste('auditoria P0','T17 · 3 km de manhã e 2 km à tarde, e o primeiro reimportado: 5 km, dois registros',a=>{
+  const bk=AATREINOS;
+  try{
+    AATREINOS=[];
+    const d=_dAtras(2), at=(k,dist,min)=>({k,tipo:'natacao_aguas_abertas',dist,min,roupa:'pele'});
+    const pro={garmin:[{data:d,ativs:[at('m1',3000,60),at('t1',2000,42),at('m1',3000,60)]}],aa:{}};
+    const ns=aaNados(pro).filter(n=>n.data===d);
+    a.eq(ns.length,2,'dois registros efetivos'); a.eq(ns.reduce((t,n)=>t+n.dist,0),5000,'total 5 km');
+    AATREINOS=[{data:d,dist:3000,maior:3000,min:61,ritmo:122000,roupa:null}];
+    const ns2=aaNados(pro).filter(n=>n.data===d);
+    a.eq(ns2.length,2,'o nado escrito que é o mesmo da manhã não soma de novo');
+    a.ok(ns2.some(n=>n.complemento==='treino'),'e fica registrado como complemento');
+    AATREINOS=[{data:d,dist:3000,maior:3000,min:90,ritmo:180000,roupa:null}];
+    a.ok(aaNados(pro).some(n=>n.conferir),'duração muito diferente: marcado a conferir, sem descartar');
+  } finally { AATREINOS=bk; }
 });
 teste('auditoria P0','T14 · CSS de 200 em 140 s e 400 em 300 s: 80 s/100 m, 1,25 m/s, D′ 25 m',a=>{
   const r=calcularCssPar(200,140000,400,300000);

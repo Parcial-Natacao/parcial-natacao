@@ -59,5 +59,36 @@ Este registro é atualizado a cada etapa: o que mudou, testes, limitações e pr
   - Associação recuperação × desempenho com uma observação por dia.
   - Testes T07 a T12. O T12 é fraco: confere que as dez tomadas não viram dez observações, e não o tamanho exato do grupo.
 
+- Item 3 (sessões, só no módulo de águas abertas):
+  - Sessões distintas somam (`aaNados`). A reimportação do mesmo identificador é duplicata certa.
+  - Nado escrito e nado do relógio da mesma sessão (mesmo dia, distância e duração a até 10%) viram um registro, juntando os dados. Na dúvida, os dois ficam marcados "a conferir".
+  - Volume do dia: treino escrito + nado no aberto de outra sessão somam. Treino escrito de **águas abertas** + relógio vale o maior e o dia fica "a conferir".
+  - **Não mexi** em `metragemDoDia`, a regra geral de volume (escrito × relógio), que também serve aos treinos de piscina.
+  - Teste T17.
+
+## Situação dos testes T01–T24 (P0)
+
+| Teste | Situação |
+|---|---|
+| T01, T02 | automatizados, passam |
+| T03, T04, T05 | automatizados, passam |
+| T06 | coberto: a tomada continua com o tempo original e nenhum crédito aparece na tela; o modelo interno legado ainda aplica saída e polimento (fica para o P2.3) |
+| T07–T12 | automatizados, passam (T12 com verificação fraca) |
+| T13 | **não feito**: congelar previsões e uma avaliação por horizonte é do P2.2 |
+| T14, T15, T16 | automatizados, passam |
+| T17 | automatizado, passa |
+| T18, T19, T20 | automatizados, passam |
+| T21 | **não feito**: marcar extrapolação (distância-alvo menor que a do teste); a projeção está fora de vista |
+| T22, T23 | automatizados, passam |
+| T24 | automatizado no resumo do técnico; texto de "Enviar" e IA revisados no código, sem teste automático |
+
+Suíte: 504 casos antes, **523 depois**, todos passando. Verificação manual: relatório de piscina e de águas abertas da demonstração, expandidos, sem NaN, undefined, null ou Infinity.
+
+### Pendências conhecidas do P0
+- Item 1: o mapa completo função → consumidor ficou só neste registro e nos commits, sem documento próprio.
+- Item 8: as previsões antigas continuam preservadas; o congelamento de entradas e o modelo sem créditos ficam para o P2.2 e o P2.3.
+- "% da velocidade do PB": o nome novo entrou nas tomadas a conferir; o resto do app ainda diz "% do PB".
+- Treinos de piscina: a leitura do texto não mudou. Só o % da série some quando não há PB na mesma piscina.
+
 ### Próximo
-Item 3 (sessões e duplicatas), depois o PR do P0.
+P1 (análise de prova por trechos), depois do merge do P0.
