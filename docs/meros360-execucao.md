@@ -458,3 +458,60 @@ Todos passam. A suíte tem 580 casos, todos passando.
 - avaliação independente do método por prova, população e horizonte antes de qualquer exibição.
 
 **O sistema não está validado** para uso competitivo de alto rendimento.
+
+## P2.4 · Homologação técnica (24/12/2026)
+
+Base: `Meros360-Claude-Code-P2.4.md`. Decisão do Bruno: a projeção continua fora de vista até haver evidência. O trabalho vai em PRs pequenos, na ordem segurança → integridade temporal → persistência → agendamento → metodologia → interface.
+
+### PR 1 · Segurança (A01, A09)
+
+**Ambiente**
+- Node 26.15.1, JDK Temurin 25 (o firebase-tools atual exige Java 25) e firebase-tools 16.0.1. Tudo instalado localmente.
+- Comando, na pasta `firebase`:
+  `npx firebase-tools emulators:exec --only firestore --config firebase.test.json --project parcial-regras-test "npm run test:rules"`
+
+**Linha de base**
+- As regras publicadas passavam nos 92 testes de regras que já existiam (2 arquivos).
+
+**Risco confirmado (A01/A09)**
+- O ramo "demais documentos da equipe" deixava qualquer atleta aprovado ler qualquer documento interno da equipe. Isso incluía:
+  - o resumo de desempenho de cada colega (`eq_<eq>_perf_<uid>`);
+  - os documentos coletivos de pares de teste e polimento.
+- Evidência: com as regras publicadas, os testes novos T62a e T64 **falham**, ou seja, o colega consegue ler.
+
+**Correção**
+- **Regras** (`firebase/firestore.rules`):
+  - `_perf_`, `_rp_` e `_pl_` são lidos só pelo próprio atleta aprovado e pelo técnico da equipe;
+  - `_polim` e `_repet` (coletivos antigos) são lidos só pelo técnico;
+  - os demais documentos da equipe não mudam.
+- **App:**
+  - pares de teste e polimento ficam num documento por atleta (`eq_<eq>_rp_<uid>`, `eq_<eq>_pl_<uid>`);
+  - quando o técnico abre o app, a migração idempotente distribui os coletivos antigos, confere a gravação e só então os esvazia;
+  - o atleta não pede mais a CSS de colega (o chip não aparece);
+  - o técnico carrega os dados do atleta ao abrir o laudo dele;
+  - sair da conta limpa tudo isso da memória.
+- **Worker** (`backend/worker.js`): é só a ponte para a IA. Ele confere o token do Firebase, a origem e a cota, e não lê o banco. Nada a mudar.
+
+**Testes**
+
+| ID | Resultado |
+|---|---|
+| T61 | aprovado no emulador: o atleta lê os próprios dados e o técnico lê os do atleta |
+| T62 | aprovado no emulador: colega, outra equipe, pendente, não autenticado e vínculo revogado são negados |
+| T63 | aprovado no emulador: atleta, colega e outra equipe não gravam; o técnico grava só na própria equipe |
+| T64 | aprovado: coletivos antigos só com o técnico (emulador); migração repetida sem duplicar e com o coletivo esvaziado (teste do app) |
+| T65 | parcial: PDFs, IA, Enviar e troca de conta estão cobertos pelos testes automáticos do app (B, T24, T60); impressão real e WhatsApp num aparelho continuam pendentes, como verificação manual |
+
+**Contagens**
+- Regras: 92 → 102 casos no emulador, todos passando.
+- App: 580 → 582 casos, todos passando. O teste das telas do P2.1 foi reescrito para o formato por atleta.
+
+**Publicação**
+- As regras novas precisam ser publicadas **pelo Bruno** (console do Firebase, ou `firebase deploy --only firestore:rules`).
+- Ordem: primeiro o merge do app, depois as regras.
+- Até a publicação, os documentos individuais funcionam, mas os colegas continuam podendo ler os resumos `_perf_` (risco que já existia antes).
+- Reversão: publicar de novo `firestore.rules` da versão anterior. O app continua funcionando com as duas.
+
+### Próximo
+PR 2 · Integridade temporal (A03, A04, A05).
+

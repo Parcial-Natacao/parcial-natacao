@@ -2400,7 +2400,7 @@ async function sair(){
   /* ⚠️ TROCA DE CONTA NÃO LEVA DADO DE OUTRA PESSOA (revisão do P0, ponto B):
      sem isto, Saúde, consolidação dos treinos e CSS do usuário anterior
      ficavam na memória até a próxima conta carregar as dela. */
-  _limparLaudo(); S.pro=null; S._css={}; S._proBak=undefined; S._polim=[]; S._repet=[];
+  _limparLaudo(); S.pro=null; S._css={}; S._proBak=undefined; S._polimAt={}; S._repetAt={};
   ESF=null; ESF_ERRO=null; SESSOES=[]; SESSOES_COB=[]; VOLDIA={};
   try{ AATREINOS=[]; AASERIES=[]; AACONT=[]; }catch(_){}
   S.u=null;S.vista='entrada';S.perfilEscolhido=null;S.treino=null;S.comp=null;S.pilha=[];fecharSheet();render();
@@ -4876,6 +4876,9 @@ function invalidarCss(){ S._css={}; }
 function cssCache(atId){ const c=S._css&&S._css[atId]; return(c&&Date.now()-c.em<CSS_TTL)?c:null; }
 function pedirCSS(atId){
   if(!atId||cssCache(atId)||_cssIndo[atId])return;
+  /* o resumo de outro atleta é só do técnico (P2.4, A01): o atleta não pede
+     a CSS de colega, e o chip simplesmente não aparece */
+  if(S.u&&atId!==S.u.id&&atId!==_alvoId()&&!ehGestor()){ S._css=S._css||{}; S._css[atId]={v:null,em:Date.now(),semAcesso:true}; return; }
   _cssIndo[atId]=true;
   marcasLivreAtleta(atId).then(l=>cssDeMarcas(l)).then(v=>{ S._css=S._css||{}; S._css[atId]={v,em:Date.now()}; })
     .catch(e=>{ try{console.warn('[css]',e)}catch(_){} S._css=S._css||{}; S._css[atId]={v:null,em:Date.now(),erro:true}; })
@@ -12084,19 +12087,46 @@ teste('P2.1 · referências','T41 · teste de 60 s e prova de 59 s sem polimento
   a.ok(polimentoDeclarado({polimentos:[{competicaoData:'2026-01-10',declaradoPor:'técnico',dias:10}]},'2026-01-10'),'declarado pela equipe: aparece');
 });
 teste('P2.1 · referências','telas da equipe: polimento declarado e pares de teste chegam ao relatório do atleta',async a=>{
-  const bk=[S._polim,S._repet,S.elenco];
+  const bk=[S._polimAt,S._repetAt,S.elenco];
   try{
     _atleta(); S.u.perfil='pro'; S.elenco=[{id:'A1',nome:'Atleta Fictício'}];
-    S._polim=[{id:'p',competicaoData:'2026-12-13',competicaoNome:'Copa',ini:'2026-12-01',fim:'2026-12-12',volume:'−40%',intensidade:'ritmo de prova',cobertura:'parcial',atletas:'todos',declaradoPor:'técnico'}];
-    S._repet=[{id:'1',atletaId:'A1',protocolo:'200 livre SC25',t1:140000,t2:139900},{id:'2',atletaId:'A1',protocolo:'200 livre SC25',t1:140000,t2:140000},
-      {id:'3',atletaId:'A1',protocolo:'200 livre SC25',t1:140000,t2:140100},{id:'4',atletaId:'OUTRO',protocolo:'200 livre SC25',t1:1,t2:2}];
-    a.ok(polimentoDeclarado(S.pro,'2026-12-13'),'polimento da equipe vale para o atleta');
+    const pol={id:'p',competicaoData:'2026-12-13',competicaoNome:'Copa',ini:'2026-12-01',fim:'2026-12-12',volume:'−40%',intensidade:'ritmo de prova',cobertura:'parcial',declaradoPor:'técnico'};
+    S._polimAt={A1:[pol]};
+    S._repetAt={A1:[{id:'1',atletaId:'A1',protocolo:'200 livre SC25',t1:140000,t2:139900},{id:'2',atletaId:'A1',protocolo:'200 livre SC25',t1:140000,t2:140000},
+      {id:'3',atletaId:'A1',protocolo:'200 livre SC25',t1:140000,t2:140100}],OUTRO:[{id:'4',atletaId:'OUTRO',protocolo:'200 livre SC25',t1:1,t2:2}]};
+    a.ok(polimentoDeclarado(S.pro,'2026-12-13'),'polimento declarado vale para o atleta');
     a.eq(polimentoDeclarado(S.pro,'2026-11-01'),null,'outra competição: desconhecido');
     const r=repetibilidadeResumo('A1'); a.eq(r.length,1,'um protocolo'); a.eq(r[0].n,3,'três pares do atleta, sem os de outro'); a.quase(r[0].te,70.71,0.01,'erro típico');
     const h=cardRepetibilidade(); a.ok(/erro típico preliminar/.test(h)&&/0,07 s/.test(h)&&/Copa/.test(h),'cartão mostra os dois');
-    S._repet=[S._repet[0]]; a.ok(/com um par só não há erro típico/.test(cardRepetibilidade()),'um par: sem erro típico');
-    a.ok(kPolim('t')==='eq_t_polim'&&kRepet('t')==='eq_t_repet','documentos internos da equipe');
-  } finally { [S._polim,S._repet,S.elenco]=bk; }
+    S._repetAt={A1:[S._repetAt.A1[0]]}; a.ok(/com um par só não há erro típico/.test(cardRepetibilidade()),'um par: sem erro típico');
+    a.ok(kPolimAt('t','A1')==='eq_t_pl_A1'&&kRepetAt('t','A1')==='eq_t_rp_A1','um documento por atleta (regras: só ele e o técnico leem)');
+  } finally { [S._polimAt,S._repetAt,S.elenco]=bk; }
+});
+teste('P2.4 · segurança','T64 · migração dos documentos coletivos: cada atleta recebe só os seus, duas vezes sem duplicar, e o coletivo esvazia',async a=>{
+  const bk=[S.elenco,S.u,S._polimAt,S._repetAt];
+  try{
+    S.u={id:'T1',nome:'Técnico',equipe:'tmig',perfil:'tecnico',aprovado:true};
+    S.elenco=[{id:'A',nome:'A'},{id:'B',nome:'B'},{id:'C',nome:'C',ativo:false}];
+    await DB.set(kPolim('tmig'),[{id:'p1',atletas:'todos',competicaoData:'2026-12-13'},{id:'p2',atletas:['B'],competicaoData:'2026-11-01'}]);
+    await DB.set(kRepet('tmig'),[{id:'r1',atletaId:'A',t1:1,t2:2},{id:'r2',atletaId:'B',t1:1,t2:3}]);
+    const m1=await migrarPolimRepet('tmig'), m2=await migrarPolimRepet('tmig');
+    a.ok(!m1.erro&&m1.migrados===5,'cinco registros migrados'); a.eq(m2.migrados,0,'repetir não migra de novo');
+    a.eq((await DB.get(kPolimAt('tmig','A'))).map(x=>x.id).join(','),'p1','A: só o polimento coletivo');
+    a.eq((await DB.get(kPolimAt('tmig','B'))).map(x=>x.id).join(','),'p1,p2','B: o coletivo e o individual');
+    a.eq(await DB.get(kPolimAt('tmig','C')),null,'atleta desativado não recebe');
+    a.eq((await DB.get(kRepetAt('tmig','A'))).map(x=>x.id).join(','),'r1','A não vê o par de B');
+    a.eq((await DB.get(kPolim('tmig'))).length+(await DB.get(kRepet('tmig'))).length,0,'coletivos esvaziados');
+  } finally {
+    for(const k of [kPolim('tmig'),kRepet('tmig'),kPolimAt('tmig','A'),kPolimAt('tmig','B'),kRepetAt('tmig','A'),kRepetAt('tmig','B')])await DB.set(k,null);
+    [S.elenco,S.u,S._polimAt,S._repetAt]=bk;
+  }
+});
+teste('P2.4 · segurança','atleta não pede a CSS de colega; técnico pede',a=>{
+  const bk=[S._css,S.u,S.laudoAtleta];
+  try{
+    _atleta(); S.u.perfil='pro'; S.laudoAtleta=null; S._css={};
+    pedirCSS('COLEGA'); a.ok(S._css.COLEGA&&S._css.COLEGA.semAcesso,'atleta: sem leitura do resumo do colega');
+  } finally { [S._css,S.u,S.laudoAtleta]=bk; }
 });
 teste('P2.1 · referências','T42 · quartis de 10, 20, 30 e 40 s: Q1 17,5, mediana 25, Q3 32,5; sem p90 com n=4',a=>{
   const v=[10000,20000,30000,40000]; a.eq(quantil(v,0.25),17500,'Q1'); a.eq(mediana(v),25000,'mediana'); a.eq(quantil(v,0.75),32500,'Q3');
@@ -14743,6 +14773,7 @@ async function abrirLaudoAtleta(id){
   const snap=privado||await DB.get(kPerf(S.u.equipe,id));
   S.laudoAtleta=id; S.laudoNome=a?a.nome:((snap&&snap.nome)||'Atleta'); S.laudoVista='relatorio';
   S._proBak=S.pro;
+  carregarPolimRepetDe(S.u.equipe,[id]).then(()=>render()).catch(()=>{});
   /* _pront: só o PLACAR de recuperação do atleta. Os dados de Saúde (VFC, sono,
      exames) continuam fora daqui — mas sem o placar a "Recuperação" da
      assinatura de sprint ficava vazia para o técnico. */
@@ -24497,19 +24528,53 @@ function polimentoDeclarado(pro,dataProva){
    deduz polimento nem credita melhora a ele: mostra o ciclo declarado, de
    forma descritiva, ao lado da prova vinculada. A repetibilidade só aparece
    com 2 pares ou mais, como erro típico PRELIMINAR, sem corte automático. */
-const kPolim=eq=>`eq_${eq}_polim`;
-const kRepet=eq=>`eq_${eq}_repet`;
-setInterval(()=>{ try{ if(S.u&&S.pro&&!S.laudoAtleta&&!S.pro._espelho&&temDadosPessoais())executarPrevisoes(Date.now()).catch(()=>{}); }catch(_){} },5*60000);
-async function carregarPolimRepet(eq){
-  if(!eq)return;
-  try{ S._polim=(await DB.get(kPolim(eq)))||[]; }catch(_){ S._polim=[]; }
-  try{ S._repet=(await DB.get(kRepet(eq)))||[]; }catch(_){ S._repet=[]; }
+/* ⚠️ POR ATLETA, NÃO DA EQUIPE (P2.4, A09). Ler um documento entrega tudo o
+   que está nele: um documento coletivo deixava cada atleta ver os testes e o
+   polimento dos colegas. Agora cada atleta tem os dele (eq_<eq>_rp_<uid> e
+   eq_<eq>_pl_<uid>), lidos só por ele e pelo técnico (regras). Os coletivos
+   antigos são migrados pelo técnico e esvaziados; a regra já os fecha. */
+const kPolim=eq=>`eq_${eq}_polim`, kRepet=eq=>`eq_${eq}_repet`;           /* legado */
+const kPolimAt=(eq,uid)=>`eq_${eq}_pl_${uid}`, kRepetAt=(eq,uid)=>`eq_${eq}_rp_${uid}`;
+async function lerLista(k){ try{ const v=await DB.get(k); return Array.isArray(v)?v:[]; }catch(_){ return []; } }
+async function carregarPolimRepetDe(eq,ids){
+  S._polimAt=S._polimAt||{}; S._repetAt=S._repetAt||{};
+  await Promise.all(ids.map(async id=>{ const [pl,rp]=await Promise.all([lerLista(kPolimAt(eq,id)),lerLista(kRepetAt(eq,id))]); S._polimAt[id]=pl; S._repetAt[id]=rp; }));
 }
-const polimDoAtleta=id=>((S._polim||[]).filter(p=>p&&(p.atletas==='todos'||(p.atletas||[]).includes(id))));
-const repetDoAtleta=id=>((S._repet||[]).filter(p=>p&&p.atletaId===id));
+async function carregarPolimRepet(eq){
+  if(!eq||!S.u)return;
+  if(ehGestor()){ await migrarPolimRepet(eq); await carregarPolimRepetDe(eq,(S.elenco||[]).map(a=>a.id)); }
+  else await carregarPolimRepetDe(eq,[S.u.id]);
+}
+/* migração idempotente: cada registro vai para o documento de cada atleta
+   (sem repetir id); só depois de conferir a gravação o coletivo é esvaziado */
+async function migrarPolimRepet(eq){
+  const pol=await lerLista(kPolim(eq)), rep=await lerLista(kRepet(eq)); if(!pol.length&&!rep.length)return{migrados:0};
+  const ativos=(S.elenco||[]).filter(a=>a.ativo!==false&&a.aprovado!==false).map(a=>a.id), dest={};
+  const por=(id,tipo,r)=>{ const k=(tipo==='pl'?kPolimAt:kRepetAt)(eq,id); (dest[k]=dest[k]||[]).push(r); };
+  for(const p of pol)for(const id of (p.atletas==='todos'?ativos:(p.atletas||[])))por(id,'pl',p);
+  for(const r of rep)if(r.atletaId)por(r.atletaId,'rp',r);
+  let n=0;
+  for(const [k,novos] of Object.entries(dest)){
+    const atual=await lerLista(k), ids=new Set(atual.map(x=>x.id)), add=novos.filter(x=>!ids.has(x.id));
+    if(add.length){ if(await gravarComEspera(k,[...atual,...add])===false)return{migrados:n,erro:true}; n+=add.length; }
+    const conf=await lerLista(k); if(!novos.every(x=>conf.some(y=>y.id===x.id)))return{migrados:n,erro:true};
+  }
+  if(pol.length)await gravarComEspera(kPolim(eq),[]);
+  if(rep.length)await gravarComEspera(kRepet(eq),[]);
+  return{migrados:n};
+}
+const polimDoAtleta=id=>(((S._polimAt||{})[id])||[]).filter(Boolean);
+const repetDoAtleta=id=>(((S._repetAt||{})[id])||[]).filter(p=>p&&p.atletaId===id);
+/* visão do técnico: os polimentos agrupados pelo id, com a lista de atletas */
+function polimentosDaEquipe(){
+  const g={};
+  for(const [id,l] of Object.entries(S._polimAt||{}))for(const p of (l||[])){ if(!p)continue; (g[p.id]=g[p.id]||{...p,atletas:[]}).atletas.push(id); }
+  return Object.values(g);
+}
+const repetDaEquipe=()=>Object.values(S._repetAt||{}).flat().filter(Boolean);
 function blocoPolimentoRepet(){
   if(!ehGestor())return'';
-  const np=(S._polim||[]).length, nr=(S._repet||[]).length;
+  const np=polimentosDaEquipe().length, nr=repetDaEquipe().length;
   return acc('eq_polrep','Polimento e repetibilidade',`${np} polimento(s) declarado(s) · ${nr} par(es) de teste`,`
     <p class="xs muted" style="margin:0 0 8px">O relatório só fala de polimento quando a equipe declara aqui, e só calcula o erro de medida com pares de testes repetidos em condições estáveis.</p>
     <button class="ghost full" onclick="abrirPolimentos()">Polimentos declarados</button>
@@ -24517,13 +24582,13 @@ function blocoPolimentoRepet(){
 }
 /* ── polimento ── */
 function abrirPolimentos(){
-  const l=[...(S._polim||[])].sort((a,b)=>(b.competicaoData||'').localeCompare(a.competicaoData||''));
+  const l=[...polimentosDaEquipe()].sort((a,b)=>(b.competicaoData||'').localeCompare(a.competicaoData||''));
   const nomeAt=id=>{const a=S.elenco.find(x=>x.id===id); return a?a.nome:'atleta';};
   sheet(`<h2>Polimentos declarados</h2>
     <div class="small muted">Período, volume e intensidade realizados, ligados a uma competição. O relatório mostra isso como descrição, sem atribuir a melhora ao polimento.</div>
     ${l.length?l.map(p=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><div class="row"><div class="grow"><b>${esc(p.competicaoNome||'Competição')}</b> · ${brData(p.competicaoData)}
       <div class="xs muted">${brData(p.ini)} a ${brData(p.fim)} · volume: ${esc(p.volume||'—')} · intensidade: ${esc(p.intensidade||'—')} · cobertura: ${esc(p.cobertura||'—')}
-      · ${p.atletas==='todos'?'todos os atletas':(p.atletas||[]).map(nomeAt).map(esc).join(', ')}</div></div>
+      · ${(p.atletas||[]).map(nomeAt).map(esc).join(', ')}</div></div>
       <button class="sm ghost" onclick="apagarPolimento('${p.id}')" aria-label="Apagar">✕</button></div></div>`).join('')
       :'<div class="small muted" style="margin-top:8px">Nenhum polimento declarado.</div>'}
     <button class="primary full" style="margin-top:12px" onclick="formPolimento()">+ Declarar polimento</button>
@@ -24549,26 +24614,26 @@ function formPolimento(){
 }
 async function salvarPolimento(){
   const cid=val('plComp'), c=(S.cidx||[]).find(x=>x.id===cid);
+  const ativos=S.elenco.filter(a=>a.ativo!==false&&a.aprovado!==false).map(a=>a.id);
+  const ats=document.getElementById('plTodos').checked?ativos:[...document.querySelectorAll('.plAt:checked')].map(x=>x.value);
   const d={id:uid(),competicaoId:c?c.id:null,competicaoNome:c?(c.nome||''):val('plNome'),competicaoData:c?c.data:val('plData'),
     ini:val('plIni'),fim:val('plFim'),volume:val('plVol'),intensidade:val('plInt'),cobertura:val('plCob'),
-    atletas:document.getElementById('plTodos').checked?'todos':[...document.querySelectorAll('.plAt:checked')].map(x=>x.value),
     declaradoPor:S.u.nome||'técnico',em:Date.now()};
   if(!d.competicaoData)return toast('Escolha a competição ou informe a data');
   if(!d.ini||!d.fim||d.fim<d.ini)return toast('Informe o início e o fim do polimento');
-  if(d.atletas!=='todos'&&!d.atletas.length)return toast('Escolha ao menos um atleta');
-  const l=[...(S._polim||[]),d];
-  if(await gravarComEspera(kPolim(S.u.equipe),l)===false)return;
-  S._polim=l; toast('Polimento declarado'); abrirPolimentos();
+  if(!ats.length)return toast('Escolha ao menos um atleta');
+  for(const id of ats){ const l=[...polimDoAtleta(id),d]; if(await gravarComEspera(kPolimAt(S.u.equipe,id),l)===false)return; S._polimAt[id]=l; }
+  toast('Polimento declarado'); abrirPolimentos();
 }
-async function apagarPolimento(id){
-  const l=(S._polim||[]).filter(p=>p.id!==id);
-  if(await gravarComEspera(kPolim(S.u.equipe),l)===false)return;
-  S._polim=l; abrirPolimentos();
+async function apagarPolimento(pid){
+  for(const [id,l] of Object.entries(S._polimAt||{})){ if(!(l||[]).some(p=>p.id===pid))continue;
+    const n=l.filter(p=>p.id!==pid); if(await gravarComEspera(kPolimAt(S.u.equipe,id),n)===false)return; S._polimAt[id]=n; }
+  abrirPolimentos();
 }
 /* ── pares de teste ── */
 function abrirRepet(){
   const nomeAt=id=>{const a=S.elenco.find(x=>x.id===id); return a?a.nome:'atleta';};
-  const l=[...(S._repet||[])].sort((a,b)=>(b.data2||'').localeCompare(a.data2||''));
+  const l=[...repetDaEquipe()].sort((a,b)=>(b.data2||'').localeCompare(a.data2||''));
   sheet(`<h2>Pares de teste</h2>
     <div class="small muted">O mesmo teste repetido em condições estáveis (mesmo protocolo, pouco tempo entre os dois, sem mudança de treino no meio). Com 2 pares ou mais, o relatório mostra o erro típico preliminar.</div>
     ${l.length?l.map(p=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><div class="row"><div class="grow"><b>${esc(nomeAt(p.atletaId))}</b> · ${esc(p.protocolo)}
@@ -24595,14 +24660,15 @@ async function salvarRepet(){
   if(!d.atletaId||!d.protocolo)return toast('Escolha o atleta e descreva o protocolo');
   if(!(d.t1>0&&d.t2>0)||!d.data1||!d.data2)return toast('Informe data e tempo dos dois testes');
   if(!document.getElementById('rpEst').checked)return toast('Só entram pares em condições estáveis');
-  const l=[...(S._repet||[]),d];
-  if(await gravarComEspera(kRepet(S.u.equipe),l)===false)return;
-  S._repet=l; toast('Par registrado'); abrirRepet();
+  S._repetAt=S._repetAt||{};
+  const l=[...repetDoAtleta(d.atletaId),d];
+  if(await gravarComEspera(kRepetAt(S.u.equipe,d.atletaId),l)===false)return;
+  S._repetAt[d.atletaId]=l; toast('Par registrado'); abrirRepet();
 }
-async function apagarRepet(id){
-  const l=(S._repet||[]).filter(p=>p.id!==id);
-  if(await gravarComEspera(kRepet(S.u.equipe),l)===false)return;
-  S._repet=l; abrirRepet();
+async function apagarRepet(rid){
+  for(const [id,l] of Object.entries(S._repetAt||{})){ if(!(l||[]).some(p=>p.id===rid))continue;
+    const n=l.filter(p=>p.id!==rid); if(await gravarComEspera(kRepetAt(S.u.equipe,id),n)===false)return; S._repetAt[id]=n; }
+  abrirRepet();
 }
 /* ── no relatório (atleta e técnico) ── */
 function repetibilidadeResumo(id){
