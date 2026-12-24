@@ -11873,6 +11873,18 @@ teste('revisão P0','T22 · temperatura prevista é cenário preliminar, não de
   const h=aaCardNeoprene(S.pro); a.ok(/Cenário preliminar/.test(h)&&/Não é decisão oficial/.test(h),'cenário preliminar');
   _atleta({aa:{mod:'triathlon',dist:1500,temp:21,roupa:'pele'}}); a.ok(/Confirmar com a organização/.test(aaCardNeoprene(S.pro)),'sem organização: confirmar');
 });
+teste('relatório','com a nota suspensa, o cartão de evidência ainda deixa trocar a prova em foco',a=>{
+  const bk=[S.provaPC,ESF];
+  try{
+    const pro=_atleta({pbs:{'50 peito SC25':30000,'100 peito SC25':66000},alvos:['50 peito','100 peito']});
+    const cp=[1,3].map(k=>({data:_dAtras(k),pis:'SC25',dist:50,estilo:'peito',tags:[],tempo:30500,pct:98}));
+    S.provaPC=null; let h=cardProntidaoComp(pro,motorPerformance(pro,cp,[],[]),cp);
+    a.ok(/escolherProvaPC\(/.test(h),'há botões para escolher a prova');
+    const outra=opcoesProva(pro).find(o=>o.d===100); S.provaPC=chaveProva(outra);
+    const m=motorPerformance(pro,cp,[],[]); h=cardProntidaoComp(pro,m,cp);
+    a.ok(/evidência para 100m peito/.test(h),'o cartão segue a escolha'); a.eq(m.provaRef&&m.provaRef.d,100,'e o resto do relatório também');
+  } finally { [S.provaPC,ESF]=bk; }
+});
 /* ── P2.2 · REGISTRO E AVALIAÇÃO DAS PREVISÕES (T43–T50) ───────────────────── */
 function _p22(extraPr,extraMc){
   const pr={id:'pr1',dist:50,estilo:'peito',hora:'10:00',fuso:'-03:00',fase:'unica',agendaVer:1,criadoEm:Date.parse('2026-12-01T00:00:00-03:00'),...(extraPr||{})};
@@ -25496,6 +25508,22 @@ function provaEmFoco(pro){
 }
 function escolherProvaPC(k){ S.provaPC=k; ESF&&null; render();
   setTimeout(()=>{const el=document.getElementById('c-prontcomp'); if(el)el.scrollIntoView({block:'start'})},60); }
+/* o seletor da prova em foco vale com ou sem a nota de preparação: sem ele,
+   o relatório ficava preso na primeira prova da lista (achado em 24/12/2026) */
+function seletorProvaFoco(ops,ref){
+  const prox=ops.filter(o=>o.origem==='comp');
+  /* ⚠️ O "i" PRECISA DE UM TEXTO AO LADO, OU VIRA ÓRFÃO.
+     Ele estava depois do bloco das inscrições, que é condicional: quando não
+     havia inscrição, a bolinha caía sozinha numa linha própria embaixo dos
+     botões, sem nada a que se referir. Mora no RÓTULO, que sempre existe. */
+  const seletor=ops.length>1?`<div class="field noprint" style="margin:10px 0 0"><label>Prova em foco${info('Ordem das provas',
+      `<b>Suas provas-alvo</b> de Marcas primeiro, depois as da <b>piscina da próxima competição</b>, depois as mais próximas na agenda.`
+      +`<br><br>Para mudar a prioridade, edite as provas-alvo em <b>Marcas</b>.`)}</label>
+    <div class="opt">${ops.slice(0,6).map(o=>`<button class="${chaveProva(o)===chaveProva(ref)?'on':''}" onclick="escolherProvaPC('${chaveProva(o)}')">
+      ${o.d}m ${esc(o.e)} <span class="xs">${o.pis}</span></button>`).join('')}</div>
+    ${prox.length?`<div class="xs muted" style="margin-top:4px">Das suas inscrições: ${prox.slice(0,3).map(o=>`<b>${o.d}m ${esc(o.e)}</b>${o.alvo?'':' <span style="opacity:.7">(fora das provas-alvo)</span>'} — ${esc(o.comp)} (${brCurta(o.data)})`).join(' · ')}</div>`:''}</div>`:'';
+  return seletor;
+}
 function cardProntidaoComp(pro,motor,comPct){
   const ops=opcoesProva(pro), foco=provaEmFoco(pro);
   const ref=foco||motor.provaRef; if(!ref)return'';
@@ -25527,6 +25555,7 @@ function cardProntidaoComp(pro,motor,comPct){
       </tbody></table>
       <div class="small" style="margin-top:8px">${textoRefComparavel(pro,ref.d,ref.e,ref.pis)}</div>
       ${r.comps.map(c=>`<div class="xs muted" style="margin-top:4px"><b>${c.rot}:</b> ${esc(c.txt)}</div>`).join('')}
+      ${seletorProvaFoco(ops,ref)}
     </div>`;
   }
   const topo=r.score!=null
@@ -25538,17 +25567,7 @@ function cardProntidaoComp(pro,motor,comPct){
           +(renorm?`<br><br><b>Um componente saiu da conta.</b> Peso disponível: ${pesoOk} de 100, renormalizado sobre o que sobrou.`:``)
           +`<br><br>${r.confiabilidade}% do peso total estava disponível aqui.`):''}</div></div></div>`
     : `<div class="note warn" style="margin-top:8px"><b>Ainda não dá para calcular.</b> ${esc(r.motivo)}. Um score com metade das peças seria inventar um número.</div>`;
-  const prox=ops.filter(o=>o.origem==='comp');
-  /* ⚠️ O "i" PRECISA DE UM TEXTO AO LADO, OU VIRA ÓRFÃO.
-     Ele estava depois do bloco das inscrições, que é condicional: quando não
-     havia inscrição, a bolinha caía sozinha numa linha própria embaixo dos
-     botões, sem nada a que se referir. Mora no RÓTULO, que sempre existe. */
-  const seletor=ops.length>1?`<div class="field noprint" style="margin:10px 0 0"><label>Prova em foco${info('Ordem das provas',
-      `<b>Suas provas-alvo</b> de Marcas primeiro, depois as da <b>piscina da próxima competição</b>, depois as mais próximas na agenda.`
-      +`<br><br>Para mudar a prioridade, edite as provas-alvo em <b>Marcas</b>.`)}</label>
-    <div class="opt">${ops.slice(0,6).map(o=>`<button class="${chaveProva(o)===chaveProva(ref)?'on':''}" onclick="escolherProvaPC('${chaveProva(o)}')">
-      ${o.d}m ${esc(o.e)} <span class="xs">${o.pis}</span></button>`).join('')}</div>
-    ${prox.length?`<div class="xs muted" style="margin-top:4px">Das suas inscrições: ${prox.slice(0,3).map(o=>`<b>${o.d}m ${esc(o.e)}</b>${o.alvo?'':' <span style="opacity:.7">(fora das provas-alvo)</span>'} — ${esc(o.comp)} (${brCurta(o.data)})`).join(' · ')}</div>`:''}</div>`:'';
+  const seletor=seletorProvaFoco(ops,ref);
   return`<div class="card sup-brilho" data-dom="prova" id="c-prontcomp"><div class="eyebrow">preparação competitiva — ${esc(nome)}${info('Preparação competitiva',
       `Diferente da recuperação do dia: aquela responde "como estou hoje", esta responde "estou preparado para nadar <b>esta prova</b>".`
       +`<br><br>É a média dos componentes disponíveis, ponderada pelo peso de cada um. Componente <b>sem dado sai da conta</b> em vez de valer zero — zero afirmaria que você está mal naquilo, quando o que há é ausência de medida. Os pesos são renormalizados sobre o que sobrou, por isso cada linha mostra <i>nominal → efetivo</i>.`
