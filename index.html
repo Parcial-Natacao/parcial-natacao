@@ -4634,29 +4634,40 @@ function cardTirosConferir(pro,esf){
    (faixa usual de nadadores treinados) — e o resultado sai EM FAIXA, rotulado
    como estimado. Nunca um número mais preciso do que o dado permite.
    Piscinas não se misturam: um 400 de 50m com um 200 de 25m distorceria a CSS. */
-const CSS_DL=20, CSS_DL_FAIXA=[10,30];
+/* ⚠️ AUDITORIA P0, ITEM 6. A CSS só sai de DOIS esforços fortes do mesmo
+   atleta, estilo (livre) e piscina, com DATA e no mesmo bloco de avaliação
+   (até CSS_BLOCO_DIAS entre eles). Acabou a estimativa com um esforço só:
+   ela fixava D′ = 20 m, e um esforço não determina ao mesmo tempo a CSS e o
+   D′. PB de Marcas sem data não forma par (não dá para saber se é o mesmo
+   bloco). Sem par válido, não há CSS nem alvo automático; a série escrita
+   pelo técnico continua como está. Conta em ms; arredonda só ao mostrar. */
 const CSS_PARES=[[400,200],[800,400],[1500,400],[1000,400],[500,200],[400,100],[300,100],[200,100]];
-const CSS_DIAS_TIRO=150, CSS_DIAS_PROVA=400, CSS_TTL=10*60*1000;
+const CSS_DIAS_TIRO=150, CSS_DIAS_PROVA=400, CSS_TTL=10*60*1000, CSS_BLOCO_DIAS=14;
+function calcularCssPar(d1,t1Ms,d2,t2Ms){
+  if(![d1,t1Ms,d2,t2Ms].every(Number.isFinite)||d1<=0||t1Ms<=0||d2<=d1||t2Ms<=t1Ms)return{valor:null,motivo:'par_invalido'};
+  const metrosPorMs=(d2-d1)/(t2Ms-t1Ms), dPrimeM=d1-metrosPorMs*t1Ms;
+  if(dPrimeM<0)return{valor:null,motivo:'revisar_protocolo'};
+  return{valor:{msPor100:100/metrosPorMs,mPorS:1000*metrosPorMs,dPrimeM},motivo:null};
+}
 function cssDeMarcas(lista){
-  const ok=(lista||[]).filter(x=>x&&x.tempo>0&&x.dist>=100);
-  if(!ok.length)return null;
-  const pis=ok.some(x=>(x.pis||'SC25')==='SC25')?'SC25':'LC50';
-  const best={};
-  for(const x of ok){ if((x.pis||'SC25')!==pis)continue; if(!best[x.dist]||x.tempo<best[x.dist].tempo)best[x.dist]=x; }
-  for(const [d2,d1] of CSS_PARES){
-    const a=best[d1],b=best[d2]; if(!a||!b)continue;
-    const dt=b.tempo-a.tempo; if(dt<=0)continue;
-    const pace=dt/(d2-d1)*100, p2=b.tempo/d2*100;
-    /* CSS é sempre um pouco mais lenta que o ritmo médio da distância longa;
-       fora disso um dos dois tempos não foi esforço de verdade */
-    if(pace<p2||pace>p2*1.15)continue;
-    return{pace:Math.round(pace),faixa:[Math.round(pace*0.98),Math.round(pace*1.02)],tipo:'par',pis,
-      usados:[a,b],dl:Math.round(d2-(d2-d1)/dt*b.tempo)};
-  }
-  const ds=Object.keys(best).map(Number).sort((x,y)=>y-x);
-  for(const d of ds){
-    const x=best[d], pd=x.tempo/d*100, f=dl=>Math.round(pd/(1-dl/d));
-    return{pace:f(CSS_DL),faixa:[f(CSS_DL_FAIXA[0]),f(CSS_DL_FAIXA[1])],tipo:'uma',pis,usados:[x]};
+  const dias=(a,b)=>Math.abs((new Date(a+'T00:00:00')-new Date(b+'T00:00:00'))/86400000);
+  const ok=(lista||[]).filter(x=>x&&x.tempo>0&&x.dist>=100&&x.data);
+  for(const pis of ['SC25','LC50']){
+    const l=ok.filter(x=>(x.pis||'SC25')===pis);
+    for(const [d2,d1] of CSS_PARES){
+      /* o par do mesmo bloco com os esforços mais rápidos */
+      let melhor=null;
+      for(const a of l.filter(x=>x.dist===d1))for(const b of l.filter(x=>x.dist===d2)){
+        if(dias(a.data,b.data)>CSS_BLOCO_DIAS)continue;
+        const r=calcularCssPar(d1,a.tempo,d2,b.tempo); if(!r.valor)continue;
+        const p2=b.tempo/d2*100;
+        /* CSS mais lenta que o ritmo médio da distância longa, até 15% acima */
+        if(r.valor.msPor100<p2||r.valor.msPor100>p2*1.15)continue;
+        if(!melhor||a.tempo+b.tempo<melhor.a.tempo+melhor.b.tempo)melhor={a,b,r};
+      }
+      if(melhor)return{pace:Math.round(melhor.r.valor.msPor100),mPorS:melhor.r.valor.mPorS,tipo:'par',pis,
+        usados:[melhor.a,melhor.b],dl:Math.round(melhor.r.valor.dPrimeM*10)/10};
+    }
   }
   return null;
 }
@@ -4665,7 +4676,7 @@ const CSS_ZONAS=[
   {n:'Recuperação',de:15,ate:null,dsc:'solto, técnica, volta à calma'},
   {n:'Aeróbio',de:8,ate:15,dsc:'base, nado longo confortável'},
   {n:'Ritmo de prova longa',de:3,ate:8,dsc:'travessia, triathlon olímpico e 70.3'},
-  {n:'Limiar (CSS)',de:-2,ate:3,dsc:'séries de 100 a 400 com pausa curta'},
+  {n:'Em torno da CSS',de:-2,ate:3,dsc:'séries de 100 a 400 com pausa curta'},
   {n:'Acima do limiar',de:null,ate:-2,dsc:'tiros curtos, saída forte, fechamento'}];
 const metrosDoRegistro=rec=>((rec&&rec.metros)||[]).map(x=>+x||0);
 /* minutos prescritos em nado por tempo ("1x 35'" = 35; "2x15 min" = 30) */
@@ -4734,6 +4745,12 @@ function sustentoDoTreino(t,atId){
   }
   return{series,cont};
 }
+/* cada deslocamento cai numa faixa só: [de, até), fechado à esquerda */
+function zonaCSS(offS){
+  if(!Number.isFinite(offS))return null;
+  for(const z of CSS_ZONAS){ const lo=z.de==null?-Infinity:z.de, hi=z.ate==null?Infinity:z.ate; if(offS>=lo&&offS<hi)return z.n; }
+  return null;
+}
 function fmtPace(ms){ if(ms==null||isNaN(ms))return'—'; const t=Math.round(ms/1000); return`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`; }
 function ritmoAA(dist,ms){ return(dist>0&&ms>0)?Math.round(ms/dist*100):null; }
 /* os esforços de livre do atleta: provas (com data), tiros fortes lançados nos
@@ -4786,25 +4803,23 @@ function blocoCSS(atId,eu){
   const c=cssCache(atId);
   if(!c){ pedirCSS(atId); return'<div class="small muted">Calculando a CSS…</div>'; }
   const v=c.v;
-  if(!v)return`<p class="small" style="margin:0">${c.erro?'Não consegui ler os treinos agora.':'Ainda não há tempo de livre forte para calcular.'} Quando ${eu?'você nadar':'o atleta nadar'} um <b>400</b> e um <b>200 livre fortes</b> e o tempo for lançado no treino, a CSS aparece aqui.</p>`;
+  if(!v)return`<p class="small" style="margin:0">${c.erro?'Não consegui ler os treinos agora.':'Sem par válido de esforços fortes de livre.'} A CSS precisa de <b>dois</b> esforços na mesma piscina e no mesmo bloco (até ${CSS_BLOCO_DIAS} dias entre eles): por exemplo, um <b>400</b> e um <b>200 livre fortes</b> lançados no treino. Sem isso, não há alvo automático; a série escrita pelo técnico continua valendo.</p>`;
   const linhaZ=z=>{
     const a=z.de==null?null:v.pace+z.de*1000, b=z.ate==null?null:v.pace+z.ate*1000;
     const fx=z.ate==null?`${fmtPace(a)} ou mais lento`:z.de==null?`${fmtPace(b)} ou mais rápido`:`${fmtPace(b)} a ${fmtPace(a)}`;
     return`<tr><td><b>${z.n}</b><div class="xs muted">${z.dsc}</div></td><td class="n" style="text-align:right;white-space:nowrap">${fx}</td></tr>`;
   };
   return`<div class="row" style="align-items:baseline;gap:8px;flex-wrap:wrap">
-      <span class="t" style="font-size:30px;font-weight:800">${v.tipo==='uma'?'≈ ':''}${fmtPace(v.pace)}</span>
+      <span class="t" style="font-size:30px;font-weight:800">${fmtPace(v.pace)}</span>
       <span class="small muted">por 100m · ${piscinaLabel(v.pis)}</span></div>
-    <p class="small" style="margin:6px 0 0">${v.tipo==='par'
-      ?`Medida por dois esforços fortes de livre: ${v.usados.map(descrEsforcoCSS).join(' e ')}.`
-      :`Estimada por um esforço só, ${descrEsforcoCSS(v.usados[0])}. Por isso é uma faixa: <b>${fmtPace(v.faixa[0])} a ${fmtPace(v.faixa[1])}</b>.`}</p>
+    <p class="small" style="margin:6px 0 0">Medida por dois esforços fortes de livre: ${v.usados.map(descrEsforcoCSS).join(' e ')}. D′ ${String(v.dl).replace('.',',')} m.</p>
     <table style="margin-top:8px"><tbody>${CSS_ZONAS.map(linhaZ).join('')}</tbody></table>
-    <div class="xs muted" style="margin-top:8px">${v.tipo==='par'?'Atualiza sozinha quando sai um tempo forte melhor.':'Para virar medida: um <b>400</b> e um <b>200 livre fortes</b> na mesma semana, lançados no treino.'} No treino, a série escrita com <b>CSS+3</b> mostra o ritmo-alvo de cada atleta.</div>`;
+    <div class="xs muted" style="margin-top:8px">Atualiza sozinha quando sai um par de tempos fortes melhor. Faixas de treino em segundos por 100 m sobre a CSS; não são limiar fisiológico medido. No treino, a série escrita com <b>CSS+3</b> mostra o ritmo-alvo de cada atleta.</div>`;
 }
 function cardCSSAtleta(){
   const u=S.u; if(!u||!(u.tipo==='aguas'||u.nivel==='Águas Abertas'))return'';
   const c=cssCache(u.id); if(!c)pedirCSS(u.id);
-  return acc('tr_css','Seu ritmo de referência (CSS)',c&&c.v?`${c.v.tipo==='uma'?'≈ ':''}${fmtPace(c.v.pace)} por 100m`:'velocidade crítica de nado',blocoCSS(u.id,true));
+  return acc('tr_css','Seu ritmo de referência (CSS)',c&&c.v?`${fmtPace(c.v.pace)} por 100m`:'velocidade crítica de nado',blocoCSS(u.id,true));
 }
 /* Zonas por %PB (velocidade relativa ao seu melhor tempo — é o que o app mede).
    Aproxima as zonas aeróbias A1/A2/A3 (base→ritmo→potência) e o ritmo de prova.
@@ -5418,7 +5433,7 @@ function linhaSerie(t,i,at,blocoSolto,tituloBloco){
       const c=cssCache(at.id);
       if(!c){ pedirCSS(at.id); alvo=`<span class="chip">CSS${off} · calculando…</span>`; }
       else if(!c.v)alvo=`<span class="chip" title="sem tempo de livre forte para calcular a CSS deste atleta">CSS${off} · sem CSS ainda</span>`;
-      else{ const pc=c.v.pace+i.css*1000, ap=c.v.tipo==='uma'?'≈ ':'';
+      else{ const pc=c.v.pace+i.css*1000, ap='';
         alvo=i.porTempo
           ?`<span class="chip best" title="CSS ${fmtPace(c.v.pace)}${off} por 100m">alvo ${ap}${fmtPace(pc)}/100m · ≈ ${fmtMetros(Math.round(i.minutos*60000/pc*100/25)*25)} em ${i.minutos}'</span>`
           :`<span class="chip best" title="CSS ${fmtPace(c.v.pace)}${off} por 100m">alvo ${ap}${fmtPace(pc)}/100m${i.dist!==100?` · ${i.dist}m em ${ap}${fmtPace(pc*i.dist/100)}`:''}</span>`; }
@@ -7568,13 +7583,17 @@ teste('águas abertas','relógio e ritmo digitado no mesmo dia são um nado só'
 teste('águas abertas','GPS perdido fica fora da conta',a=>{
   const pro=_atleta({garmin:[_aaDia(3,9000,30),_aaDia(4,1500,30)]});
   a.eq(aaNados(pro).length,2,'continua listado'); a.eq(aaBons(pro,120).length,1,'e não entra no cálculo');});
-teste('águas abertas','ritmo crítico: conta, piscina e esforço implausível',a=>{
-  const pro=_atleta({pbs:{'200 livre SC25':160000,'400 livre SC25':340000}});
-  a.eq(aaCritico(pro,[]).ritmo,90000,'(400−200)/(5:40−2:40) = 1:30/100'); a.eq(aaCritico(pro,[]).fonte,'marcas','e diz que veio das marcas');
-  const t=(d,ms,pis)=>({data:_dAtras(5),pis,dist:d,estilo:'livre',tags:[],tempo:ms});
-  a.eq(aaCritico(pro,[t(200,150000,'SC25'),t(400,320000,'SC25')]).ritmo,85000,'treino recente vence as marcas');
-  a.eq(aaCritico(pro,[t(200,150000,'SC25'),t(400,320000,'LC50')]).fonte,'marcas','piscinas diferentes não se combinam');
-  a.eq(aaCritico({pbs:{'200 livre SC25':160000,'400 livre SC25':310000}},[]),null,'400 mais rápido que dois 200 é recusado');});
+teste('águas abertas','ritmo crítico do relatório é a mesma CSS dos treinos',a=>{
+  const bk=[S._css,S.u,S.laudoAtleta];
+  try{
+    S.u={id:'A1',nome:'T'}; S.laudoAtleta=null;
+    const v=cssDeMarcas([{dist:200,tempo:150000,pis:'SC25',data:'2026-12-10',fonte:'tiro'},{dist:400,tempo:320000,pis:'SC25',data:'2026-12-12',fonte:'tiro'}]);
+    S._css={A1:{v,em:Date.now()}};
+    a.eq(aaCritico({},[]).ritmo,85000,'lê o par do cartão (320−150)/2 = 1:25');
+    a.eq(aaCritico({},[]).d1,200,'e diz quais distâncias');
+    S._css={A1:{v:null,em:Date.now()}};
+    a.eq(aaCritico({pbs:{'200 livre SC25':160000,'400 livre SC25':340000}},[]),null,'sem par válido, sem ritmo crítico, mesmo com PBs');
+  } finally { [S._css,S.u,S.laudoAtleta]=bk; }});
 teste('águas abertas','sem parede são 4 impulsões por 100 m, não 3',a=>{
   const x=aaSemParede({pbs:{'400 livre SC25':280000,'400 livre LC50':286000}});
   a.eq(x.delta,1500,'Δ por 100 m'); a.eq(x.ritmo,73000,'70,0 + 2×1,5');
@@ -11503,25 +11522,26 @@ teste('águas abertas','CSS+3 na série vira deslocamento por atleta',a=>{
   a.eq(dup.length,2,'o + entre séries continua separando');
   a.eq(dup[0].css,2,'e o + do CSS não separa');
 });
-teste('águas abertas','CSS medida com 400 e 200 fortes',a=>{
-  const r=cssDeMarcas([{dist:400,tempo:360000,pis:'SC25',fonte:'tiro'},{dist:200,tempo:170000,pis:'SC25',fonte:'tiro'}]);
-  a.eq(r.tipo,'par','dois esforços = medida');
-  a.eq(r.pace,95000,'(360−170)/2 = 1:35 por 100m');
-  a.ok(r.dl>0&&r.dl<40,'D\' plausível');
+teste('auditoria P0','T14 · CSS de 200 em 140 s e 400 em 300 s: 80 s/100 m, 1,25 m/s, D′ 25 m',a=>{
+  const r=calcularCssPar(200,140000,400,300000);
+  a.quase(r.valor.msPor100,80000,0.001,'80 s por 100 m'); a.quase(r.valor.mPorS,1.25,1e-9,'1,25 m/s'); a.quase(r.valor.dPrimeM,25,1e-9,'D′ 25 m');
+  const c=cssDeMarcas([{dist:200,tempo:140000,pis:'SC25',data:'2026-12-10'},{dist:400,tempo:300000,pis:'SC25',data:'2026-12-12'}]);
+  a.eq(c.pace,80000,'o cartão e os alvos usam o mesmo par');
+  a.eq((c.pace+3000)*2,166000,'CSS+3 em 200 m = 2min46s');
+  a.eq(calcularCssPar(200,160000,400,300000).motivo,'revisar_protocolo','D′ negativo pede revisão');
 });
-teste('águas abertas','CSS com um esforço só sai em faixa',a=>{
-  const r=cssDeMarcas([{dist:400,tempo:360000,pis:'SC25',fonte:'prova'}]);
-  a.eq(r.tipo,'uma','estimada');
-  a.ok(r.faixa[0]<r.pace&&r.pace<r.faixa[1],'faixa em volta do valor');
-  a.ok(r.pace>90000,'mais lenta que o ritmo médio do 400');
+teste('auditoria P0','T15 · um esforço só, piscinas diferentes ou blocos distantes: sem CSS automática',a=>{
+  a.eq(cssDeMarcas([{dist:200,tempo:140000,pis:'SC25',data:'2026-12-10'}]),null,'uma tomada não basta');
+  a.eq(cssDeMarcas([{dist:200,tempo:140000,pis:'SC25',data:'2026-12-10'},{dist:400,tempo:300000,pis:'LC50',data:'2026-12-11'}]),null,'piscinas diferentes');
+  a.eq(cssDeMarcas([{dist:200,tempo:140000,pis:'SC25',data:'2026-10-01'},{dist:400,tempo:300000,pis:'SC25',data:'2026-12-11'}]),null,'mais de 14 dias entre eles');
+  a.eq(cssDeMarcas([{dist:200,tempo:140000,pis:'SC25',data:null},{dist:400,tempo:300000,pis:'SC25',data:null}]),null,'PB sem data não forma par');
+  a.eq(cssDeMarcas([{dist:400,tempo:540000,pis:'SC25',data:'2026-12-10'},{dist:200,tempo:170000,pis:'SC25',data:'2026-12-10'}]),null,'400 nadado solto não vira CSS');
 });
-teste('águas abertas','par incoerente não vira CSS e piscinas não se misturam',a=>{
-  /* 400 nadado solto: a CSS sairia lentíssima — cai para estimativa de um esforço */
-  const r=cssDeMarcas([{dist:400,tempo:540000,pis:'SC25'},{dist:200,tempo:170000,pis:'SC25'}]);
-  a.eq(r.tipo,'uma','o par é recusado');
-  const m=cssDeMarcas([{dist:400,tempo:360000,pis:'SC25'},{dist:200,tempo:176000,pis:'LC50'}]);
-  a.eq(m.tipo,'uma','400 de 25m com 200 de 50m não forma par');
-  a.eq(cssDeMarcas([]),null,'sem dado, sem CSS');
+teste('auditoria P0','T16 · cada deslocamento numa faixa só, e 35 min sem metros fica sem metragem',a=>{
+  a.eq(zonaCSS(-2),'Em torno da CSS','−2 abre a faixa da CSS'); a.eq(zonaCSS(-2.01),'Acima do limiar','abaixo de −2');
+  a.eq(zonaCSS(3),'Ritmo de prova longa','+3'); a.eq(zonaCSS(8),'Aeróbio','+8'); a.eq(zonaCSS(15),'Recuperação','+15');
+  const it=interpretar('Principal\n1x 35\' livre',{aa:true})[0].itens[0];
+  a.eq(it.minutos*60000,2100000,'35 min = 2.100.000 ms'); a.eq(metrosDoRegistro({}).length,0,'sem metros anotados, metragem ausente');
 });
 teste('águas abertas','treino de piscina é lido como sempre: nada de águas abertas liga sem a marcação',a=>{
   const txt='Aquecimento\n10\' solto\n400 livre contínuo\n\nPrincipal\n8x100 livre CSS+3 sighting\n1x35\'\n4x50 forte + 200 solto';

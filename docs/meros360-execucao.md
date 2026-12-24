@@ -33,5 +33,12 @@ Este registro é atualizado a cada etapa: o que mudou, testes, limitações e pr
   - Testes T03, T04 e T05.
   - Efeito visível: tomadas sem PB na mesma piscina deixam de ter % e zona.
 
+- Item 6 (CSS):
+  - Só sai de **par** de esforços fortes de livre, mesma piscina, com data e até 14 dias entre eles (`calcularCssPar`, `cssDeMarcas`).
+  - Acabou a estimativa de um esforço com D′ fixo de 20 m. PB sem data não forma par. D′ negativo devolve "revisar protocolo".
+  - O ritmo crítico do relatório de águas abertas (`aaCritico`) lê o mesmo resultado do cartão e dos alvos (`cssCache`).
+  - Faixas com corte fechado à esquerda (`zonaCSS`). "Limiar (CSS)" virou "Em torno da CSS".
+  - Testes T14, T15, T16. Os 4 testes da regra antiga foram substituídos.
+
 ### Próximo
-Itens 3 (sessões e duplicatas), 5 (carga), 6 (CSS) e 7 (águas abertas), depois o PR do P0.
+Itens 3 (sessões e duplicatas), 5 (carga) e 7 (águas abertas), depois o PR do P0.

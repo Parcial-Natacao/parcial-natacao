@@ -88,20 +88,15 @@ const aaBons=(pro,dias,min)=>aaNados(pro).filter(n=>!n.suspeito&&n.dist>=(min||0
    Tiros de treino dos últimos 90 dias primeiro; sem eles, as marcas — que não
    têm data, e a tela diz isso. As duas distâncias na MESMA piscina. */
 function aaCritico(pro,esf){
-  /* ⚠️ UMA CONTA SÓ. A CSS dos treinos (cssDeMarcas, no index.html) e este
-     ritmo crítico eram duas implementações da mesma ideia e podiam mostrar
-     números diferentes em telas vizinhas. Agora este usa aquela, exigindo o
-     PAR de distâncias — sem par não há comparação piscina × aberto. */
-  const par=l=>{const c=cssDeMarcas(l); return c&&c.tipo==='par'?c:null;};
-  const fora=['pernada','braçada','técnica'];
-  const tr=(esf||[]).filter(e=>e&&!e.broken&&e.estilo==='livre'&&!(e.tags||[]).some(t=>fora.includes(t))
-    &&aaDias(e.data)>=0&&aaDias(e.data)<90).map(e=>({dist:e.dist,tempo:e.tempo,pis:e.pis,data:e.data}));
-  let c=par(tr),fonte='treino';
-  if(!c){ fonte='marcas';
-    c=par(Object.entries((pro&&pro.pbs)||{}).map(([k,v])=>{const[d,e,p]=k.split(' ');return e==='livre'?{dist:+d,tempo:v,pis:p||'SC25'}:null;}).filter(Boolean)); }
-  if(!c)return null;
-  const[a,b]=c.usados;
-  return{ritmo:c.pace,pis:c.pis,d1:a.dist,d2:b.dist,t400:b.tempo,fonte,data:fonte==='treino'?(a.data>b.data?a.data:b.data):null};
+  /* ⚠️ UMA CSS SÓ (auditoria P0, item 6): o relatório lê o MESMO resultado do
+     cartão dos treinos e dos alvos (cssCache), em vez de escolher outro par
+     com outra janela. Enquanto o cálculo não chega, pede e volta sem valor. */
+  const id=(typeof _alvoId==='function')?_alvoId():null, c=id?cssCache(id):null;
+  if(!c){ if(id)pedirCSS(id); return null; }
+  const v=c.v; if(!v||v.tipo!=='par')return null;
+  const[a,b]=v.usados;
+  return{ritmo:v.pace,pis:v.pis,d1:a.dist,d2:b.dist,t400:b.tempo,
+    fonte:(a.fonte==='prova'&&b.fonte==='prova')?'provas':'treino',data:a.data>b.data?a.data:b.data};
 }
 /* ── RITMO SEM PAREDE ───────────────────────────────────────────────────────
    Nadando contínuo, a cada 100 m há 4 impulsões na piscina de 25 e 2 na de 50.
@@ -346,8 +341,8 @@ function aaCardRitmo(pro){
 }
 function aaCardPerda(pro){
   const x=aaPerda(pro,ESF),c=x.c,sp=aaSemParede(pro);
-  let h=c?`<div class="small">Ritmo crítico (CSS) na piscina de ${c.pis==='LC50'?50:25} m: <b>${aaRitmo(c.ritmo)}</b><span class="xs muted" style="display:block">${c.fonte==='treino'?`dos seus ${c.d1} e ${c.d2} livre de treino, até ${brData(c.data)}`:`das suas marcas de ${c.d1} e ${c.d2} livre, que podem ser antigas`}</span></div>`
-    :`<div class="small">Falta o ritmo crítico: nade um <b>200 e um 400 livre fortes</b>, na mesma piscina, e lance os tempos no treino.</div>`;
+  let h=c?`<div class="small">Ritmo crítico (CSS) na piscina de ${c.pis==='LC50'?50:25} m: <b>${aaRitmo(c.ritmo)}</b><span class="xs muted" style="display:block">dos seus ${c.d1} e ${c.d2} livre fortes (${c.fonte}), até ${brData(c.data)}</span></div>`
+      :`<div class="small">Falta a CSS: nade um <b>200 e um 400 livre fortes</b>, na mesma piscina e na mesma quinzena, e lance os tempos no treino.</div>`;
   if(x.pct!=null){
     h+=`<div class="small" style="margin-top:10px">Ritmo no aberto (mediana dos últimos ${Math.min(x.n,5)} nados): <b>${aaRitmo(x.ritmo)}</b></div>
       <div class="t" style="font-size:24px;margin:8px 0 2px">${x.pct>=0?'+':''}${aaNum(x.pct)}%</div>
