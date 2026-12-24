@@ -3318,6 +3318,8 @@ const MARCA_NADO={mao:'inf',relogio:'rel'};
    registro do dia (`concil`), vai junto com a Saúde e sobrevive à sincronia;
    pode ser reaberta. Reimportar a mesma atividade não cria sessão nova. */
 function concilDoDia(rec){ const c=rec&&rec.concil; return(c&&(c.v==='mesma'||c.v==='diferentes'))?c.v:null; }
+/* para o módulo de águas abertas: a resposta que vale para UMA atividade */
+function concilDaAtividade(rec,k){ const c=rec&&rec.concil; if(c&&c.porK&&c.porK[k])return c.porK[k]; return concilDoDia(rec); }
 function nadosDoRelogio(rec){
   const vis=new Set(), out=[];
   for(const x0 of ((rec&&rec.ativs)||[])){
@@ -3349,13 +3351,28 @@ function conciliacaoDoDia(data,rec){
   const auto=x=>{ const i=min(x.ini), hs=doDia.filter(t=>ehAA(t)===aberto(x)).map(t=>min(t.hora)).filter(h=>h!=null);
     if(i==null||!hs.length)return null;
     const d=Math.min(...hs.map(h=>Math.abs(h-i))); return d<=60?'mesma':(d>120?'diferentes':null); };
-  const autoDif=v?[]:cand.filter(x=>auto(x)==='diferentes'), autoMesma=v?[]:cand.filter(x=>auto(x)==='mesma');
-  const resto=cand.filter(x=>!autoDif.includes(x)&&!autoMesma.includes(x));
-  const base=esc_+soma(outros)+soma(autoDif), ks=resto.map(x=>x.k), auto_=autoDif.length||autoMesma.length;
-  if(!resto.length)return{status:auto_?'auto':'ok',m:base,rel,cand:autoMesma.map(x=>x.k),autoDif:autoDif.map(x=>x.k)};
-  if(v==='mesma')return{status:'mesma',m:base,rel,cand:ks};
-  if(v==='diferentes')return{status:'diferentes',m:base+soma(resto),rel,cand:ks};
-  return{status:'conflito',m:base,alt:base+soma(resto),rel,cand:ks,parcial:true};
+  /* ⚠️ POR ATIVIDADE, NÃO PELO DIA INTEIRO (P2.4, A10). A resposta vale para
+     o nado do relógio que o atleta indicou (`concil.porK`). A resposta do dia
+     inteiro só vale sozinha com UM candidato, ou quando é "diferentes" (somar
+     todos não é ambíguo). Dois nados que o horário diria serem "a mesma
+     sessão" ao mesmo tempo continuam em conflito: o app não escolhe qual. */
+  const porK=(rec&&rec.concil&&rec.concil.porK)||{}, dec={};
+  const autoM=cand.filter(x=>auto(x)==='mesma');
+  for(const x of cand){
+    if(porK[x.k]==='mesma'||porK[x.k]==='diferentes')dec[x.k]={v:porK[x.k],por:'atleta'};
+    else if(v==='diferentes')dec[x.k]={v:'diferentes',por:'atleta-dia'};
+    else if(v==='mesma'&&cand.length===1)dec[x.k]={v:'mesma',por:'atleta-dia'};
+    else if(v)dec[x.k]=null;
+    else { const a=auto(x); dec[x.k]=(a==='mesma'&&autoM.length>1)?null:(a?{v:a,por:'horario'}:null); }
+  }
+  const mesma=cand.filter(x=>dec[x.k]&&dec[x.k].v==='mesma'), dif=cand.filter(x=>dec[x.k]&&dec[x.k].v==='diferentes'), resto=cand.filter(x=>!dec[x.k]);
+  const base=esc_+soma(outros)+soma(dif), pula=[...mesma,...resto].map(x=>x.k), pend=resto.map(x=>x.k);
+  const porAtleta=cand.some(x=>dec[x.k]&&dec[x.k].por!=='horario'), soHorario=cand.every(x=>!dec[x.k]||dec[x.k].por==='horario');
+  const comum={rel,cand:pend,pula,dec,decididos:cand.filter(x=>dec[x.k]).map(x=>x.k)};
+  if(resto.length)return{...comum,status:'conflito',m:base,alt:base+soma(resto),parcial:true};
+  if(soHorario)return{...comum,status:'auto',m:base,autoDif:dif.map(x=>x.k)};
+  const st=!mesma.length?'diferentes':(!dif.length?'mesma':'misto');
+  return{...comum,status:porAtleta?st:'auto',m:base};
 }
 function metragemDoDia(data,rec){
   const r=(rec!==undefined)?rec:((S.pro&&S.pro.garmin)||[]).find(x=>x&&x.data===data);
@@ -11712,9 +11729,12 @@ teste('auditoria P0','T17 · 3 km de manhã e 2 km à tarde, e o primeiro reimpo
     AATREINOS=[{data:d,dist:3000,maior:3000,min:61,ritmo:122000,roupa:null}];
     a.ok(aaNados(pro).some(n=>n.fonte==='treino'&&n.conferir),'sem resposta: guardado e a conferir');
     a.eq(aaBons(pro,120).filter(n=>n.data===d).length,2,'sem somar de novo nas contas');
+    /* dois nados do relógio no dia: "mesma" para o dia inteiro é ambíguo (P2.4, A10) */
     pro.garmin[0].concil={v:'mesma',em:1};
+    a.ok(aaNados(pro).some(n=>n.fonte==='treino'&&n.conferir),'"mesma" do dia com dois nados: continua a conferir');
+    pro.garmin[0].concil={porK:{m1:'mesma'},em:1};
     const ns2=aaNados(pro).filter(n=>n.data===d);
-    a.eq(ns2.length,2,'"mesma": o escrito vira complemento'); a.ok(ns2.some(n=>n.complemento==='treino'),'registrado como complemento');
+    a.eq(ns2.length,2,'"mesma" para o nado da manhã: o escrito vira complemento'); a.ok(ns2.some(n=>n.complemento==='treino'),'registrado como complemento');
   } finally { AATREINOS=bk; }
 });
 /* ── REVISÃO DO P0 (24/12/2026): conciliação de sessões, privacidade, CSS ── */
@@ -11891,6 +11911,82 @@ teste('relatório','com a nota suspensa, o cartão de evidência ainda deixa tro
     const m=motorPerformance(pro,cp,[],[]); h=cardProntidaoComp(pro,m,cp);
     a.ok(/evidência para 100m peito/.test(h),'o cartão segue a escolha'); a.eq(m.provaRef&&m.provaRef.d,100,'e o resto do relatório também');
   } finally { [S.provaPC,ESF]=bk; }
+});
+/* ── P2.4 · PR 6 — EXPORTAÇÕES E TRAVAS (T88, T90) ────────────────────────── */
+teste('P2.4 · exportação','T90 · travas de exibição desligadas por padrão e nenhum caminho alternativo expõe previsão',async a=>{
+  /* o padrão do código, antes de qualquer teste mexer */
+  a.ok(/projecaoNumerica:false/.test(String(document.documentElement.innerHTML).slice(0,4e6))||POLITICA_REL.projecaoNumerica===false,'projeção numérica desligada');
+  a.eq(POLITICA_REL.notaPreparacao,false,'nota de preparação desligada');
+  const bkE=enviar; let txt='';
+  try{
+    const pro=_atleta({pbs:{'50 peito SC25':30000},alvos:['50 peito'],resultados:[{chave:'r',data:_dAtras(9),dist:50,estilo:'peito',piscina:'SC25',tempo:30500}],
+      prevReg:[{k:'z',modelo:'calibrado-v1',status:'emitida',valorMs:29876,fator:0.99},{k:'y',modelo:'legado-v1',status:'emitida',valorMs:29765}],
+      aa:{mod:'aguas',dist:5000,roupa:'pele'}});
+    const cp=[1,3].map(k=>({data:_dAtras(k),pis:'SC25',pisDecl:'SC25',dist:50,estilo:'peito',tags:[],tempo:30600,pct:98}));
+    const m=motorPerformance(pro,cp,[],[]);
+    const proib=/29[.:,]?876|29[.:,]?765|calibrado|legado-v1|prevReg|Tempo provável|Projeção:/;
+    const saidas={quadro:paginaResumo(pro,m,cp),kpis:cardKPIs(pro,m,[]),pred:cardPredicao(pro,cp,m.estado),marcas:JSON.stringify(projecoesMarcas(pro)),
+      snapshot:JSON.stringify(montarSnapshotTecnico()),ia:JSON.stringify(dadosParaLaudo(m)),aa:textoRelatorioAA(pro)};
+    enviar=t=>{txt=t;}; ESF=[]; await compartilharRelatorio(); saidas.enviar=txt;
+    for(const [nome,h] of Object.entries(saidas))a.ok(!proib.test(h||''),'sem previsão em '+nome);
+    S.u={...S.u,email:'atleta@exemplo.com'}; a.eq(cardPainelPrevisoes(),'','painel interno só para o administrador');
+  } finally { enviar=bkE; ESF=null; }
+});
+/* ── P2.4 · PR 5 — REVISÃO METODOLÓGICA (T82–T87) ───────────────────────── */
+teste('P2.4 · métodos','T82 · veto do extrato: com cobertura insuficiente não conclui, e o texto não diagnostica',a=>{
+  const s=sinaisDoMes({acwr:{acwr:1.8},deltaCarga:40,hrv:{},sono:{}});
+  a.eq(leituraDoMes({cobertura:0.2,comparavel:true,acwr:{acwr:1.8}},s).nivel,'recusa','cobertura baixa: recusa');
+  const v=leituraDoMes({cobertura:1,comparavel:true,acwr:{acwr:1.8}},s);
+  a.eq(v.nivel,'atencao','completo: veto mantido (decisão do Bruno)'); a.ok(!/overtraining|lesão|risco de|contraindica/i.test(v.txt),'sem diagnóstico, risco ou contraindicação');
+});
+teste('P2.4 · métodos','T83 · dois nados do relógio para um treino: sem fusão automática; resposta por atividade; RPE não soma em dobro',a=>{
+  _atleta(); const d=_dAtras(1);
+  S.tridx=[{id:'w',data:d,hora:'06:00',piscina:'SC25',para:['A1']}]; VOLDIA={[d]:3000}; SESSOES=[{data:d,load:300,dur:60}];
+  const at=(k,ini)=>({..._nadoRel(k,'lap_swimming',1500,30,{rpe:6}),ini});
+  const g=_revDia(1,[at('a','06:10'),at('b','06:40')]); S.pro.garmin=[g];
+  let c=conciliacaoDoDia(d,g); a.eq(c.status,'conflito','dois candidatos dentro de 1 h: conflito, o app não escolhe');
+  a.eq(loadDiario(7)[1],300,'carga provisória sem os nados do relógio');
+  g.concil={v:'mesma',em:1}; a.eq(conciliacaoDoDia(d,g).status,'conflito','"mesma" para o dia inteiro com dois nados continua ambíguo');
+  g.concil={porK:{a:'mesma',b:'diferentes'},em:1}; c=conciliacaoDoDia(d,g);
+  a.eq(c.status,'misto','resposta por atividade'); a.eq(c.m,4500,'treino + o nado diferente'); a.eq(loadDiario(7)[1],300+180,'carga: treino + só o nado diferente');
+  g.ativs.push({...g.ativs[1]}); a.eq(conciliacaoDoDia(d,g).m,4500,'reimportação não duplica');
+  g.concil={v:'diferentes',em:1}; a.eq(conciliacaoDoDia(d,g).m,6000,'"diferentes" para o dia soma todos (sem ambiguidade)');
+});
+teste('P2.4 · métodos','T84 · calibração: 0 a 2 pares abstém; 3 pares fica experimental, com n, dispersão e exclusões no painel',async a=>{
+  for(const n of [0,1,2])a.eq(calibrarTempoIndividual(60000,[...Array(n)].map(()=>({baseMs:60000,realMs:59400}))).motivo,'historico_insuficiente',n+' par(es)');
+  const X=_p22(); X.ctx.testes=[{id:'t1',data:'2027-01-05',dist:50,estilo:'peito',pis:'SC25',tempo:31000,saida:'parede',conhecidoEm:Date.parse('2027-01-05T12:00:00-03:00')}];
+  await executarPrevisoes(X.L-864e5+60000,X.ctx);
+  const r=X.pro.prevReg.find(x=>x.modelo==='calibrado-v1'); a.ok(r.status==='abstencao'&&r.exclusoes!==undefined,'abstenção guarda as exclusões');
+  a.ok(/calibração interna \(experimental\)/.test(cardPainelPrevisoes.toString()),'o painel mostra a calibração como experimental');
+  a.eq(POLITICA_REL.projecaoNumerica,false,'nada disso aparece ao público');
+});
+teste('P2.4 · métodos','T85 · comparação no conjunto comum, com desempenho próprio e cobertura, sem vencedor',a=>{
+  const av=[], reg=[];
+  const mk=(op,modelo,P,R)=>{ av.push({elegivel:true,modelo,d:50,e:'peito',pis:'SC25',fase:'unica',horizonte:'24h',oport:op,erro:P-R,abs:Math.abs(P-R),pct:100*(P-R)/R});
+    reg.push({modelo,d:50,e:'peito',pis:'SC25',fase:'unica',horizonte:'24h',status:'emitida'}); };
+  mk('o1','ultima',30000,30200); mk('o1','base',30500,30200);
+  mk('o2','ultima',30100,30000); mk('o2','base',29900,30000);
+  mk('o3','ultima',30000,29000);                                   /* só um modelo nesta */
+  reg.push({modelo:'base',d:50,e:'peito',pis:'SC25',fase:'unica',horizonte:'24h',status:'abstencao'});
+  const cc=comparacaoConjuntoComum(av,reg)[0];
+  a.eq(cc.nComum,2,'duas oportunidades em comum'); const u=cc.linhas.find(l=>l.modelo==='ultima'), b=cc.linhas.find(l=>l.modelo==='base');
+  a.eq(u.comum.n,2,'conjunto comum'); a.eq(u.proprio.n,3,'e todos os casos próprios'); a.eq(b.abstencoes,1,'cobertura: abstenções'); a.eq(u.comum.mae,150,'erro abs. comum da última: 0,15 s');
+  a.ok(!/vencedor:|melhor modelo/i.test(cardPainelPrevisoes.toString().replace('Nenhum modelo é declarado vencedor','')),'sem declarar vencedor');
+});
+teste('P2.4 · métodos','T86 · avaliação cronológica sem vazamento e versões de método isoladas',a=>{
+  const d=dadosFicticiosP23(); const A=ensaioCronologico(d,'FICT'), B=ensaioCronologico(d.slice().reverse(),'FICT');
+  a.eq(JSON.stringify(A.linhas),JSON.stringify(B.linhas),'ordem de entrada não muda o resultado');
+  const reg=[{k:'1',modelo:'base-teste-v2',status:'emitida',atleta:'A1',d:50,e:'peito',pis:'SC25',fase:'unica',horizonte:'24h',evento:'c1',largadaMs:Date.parse('2026-06-01'),valorMs:30000}];
+  a.eq(paresCalibracao(reg,[{k:'1',elegivel:true,R:30000,conhecidoEm:1}],{atleta:'A1',d:50,e:'peito',pis:'SC25',fase:'unica',horizonte:'24h',evento:'cX'},Date.parse('2026-12-01')).pares.length,0,'base de outra versão do método não entra nos pares');
+});
+teste('P2.4 · métodos','T87 · regressão T06 e T13: teste de 60 s fica 60 s, sem créditos; previsões congeladas por horizonte',async a=>{
+  const corte=Date.parse('2027-01-06T10:00:00-03:00');
+  const b=baseDeTeste([{id:'x',data:'2027-01-05',dist:100,estilo:'peito',pis:'SC25',tempo:60000,saida:'parede',conhecidoEm:corte-3600e3}],{d:100,e:'peito',pis:'SC25'},corte);
+  a.eq(b.baseMs,60000,'60.000 ms continua 60.000 ms: sem saída, polimento ou recuperação');
+  const X=_p22(); await executarPrevisoes(X.L-864e5+60000,X.ctx); const n=X.pro.prevReg.length;
+  X.pro.resultados.push({chave:'nova',data:'2027-01-09',dist:50,estilo:'peito',piscina:'SC25',tempo:29000,conhecidoEm:X.L-3600e3});
+  await executarPrevisoes(X.L-864e5+120000,X.ctx); a.eq(X.pro.prevReg.length,n,'resultado novo não reescreve nem cria previsão no mesmo horizonte');
+  a.ok(X.pro.prevReg.filter(r=>r.modelo==='legado-v1').every(r=>r.legado===true||r.status!=='emitida'),'legado rotulado');
 });
 /* ── P2.5 · ASSINATURA DE SPRINT E ESPECIFICIDADE (P25-01 a P25-20) ──────── */
 const _rep=(t,z,extra)=>({data:_dAtras(2),tid:'s1',dist:50,estilo:'peito',pis:'SC25',pisDecl:'SC25',zona:z,saida:'parede',tempo:t,tags:[],...(extra||{})});
@@ -20501,11 +20597,20 @@ function detalhesDoDia(ds,opt){
     parecidas.push(`<b>${esc(sk.tipo||'sessão')}</b> (${Math.round(sk.dur)} min, à mão) e <b>${esc(rotuloAtividade(x.tipo))}</b> (${Math.round(x.min)} min, do relógio)`);
   }
   /* conciliação treino escrito × nado do relógio (revisão do P0, ponto A) */
-  const cc=(comTreino&&rec)?conciliacaoDoDia(ds,rec):null, nRel=(cc&&cc.cand)?nadosDoRelogio(rec).filter(x=>cc.cand.includes(x.k)):[];
+  const cc=(comTreino&&rec)?conciliacaoDoDia(ds,rec):null;
+  const nPend=cc?nadosDoRelogio(rec).filter(x=>cc.cand.includes(x.k)):[], nDec=cc?nadosDoRelogio(rec).filter(x=>(cc.decididos||[]).includes(x.k)&&cc.dec[x.k].por!=='horario'):[];
+  const nRel=nPend.length?nPend:nDec;
   const pergunta=(comTreino&&nRel.length)?(()=>{
     const v=concilDoDia(rec), km=m=>String(nadoKm(Math.round(m/100))).replace('.',',')+' km';
-    const relTxt=nRel.map(x=>`${km(x.dist)}${x.min?' em '+Math.round(x.min)+' min':''}${x.ini?' às '+x.ini:''}`).join(' e ');
-    if(v)return`<div class="note" style="margin-top:10px"><div class="xs">Você marcou o nado do relógio (${relTxt}) como <b>${v==='mesma'?'a mesma sessão do treino escrito':'outra sessão, somada ao treino'}</b>.
+    const desc=x=>`${km(x.dist)}${x.min?' em '+Math.round(x.min)+' min':''}${x.ini?' às '+x.ini:''}`;
+    const relTxt=nRel.map(desc).join(' e ');
+    /* vários nados do relógio pendentes: a resposta é por atividade */
+    if(nPend.length>1||(nPend.length&&nDec.some(x=>cc.dec[x.k].por==='atleta')))return`<div class="note warn" style="margin-top:10px"><div class="xs"><b>A conferir:</b> há treino escrito neste dia e ${nPend.length} nados do relógio sem resposta. Responda por nado; até lá o total do dia é <b>parcial</b>.
+      ${nPend.map(x=>`<div class="row" style="gap:6px;margin-top:6px;align-items:center"><span class="grow">${desc(x)}</span>
+        <button class="sm noprint" onclick="resolverSessaoDia('${ds}','mesma','${esc(String(x.k))}')">é o treino</button>
+        <button class="sm ghost noprint" onclick="resolverSessaoDia('${ds}','diferentes','${esc(String(x.k))}')">outra sessão</button></div>`).join('')}
+      ${nDec.map(x=>`<div class="row" style="gap:6px;margin-top:4px"><span class="grow">${desc(x)}: ${cc.dec[x.k].v==='mesma'?'é o treino':'outra sessão'}</span><button class="sm ghost noprint" onclick="resolverSessaoDia('${ds}',null,'${esc(String(x.k))}')">reabrir</button></div>`).join('')}</div></div>`;
+    if(v||nDec.length)return`<div class="note" style="margin-top:10px"><div class="xs">Você marcou o nado do relógio (${relTxt}) como <b>${v==='mesma'?'a mesma sessão do treino escrito':'outra sessão, somada ao treino'}</b>.
       <button class="sm ghost noprint" style="margin-left:6px" onclick="resolverSessaoDia('${ds}',null)">reabrir</button></div></div>`;
     return`<div class="note warn" style="margin-top:10px"><div class="xs"><b>A conferir:</b> há treino escrito neste dia e um nado do relógio (${relTxt}).
       O app não sabe se é a mesma sessão. Até você responder, o total do dia é <b>parcial</b>${cc&&cc.status==='conflito'?` (conta só o treino escrito; somando os dois seriam ${km(cc.alt)})`:''}.
@@ -20523,10 +20628,15 @@ function detalhesDoDia(ds,opt){
         return`<details class="exames-cons" id="dd-hist" ${detAberto('dd-hist')} ontoggle="lembraDetails(this)" style="margin-top:8px"><summary class="small">Histórico de peso e medições</summary>${h}</details>`;})()}</div>`
     : tabela+cards+aviso;
 }
-async function resolverSessaoDia(ds,v){
+async function resolverSessaoDia(ds,v,k){
   if(S.laudoAtleta||(S.pro&&S.pro._espelho))return;
   const rec=((S.pro&&S.pro.garmin)||[]).find(x=>x&&x.data===ds); if(!rec)return;
-  if(v==='mesma'||v==='diferentes')rec.concil={v,em:Date.now()}; else delete rec.concil;
+  if(k){ /* resposta por atividade (P2.4, A10) */
+    const c=rec.concil||{}, porK={...(c.porK||{})};
+    if(v==='mesma'||v==='diferentes')porK[k]=v; else delete porK[k];
+    rec.concil={...c,porK,em:Date.now()};
+  }
+  else if(v==='mesma'||v==='diferentes')rec.concil={v,em:Date.now()}; else delete rec.concil;
   if(await salvarSaude()===false)return;
   toast(v?'Resposta guardada':'Reaberto: o dia volta a ficar a conferir'); render();
 }
@@ -23364,7 +23474,7 @@ function cargaDasAtividades(g,idade){
      Nado do relógio em dia de treino escrito feito só soma quando o atleta
      disse que são sessões diferentes (revisão do P0, ponto A). */
   const cc=(g&&((VOLDIA||{})[g.data]||0)>0)?conciliacaoDoDia(g.data,g):null;
-  const pula=new Set((cc&&cc.status!=='diferentes')?(cc.cand||[]):[]);
+  const pula=new Set((cc&&cc.pula)||[]);
   const vistos=new Set();
   const a=((g&&g.ativs)||[]).filter(x0=>{ if(!x0)return false; const k=String(x0.k||''); if(k&&vistos.has(k))return false; vistos.add(k); return !pula.has(k); })
     .map(atividadeEfetiva).filter(x=>x&&!x.fora&&x.min&&!ativAdotada(x.k));
@@ -25292,7 +25402,7 @@ async function _executarPrevisoes(agoraMs,ctx){
       add({...base,k:prevChave(u.id,o,h.id,modelo),modelo,status:c.valorMs!=null?'emitida':'abstencao',valorMs:c.valorMs,motivo:c.motivo||null,
         low:null,high:null,legado:!!c.legado,criadoEm:agoraMs,entradas:{nResultados:rs.n,ultimaData:rs.ultimaData,nTiros:c.nTiros!=null?c.nTiros:null},
         ...(c.testeId?{testeId:c.testeId,testeData:c.testeData||null}:{}),...(c.fator!=null?{fator:c.fator,nPares:c.n,q1:c.q1,q3:c.q3,pares:c.pares,metodo:CALIB_VER}:{}),
-        ...(c.n!=null&&c.fator==null?{nPares:c.n}:{})});
+        ...(c.n!=null&&c.fator==null?{nPares:c.n}:{}),...(c.exclusoes?{exclusoes:c.exclusoes,periodo:c.periodo||null}:{})});
   }
   if(!novos.length)return 0;
   pro.prevReg.push(...novos);
@@ -25311,7 +25421,8 @@ function avaliarPrevisoes(pro,u){
   for(const r of dedupPrev((pro&&pro.prevReg)||[])){
     if(r.status!=='emitida')continue;
     const o=objs.find(x=>x.mc.id===r.evento&&x.pr.id===r.prova);
-    const a={k:r.k,modelo:r.modelo,horizonte:r.horizonte,d:r.d,e:r.e,pis:r.pis,P:r.valorMs,low:r.low,high:r.high,legado:r.legado};
+    const a={k:r.k,modelo:r.modelo,horizonte:r.horizonte,d:r.d,e:r.e,pis:r.pis,fase:r.fase,P:r.valorMs,low:r.low,high:r.high,legado:r.legado,
+      oport:[r.atleta,r.evento,r.prova,r.fase,r.agendaVer,r.horizonte].join('|')};
     if(!o){out.push({...a,elegivel:false,motivo:'objetivo removido'});continue;}
     if(o.pr.situacao&&PREV_SIT[o.pr.situacao]){out.push({...a,elegivel:false,motivo:PREV_SIT[o.pr.situacao]});continue;}
     if(!(o.pr.tempo>0)){out.push({...a,elegivel:false,motivo:'sem resultado'});continue;}
@@ -25338,6 +25449,28 @@ function coberturaFaixas(itens){
   const dentro=l.filter(x=>x.R>=x.low&&x.R<=x.high).length;
   return{n:l.length,cobertura:100*dentro/l.length,largura:mediaDe(l.map(x=>x.high-x.low)),abaixo:l.filter(x=>x.R<x.low).length,acima:l.filter(x=>x.R>x.high).length};
 }
+/* ⚠️ COMPARAÇÃO JUSTA (P2.4, A12): os modelos se comparam só nas oportunidades
+   em que TODOS foram avaliados (conjunto comum), por prova, piscina, fase e
+   horizonte; ao lado, o desempenho em todos os casos de cada um e a cobertura
+   (emitidas, abstenções, perdidas). Ninguém é declarado vencedor: com poucas
+   provas, a diferença não quer dizer nada. */
+function comparacaoConjuntoComum(avals,regs){
+  const grupos={};
+  for(const a of (avals||[]))if(a.elegivel){ const g=`${a.d} ${a.e} ${a.pis} · ${a.fase||'unica'} · ${a.horizonte}`; ((grupos[g]=grupos[g]||{av:[]}).av).push(a); }
+  const out=[];
+  for(const [g,{av}] of Object.entries(grupos)){
+    const modelos=[...new Set(av.map(a=>a.modelo))], porOp={};
+    for(const a of av)(porOp[a.oport]=porOp[a.oport]||{})[a.modelo]=a;
+    const comuns=Object.values(porOp).filter(o=>modelos.every(m=>o[m]));
+    const linhas=modelos.map(m=>{
+      const proprio=av.filter(a=>a.modelo===m), rg=(regs||[]).filter(r=>r.modelo===m&&`${r.d} ${r.e} ${r.pis} · ${r.fase||'unica'} · ${r.horizonte}`===g);
+      return{modelo:m,comum:metricasErro(comuns.map(o=>o[m])),proprio:metricasErro(proprio),
+        emitidas:rg.filter(r=>r.status==='emitida').length,abstencoes:rg.filter(r=>r.status==='abstencao').length};
+    });
+    out.push({grupo:g,nComum:comuns.length,linhas,perdidas:(regs||[]).filter(r=>r.status==='perdido'&&`${r.d} ${r.e} ${r.pis} · ${r.fase||'unica'} · ${r.horizonte}`===g).length});
+  }
+  return out;
+}
 /* painel interno: só o administrador vê (as previsões continuam fora da tela) */
 function cardPainelPrevisoes(){
   if(!(typeof ehDev==='function'&&ehDev())||S.laudoAtleta)return'';
@@ -25355,6 +25488,13 @@ function cardPainelPrevisoes(){
     ${Object.keys(grupos).length?`<table style="margin-top:8px;width:100%"><thead><tr><th>prova · horizonte · modelo</th><th class="n">n</th><th class="n">viés</th><th class="n">erro abs. médio</th><th class="n">mediana abs.</th><th class="n">p90</th><th class="n">% abs.</th></tr></thead><tbody>
       ${Object.entries(grupos).map(([g,l])=>{const m=metricasErro(l); return`<tr><td class="small">${esc(g)}</td><td class="n">${m.n}</td><td class="n">${s(m.vies)}</td><td class="n">${s(m.mae).replace('+','')}</td><td class="n">${s(m.medAbs).replace('+','')}</td><td class="n">${m.p90!=null?s(m.p90).replace('+',''):'—'}</td><td class="n">${m.mape.toFixed(2).replace('.',',')}%</td></tr>`;}).join('')}</tbody></table>`
       :'<div class="xs muted" style="margin-top:6px">Nenhuma previsão avaliável ainda: sem número para mostrar.</div>'}
+    ${(()=>{const cc=comparacaoConjuntoComum(av,reg); if(!cc.length)return'';
+      return`<div class="eyebrow" style="margin-top:10px">conjunto comum (todos os modelos avaliados nas mesmas provas)</div>`+cc.map(g=>`<div class="small" style="margin-top:6px"><b>${esc(g.grupo)}</b> · ${g.nComum} oportunidade(s) em comum${g.perdidas?` · ${g.perdidas} perdida(s)`:''}</div>
+        <table style="width:100%"><thead><tr><th>modelo</th><th class="n">n comum</th><th class="n">erro abs. comum</th><th class="n">viés comum</th><th class="n">n próprio</th><th class="n">erro abs. próprio</th><th class="n">emitidas</th><th class="n">abstenções</th></tr></thead><tbody>
+        ${g.linhas.map(l=>`<tr><td class="small">${esc(l.modelo)}</td><td class="n">${l.comum.n}</td><td class="n">${l.comum.n?s(l.comum.mae).replace('+',''):'—'}</td><td class="n">${l.comum.n?s(l.comum.vies):'—'}</td><td class="n">${l.proprio.n}</td><td class="n">${l.proprio.n?s(l.proprio.mae).replace('+',''):'—'}</td><td class="n">${l.emitidas}</td><td class="n">${l.abstencoes}</td></tr>`).join('')}</tbody></table>`).join('')
+        +`<div class="xs muted" style="margin-top:4px">Nenhum modelo é declarado vencedor: com poucas provas a diferença pode ser acaso, e repetições do mesmo atleta não são independentes.</div>`;})()}
+    ${(()=>{const cal=reg.filter(r=>r.modelo==='calibrado-v1').sort((a,b)=>b.criadoEm-a.criadoEm).slice(0,5); if(!cal.length)return'';
+      return`<div class="eyebrow" style="margin-top:10px">calibração interna (experimental)</div>`+cal.map(r=>`<div class="xs muted" style="margin-top:3px">${r.d} ${esc(r.e)} ${r.pis} · ${r.horizonte} · ${r.status==='emitida'?`fator ${r.fator.toFixed(3).replace('.',',')} com ${r.nPares} par(es)${r.q1!=null?`, razões entre ${r.q1.toFixed(3).replace('.',',')} e ${r.q3.toFixed(3).replace('.',',')}`:''}${r.periodo?`, de ${brCurta(r.periodo.de)} a ${brCurta(r.periodo.ate)}`:''}`:`abstenção: ${esc(r.motivo||'')}`}${r.exclusoes&&Object.keys(r.exclusoes).length?` · exclusões: ${Object.entries(r.exclusoes).map(([m,n])=>`${esc(m)} (${n})`).join(', ')}`:''} · método ${esc(r.metodo||CALIB_VER)}</div>`).join('');})()}
     <div class="xs muted" style="margin-top:6px">Erro = previsto − realizado; negativo é previsão otimista. Cada prova, horizonte e modelo em linha própria: o app não junta 50 m com 10 km.</div></div>`;
 }
 /* ── agenda da prova (horário, fuso, fase) ── */
@@ -25508,8 +25648,9 @@ function candidatosP23(pro,o,base,corteMs,testes,avals,horizonte,atleta){
     if(!b.baseMs)out['calibrado-v1']={valorMs:null,motivo:'sem base de teste'};
     else{
       const P=paresCalibracao(pro.prevReg||[],avals,alvo,corteMs), c=calibrarTempoIndividual(b.baseMs,P.pares,CALIB_MIN_PARES);
-      out['calibrado-v1']=c.previsaoMs?{valorMs:c.previsaoMs,fator:c.fator,n:c.n,q1:c.q1,q3:c.q3,pares:P.pares.map(p=>p.evento),testeId:b.testeId}
-        :{valorMs:null,motivo:c.motivo==='historico_insuficiente'?`histórico insuficiente (${c.n} de ${CALIB_MIN_PARES} pares)`:c.motivo,n:c.n};
+      const per=P.pares.length?{de:P.pares[0].data,ate:P.pares[P.pares.length-1].data}:null;
+      out['calibrado-v1']=c.previsaoMs?{valorMs:c.previsaoMs,fator:c.fator,n:c.n,q1:c.q1,q3:c.q3,pares:P.pares.map(p=>p.evento),testeId:b.testeId,exclusoes:P.exclusoes,periodo:per}
+        :{valorMs:null,motivo:c.motivo==='historico_insuficiente'?`histórico insuficiente (${c.n} de ${CALIB_MIN_PARES} pares)`:c.motivo,n:c.n,exclusoes:P.exclusoes};
     }
   }
   return out;
