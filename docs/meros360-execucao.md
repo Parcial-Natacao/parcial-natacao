@@ -667,3 +667,54 @@ Ver `docs/meros360-execucao-P2.5.md`: causa raiz, antes e depois, série de refe
 - O ritmo competitivo fica indisponível no uso real (saída da parede × PB do bloco).
 - A Tendência é geral.
 
+## Fechamento P2.4/P2.5 — revisão final da auditoria (25/12/2026)
+
+- Base: `Meros360-Revisao-Final-P2.4-P2.5.md`.
+- Commit inicial: `90b0c45` (v2.27.14). Branch: `relatorio-marca`. Sem merge.
+- Arquivo alterado: `index.html`. Regras, Apps Script e `aguas-abertas.js` não mudaram nesta etapa.
+- **Testes antes:** 613 (app) + 110 (regras) + 8 (script) = 731.
+- **Testes depois:** 622 + 110 + 8 = 740, todos passando.
+- Teste antigo reclassificado: "projeção vai no histórico da prova-alvo" agora roda com a exibição antiga ligada (`TESTES_LEGADO_EXIBICAO`), porque a coluna de projeção em Marcas foi tirada de vista (F08).
+
+| ID | Estado | Origem confirmada e correção | Teste |
+|---|---|---|---|
+| F01 | atendido | **Confirmado.** O resultado guarda as parciais acumuladas, mas nada conferia o tipo contra o tempo oficial. Uma análise de trechos salva como "duração" com passagens acumuladas somava 12,91 + 30,06 = 42,97, enquanto o cartão de parciais mostrava 12,91 + 17,15 = 30,06. Agora `normalizarParciais` é a normalização única: acumulado se a última passagem é o oficial, intervalar se a soma é o oficial, e pendente nos outros casos. Ela é usada pelo cartão de parciais, por Marcas e pelo preenchimento da análise. `trechosValidar` marca "formato a confirmar" quando o formato salvo contradiz o oficial, e então não publica soma, Δ nem velocidade. | F01 |
+| F02 | atendido | **Confirmado.** O cartão de evidência imprimia os componentes da nota suspensa, com o texto legado "nenhum ≥92%", ao lado de "ritmo competitivo indisponível". Agora ele usa a mesma `exposicaoProva` do quadro, com estados explícitos. | F02 |
+| F03 | atendido | `velocidadeVsReferencia`: 100 × teste confirmado ÷ média das melhores 20% das tomadas diretas (treino contra treino, os dois da parede, mesma piscina declarada, sem equipamento). Sem referência, indisponível. Acima de 100% não é truncado. O PB oficial fica em Marcas. | F03 |
+| F04 | atendido | `zonasDaSerie` e `zonaDaRepeticao`: uma zona declarada vale para a série; várias zonas só com "alternado" escrito e número de repetições múltiplo. A constância separa os grupos por zona. | F04 |
+| F05 | atendido | `evolucaoProvaEspecifica` (mesma prova e piscina, sem DQ, DNS ou DNF): 100 × (primeiro − último) ÷ primeiro; com duas provas é "diferença", não tendência. **O radar com notas de 0 a 100 foi retirado.** A assinatura virou quadro descritivo (`assinaturaProva`, mesmo contrato para tela, PDF e IA). A recuperação é identificada como geral. O resumo não lista mais "pontos fortes e fracos" a partir de notas. | F05 (×2) |
+| F06 | atendido | Saíram "carga sustentável", "faixa saudável", "mantenha/progrida" e "fitness/fadiga". Ficaram "carga habitual" e "carga aguda", a razão acoplada explicada e "(parcial)" na razão. A recuperação passou a ser estado, sem conduta. **O veto e o alerta mensal não mudaram.** | F06 |
+| F07 | parcial | "Capacidade em queda" virou "velocidade observada caindo (pode ser composição de séries)". A frase da VFC sobre rendimento menor foi removida. **Não feito:** a reconciliação completa dos recortes 7×21, 7×28 e 28×28 e o custo do segundo 25. Fica proposto para o P2.6. | F07/F08 |
+| F08 | parcial | Exames: "faixa do laboratório" era falso (é a tabela interna do app) e foi corrigido, com contagem de marcadores sem faixa. Projeção: título "Marcas e projeção" e coluna "projeção atual" fora de vista. Foco do diagnóstico sem causalidade. **Não feito:** a padronização global de termos ("tomada de tempo" em todo o app), as datas relativas e o denominador da cobertura de 90%. | F07/F08 |
+| F09 | parcial | Bloco 6 da página um vem depois do 5. Minutos cobertos arredondados na exibição (era 237.29999999999998). Seis PDFs no navegador sem NaN, undefined ou textos proibidos. **Não feito:** página atual/total (o Chrome não oferece contador confiável na impressão pelo navegador) e a revisão das quebras de página num PDF real. | F09/F10 + navegador |
+| F10 | atendido | O painel do administrador ficou `noprint` e não vai para PDF, compartilhamento nem IA. As regras e a segregação de dados individuais já estavam do PR 1, com testes no emulador. | F09/F10, B, T61–T64, T90 |
+| F11 | pendente de decisão | Provas cadastradas pelo técnico. Proposta: só com aceite do atleta. Nenhuma oportunidade prospectiva criada sem confirmação. | — |
+| V01 | atendido | ocorrido, conhecido, emitido e revisões (PR 2). | T66–T68 |
+| V02 | atendido | Apps Script congela as entradas no corte (PR 4) e está instalado. Resíduo: provas salvas antes da instalação não têm fila. | T76–T79, T81 |
+| V03 | atendido | Fuso IANA e largada real com fonte (PR 2). | T69–T71 |
+| V04 | atendido | Criação atômica de `prv_` e `cong_`, provada no emulador com dois clientes. | T72–T74 |
+| V05 | parcial | `orcamentoPro` mede o documento. As análises de prova continuam dentro do `pro_`. Sem migração em produção. | T75 |
+| V06 | atendido | Conciliação por atividade, sem fusão por semelhança. | A1–A6, T83 |
+| V07 | atendido | Conjunto comum, cobertura e nenhum vencedor declarado. | T85 |
+| V08 | atendido | Legado rotulado; nenhum caminho expõe previsão. | T87, T90 |
+| V09 | atendido | Mínimo de 3 pares só experimental; nada divulgado. | T84, T51–T60 |
+
+**Políticas preservadas:**
+- projeção numérica e nota de preparação suspensas;
+- recuperação não altera previsão;
+- calibração só interna;
+- composição fora de qualquer escore;
+- veto e alerta mensal inalterados;
+- nenhum crédito de bloco ou taper em modelo novo.
+
+**Efeito em dados históricos:** nenhum dado é alterado. Uma análise de trechos já salva com o formato errado passa a aparecer como "formato a confirmar", e o atleta só precisa trocar o formato na análise.
+
+**Reversão:** reverter o commit desta etapa.
+
+**Decisões do Bruno:**
+1. Aceitar o fim do radar, trocado pelo quadro descritivo.
+2. Decidir o F11.
+3. Decidir se F07, F08 e F09 parciais ficam como exceção para o G0 ou viram um PR à parte.
+
+**Recomendação de gate:** G0 condicionado aos três itens parciais e ao T89 manual. Não iniciar P2.6 nem P3.1.
+
