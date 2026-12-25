@@ -12117,6 +12117,16 @@ teste('fechamento','F11 · prova da equipe só vira objetivo com o aceite do atl
     a.ok(/Vou nadar/.test(cardAceiteProvasEquipe())===false,'nada pendente depois do aceite');
   } finally { [S.u,_compFut]=bk; }
 });
+teste('fechamento','tempos sempre no formato m:ss.cc e datas com ano (nunca "70,61 → 67,90 s" nem "02/11 → 21/10")',a=>{
+  const a1={alvo:{d:100,e:'peito',pis:'SC25'},velocidade:{status:'ok',pct:98.2,k:1,nObs:5,observado:76200,ref:{data:'2026-12-01',tempo:74830}},constancia:{cv:1.5,grupos:1,n:4},
+    evolucao:{status:'ok',melhoraPct:-0.35,primeiro:{tempo:74240,data:'2025-11-02'},ultimo:{tempo:74500,data:'2026-10-21'},pb:73120,n:4,competicoes:4,ultimoVsPb:1380,rotulo:'evolução observada, descritiva'},recuperacao:{valor:70}};
+  const t=blocoAssinatura(a1).replace(/<[^>]+>/g,' ');
+  a.ok(/1:14\.24 → 1:14\.50/.test(t),'tempos no formato do app'); a.ok(/02\/11\/2025 → 21\/10\/2026/.test(t),'datas com ano');
+  a.ok(/1:16\.20/.test(t)&&/1:14\.83/.test(t),'velocidade também'); a.ok(!/\d{2},\d{2} s\b/.test(t),'nenhum tempo em segundos com vírgula');
+  const an={dist:50,oficialMs:30060,resolMs:10,formato:'acumulado',linhas:[{ini:0,fim:25,v:12910,tipo:'parcial'},{ini:25,fim:50,v:30060,tipo:'parcial'}],piscina:'SC25',estilo:'peito',data:'2026-12-01',tipo:'piscina',id:'x'};
+  const h=blocoAssinatura?blocoAnaliseProva({analises:[an]},an,'resumido').replace(/<[^>]+>/g,' '):'';
+  a.ok(/12\.91/.test(h)&&/17\.15/.test(h)&&/30\.06/.test(h),'trechos e soma no formato de tempo');
+});
 /* ── P2.5 · ASSINATURA DE SPRINT E ESPECIFICIDADE (P25-01 a P25-20) ──────── */
 const _rep=(t,z,extra)=>({data:_dAtras(2),tid:'s1',dist:50,estilo:'peito',pis:'SC25',pisDecl:'SC25',zona:z,saida:'parede',tempo:t,tags:[],...(extra||{})});
 const _serie4=()=>[_rep(39600,'A1'),_rep(36340,'A3'),_rep(41490,'A1'),_rep(36220,'A3')];
@@ -27006,9 +27016,9 @@ function blocoAnaliseProva(pro,a,nivel){
     const cm=c.linhas||null;
     h+=`<div style="overflow-x:auto"><table style="margin-top:8px;width:100%"><thead><tr><th>trecho</th>${cm?'<th class="n">referência</th>':''}<th class="n">atual</th>${cm?'<th class="n">Δ</th>':''}<th class="n">vel.</th></tr></thead><tbody>`
       +v.segs.slice().sort((x,y)=>x.ini-y.ini).map(s=>{const l=cm&&cm.find(x=>x.ini===s.ini&&x.fim===s.fim), m=s.tipo==='nado'?trechosMetricas(s):null;
-        return`<tr><td class="small">${TR_TIPOS[s.tipo]||s.tipo} ${s.ini}–${s.fim} m</td>${cm?`<td class="n">${l&&l.refMs!=null?segS(l.refMs):'—'}</td>`:''}<td class="n">${s.ms!=null?segS(s.ms):'—'}</td>`
+        return`<tr><td class="small">${TR_TIPOS[s.tipo]||s.tipo} ${s.ini}–${s.fim} m</td>${cm?`<td class="n">${l&&l.refMs!=null?fmt(l.refMs,true):'—'}</td>`:''}<td class="n">${s.ms!=null?fmt(s.ms,true):'—'}</td>`
           +`${cm?`<td class="n">${l&&l.deltaMs!=null?segSinal(l.deltaMs).replace(' s',''):'—'}</td>`:''}<td class="n xs">${m?m.v.toFixed(2).replace('.',',')+' m/s'+(m.cpm?` · ${Math.round(m.cpm)} c/min · ${m.mpc.toFixed(2).replace('.',',')} m/c`:''):''}</td></tr>`;}).join('')
-      +(v.soma!=null?`<tr><td class="small"><b>Soma dos trechos</b></td>${cm?'<td></td>':''}<td class="n"><b>${segS(v.soma)}</b></td>${cm?`<td class="n"><b>${c.total!=null?segSinal(c.total).replace(' s',''):''}</b></td>`:''}<td></td></tr>`:'')
+      +(v.soma!=null?`<tr><td class="small"><b>Soma dos trechos</b></td>${cm?'<td></td>':''}<td class="n"><b>${fmt(v.soma,true)}</b></td>${cm?`<td class="n"><b>${c.total!=null?segSinal(c.total).replace(' s',''):''}</b></td>`:''}<td></td></tr>`:'')
       +`</tbody></table></div>`;
     if(cm)h+=`<div class="xs muted" style="margin-top:4px">Δ = atual − referência; positivo é tempo a mais. Sem causa atribuída: sem estudo de repetibilidade, diferença pequena pode ser da medição.</div>`;
   }else h+=`<div class="xs muted" style="margin-top:6px">Prova registrada só com o tempo oficial, sem trechos.</div>`;
@@ -27455,9 +27465,9 @@ function blocoAssinatura(a){
   const V=a.velocidade, C=a.constancia, E=a.evolucao;
   const lin=(rot,val,det)=>`<tr><td class="small"><b>${rot}</b></td><td class="n" style="font-weight:700;white-space:nowrap">${val}</td><td class="xs muted" style="padding-left:8px">${det}</td></tr>`;
   return`<table style="margin-top:6px;width:100%"><tbody>
-    ${lin('Velocidade',V.status==='ok'?pc(V.pct)+'%':'—',V.status==='ok'?`média das ${V.k} melhores de ${V.nObs} tomadas (${s(V.observado)} s) contra o teste confirmado de ${brCurta(V.ref.data)} (${s(V.ref.tempo)} s), ambos da parede · acima de 100% = mais rápido que o teste`:'indisponível: '+esc(V.motivo))}
+    ${lin('Velocidade',V.status==='ok'?pc(V.pct)+'%':'—',V.status==='ok'?`média das ${V.k} melhores de ${V.nObs} tomadas (${fmt(V.observado,true)}) contra o teste confirmado de ${brData(V.ref.data)} (${fmt(V.ref.tempo,true)}), ambos da parede · acima de 100% = mais rápido que o teste`:'indisponível: '+esc(V.motivo))}
     ${lin('Constância',C.cv!=null?pc(C.cv)+'%':'—',C.cv!=null?`CV = desvio-padrão amostral ÷ média, em ${C.grupos} série(s) homogênea(s), ${C.n} tomadas; menor = mais constante, sem direção`:'indisponível: nenhuma série homogênea de 3 tomadas ou mais')}
-    ${lin('Evolução em competição',E.status==='ok'?(E.melhoraPct>=0?'+':'')+pc(E.melhoraPct)+'%':'—',E.status==='ok'?`${s(E.primeiro.tempo)} → ${s(E.ultimo.tempo)} s (${brCurta(E.primeiro.data)} → ${brCurta(E.ultimo.data)}), ${E.n} provas em ${E.competicoes} competição(ões); último ${E.ultimoVsPb?'+'+s(E.ultimoVsPb)+' s do PB':'= PB'} · ${E.rotulo}`:'indisponível: '+esc(E.motivo))}
+    ${lin('Evolução em competição',E.status==='ok'?(E.melhoraPct>=0?'+':'')+pc(E.melhoraPct)+'%':'—',E.status==='ok'?`${fmt(E.primeiro.tempo,true)} → ${fmt(E.ultimo.tempo,true)} (${brData(E.primeiro.data)} → ${brData(E.ultimo.data)}), ${E.n} provas em ${E.competicoes} competição(ões); último ${E.ultimoVsPb?fmt(E.ultimoVsPb,true)+' acima do PB ('+fmt(E.pb,true)+')':'igual ao PB'} · ${E.rotulo}`:'indisponível: '+esc(E.motivo))}
     ${lin('Recuperação',a.recuperacao.valor!=null?a.recuperacao.valor:'—',a.recuperacao.valor!=null?'geral (não depende da prova), índice de 0 a 100 do dia':'geral (não depende da prova) · sem dado')}
   </tbody></table>
   <div class="xs muted" style="margin-top:4px">Valores brutos de ${esc(n)}. O radar acima usa uma escala de desenho de 0 a 100, escrita no "i"; ela não é nota de preparação nem foi validada como medida conjunta.</div>`;
