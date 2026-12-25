@@ -769,6 +769,51 @@ Ver `docs/meros360-execucao-P2.5.md`: causa raiz, antes e depois, série de refe
 | Radar | mantido com escala documentada |
 | F08, F09 | atendido; o visual do PDF fica para o T89 |
 | F11 | atendido |
-| F07 | aguarda o Bruno |
+| F07 | atendido (3ª rodada) |
 | V05 | parcial aceito |
+
+### Fechamento — terceira rodada (25/12/2026): F07 e o PDF real do celular
+
+O Bruno imprimiu e mandou pelo WhatsApp; funcionou. Ele mandou o PDF (17 folhas) para revisar a formatação e pediu o F07.
+
+**Descoberta.** No celular o PDF **não** sai da impressão do navegador. O app fotografa a página (html2canvas) e corta em folhas A4 (jsPDF). Por isso o "Página X de Y" e as quebras da 2ª rodada (que são `@page`) não chegaram ao PDF dele:
+- o corte procurava uma "linha branca" de pixels, mas dentro de um cartão a borda lateral nunca é branca, e o corte caía no meio de gráfico e de tabela;
+- o gradiente `.sup-brilho` (com `transparent`) saía como mancha cinza.
+
+**PDF do celular**
+- As posições de corte agora vêm do DOM (`m360Cortes`), medidas **dentro da cópia que o html2canvas fotografa** (`onclone`; a página aberta tem outra largura e dava posições erradas).
+  - Podem servir de corte: o topo de cada bloco.
+  - Não podem: dentro de linha de tabela, gráfico, parágrafo, nota ou número, nem nos 70 px depois de um título, incluindo o título de seção expansível.
+- "Página X de Y" escrito em cada folha pelo jsPDF.
+- Sem gradiente e sem setas de abrir e fechar na janela de impressão.
+- Conferido gerando o PDF de verdade no navegador, com tela de celular emulada: 9 folhas numeradas, cortes entre blocos, sem mancha.
+
+**F07**
+- `tresJanelasVel` e `blocoTresJanelas`: as três janelas de velocidade observada (7×21, 7×28, 28×28) no mesmo quadro, com a mesma estatística (média das tomadas) e a mesma unidade (pontos de % do PB). Quando divergem, o texto explica que a causa pode ser a composição das séries e que nenhuma janela, sozinha, diz se a capacidade mudou.
+- A leitura curta passou de "+14,9%" (relativo) para pontos, com o valor de antes e o de agora.
+- "O que mudou": "Capacidade (%PB)" virou "Velocidade observada (% do PB)", com Δ em pontos. "Por quê: capacidade caiu… VFC acompanhou a queda" virou "Leitura:", sem causa.
+- Custo da segunda metade:
+  - treino e prova lado a lado, em segundos;
+  - com menos de 3 provas não há conclusão ("amostra pequena");
+  - com 3 ou mais, é descrição e lembra que a saída é diferente (parede × bloco);
+  - saiu "a manutenção cede mais em competição".
+- O "diferencial entre os 25" da síntese virou descrição do treino. Saíram "maior ponto de perda / limitador" e "margem de velocidade relativa".
+
+**Formatação vista no PDF dele**
+- Diferença de tempo sempre em segundos com vírgula: diferencial, custo, parciais, gráfico "onde a velocidade escapa" (agora com legenda "em segundos") e "piorou/melhorou" da evolução.
+- Números que não são tempo em pt-BR via `nBR`: razões (1,49×), monotonia, km (4,7 km), sono (6,5 h), exames (224,5; 0,8566), bioimpedância, IMC/TMB (2.406), "o que mudou" (7.067).
+- O bloco 6 da folha 1 aparecia como "6/5"; agora é "n/6" quando há prova analisada, e o texto diz "Seis blocos".
+- Com a projeção suspensa, o bloco 5 não lista mais calibração nem faixa heurística, e a cobertura não promete "confiabilidade em cada projeção".
+- Outros ajustes:
+  - o tile "fadiga / fitness" virou "carga aguda ÷ habitual";
+  - "Os últimos 15 tomadas" virou "As últimas 15 tomadas";
+  - o rótulo "Recuperação" do radar não é mais cortado;
+  - a coluna "uso" da idade dos dados ficou numa linha;
+  - os rótulos do gráfico de evolução ganharam fundo, para a linha de grade não cruzar o número;
+  - a tabela de exposição ganhou o cabeçalho "detalhe".
+
+**Testes**
+- App: 631, todos passando, incluindo 4 testes novos (F07 três janelas, custo sem conclusão, pt-BR, PDF do celular).
+- Script: 8.
+- Regras: não mudaram.
 

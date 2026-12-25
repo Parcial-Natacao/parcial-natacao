@@ -12127,6 +12127,43 @@ teste('fechamento','tempos sempre no formato m:ss.cc e datas com ano (nunca "70,
   const h=blocoAssinatura?blocoAnaliseProva({analises:[an]},an,'resumido').replace(/<[^>]+>/g,' '):'';
   a.ok(/12\.91/.test(h)&&/17\.15/.test(h)&&/30\.06/.test(h),'trechos e soma no formato de tempo');
 });
+teste('fechamento','F07 · três janelas da velocidade no mesmo quadro, em pontos, e dizendo quando divergem',a=>{
+  const pro=_atleta({pbs:{'50 peito SC25':parseTempo('31.35')}});
+  const ex=[]; for(let k=55;k>=30;k-=3)ex.push(_tiro(k,50,'33.0'));   /* mês anterior: rápido */
+  for(let k=27;k>=9;k-=3)ex.push(_tiro(k,50,'38.0'));                 /* 21 dias: séries leves */
+  for(const k of [6,4,2,1])ex.push(_tiro(k,50,'35.0'));               /* semana: no meio */
+  const cp=_comPct(pro,ex), j=tresJanelasVel(cp);
+  a.eq(j.lin.length,3,'três janelas'); a.eq(j.lin[0].dir,'↑','7×21 sobe'); a.eq(j.lin[2].dir,'↓','28×28 cai');
+  a.ok(!j.concordam,'reconhece que não concordam');
+  const h=blocoTresJanelas(cp).replace(/<[^>]+>/g,' ');
+  a.ok(/pontos/.test(h)&&/não concordam/.test(h)&&/composição/.test(h),'explica a divergência em pontos');
+  a.ok(!/\d\.\d/.test(h),'sem ponto decimal');
+  const m=mudancas28d(pro,cp); const t=m.porque.join(' ');
+  a.ok(!/[Cc]apacidade (caiu|subiu)/.test(t)&&!/acompanhou a queda|respondeu bem|pode refletir fadiga/.test(t),'sem "capacidade caiu" nem causa');
+  a.ok(/pontos/.test(t)&&/composição das séries/.test(t),'fala em pontos e em composição');
+  a.ok(cardMudancas(pro,cp).indexOf('Por quê')<0,'sem "Por quê"');
+});
+teste('fechamento','F07 · custo da segunda metade: com 1 prova, sem conclusão',a=>{
+  const src=[...document.scripts].map(x=>x.text).join('');
+  a.ok(src.indexOf('a manutenção de velocidade cede mais '+'em competição')<0,'frase conclusiva saiu');
+  a.ok(src.indexOf('Esse é o seu maior '+'ponto de perda')<0,'limitador de prova não sai do treino');
+  a.ok(/st\.n<3\|\|tre\.n<3/.test(src),'amostra pequena trava a conclusão');
+});
+teste('fechamento','F09 · números que não são tempo saem em pt-BR; diferença de tempo em segundos',a=>{
+  a.eq(nBR(1.49,2),'1,49'); a.eq(nBR(224.5),'224,5'); a.eq(nBR(2406),'2.406'); a.eq(nBR(0.8566),'0,8566'); a.eq(nBR(null),'—');
+  a.eq(segSinal(2120),'+2,12 s'); a.eq(segSinal(-350),'−0,35 s');
+  const{pro,cp,motor}=_cenarioRel();
+  const f=paginaResumo(pro,motor,cp).replace(/<[^>]+>/g,' ');
+  a.ok(!/\b\d\/5\b/.test(f)||!analisesDe(pro).some(x=>x.tipo==='piscina'),'numeração acompanha o total de blocos');
+  a.ok(f.indexOf('fadiga / fitness')<0,'rótulo claro da razão');
+});
+teste('fechamento','F09 · PDF do celular corta pelo DOM e numera as folhas',a=>{
+  const src=[...document.scripts].map(x=>x.text).join('');
+  a.ok(src.indexOf('function m360Cortes(')>=0&&src.indexOf('m360Livre(cs,')>=0,'corte pelo DOM');
+  a.ok(src.indexOf('"Página "+(p+1)+" de "+fol.length')>=0,'Página X de Y no PDF do celular');
+  a.ok(src.indexOf('.sup-brilho{background:var(--card,#fff)!important}')>=0,'sem mancha de gradiente');
+  a.ok(svgRadar([{eixo:'Velocidade',score:null},{eixo:'Constância',score:80},{eixo:'Evolução',score:60},{eixo:'Recuperação',score:55}]).indexOf('viewBox="-50 0 350 196"')>=0,'radar com folga para o rótulo');
+});
 /* ── P2.5 · ASSINATURA DE SPRINT E ESPECIFICIDADE (P25-01 a P25-20) ──────── */
 const _rep=(t,z,extra)=>({data:_dAtras(2),tid:'s1',dist:50,estilo:'peito',pis:'SC25',pisDecl:'SC25',zona:z,saida:'parede',tempo:t,tags:[],...(extra||{})});
 const _serie4=()=>[_rep(39600,'A1'),_rep(36340,'A3'),_rep(41490,'A1'),_rep(36220,'A3')];
@@ -14201,7 +14238,7 @@ teste('relatório','resumo e completo mostram os MESMOS números',a=>{
   a.ok(folha.indexOf(fmt(p.low,true))>=0,'a faixa da folha 1 é a do motor');
   a.ok(folha.indexOf(fmt(p.pb,true))>=0,'o PB é o mesmo');
   if(pc&&pc.score!=null)a.ok(num(folha).indexOf(String(pc.score))>=0,'a preparação competitiva é a mesma');
-  a.ok(folha.indexOf(String(motor.fadiga.acwr.toFixed(2)))>=0,'a razão de carga é a mesma');});
+  a.ok(folha.indexOf(nBR(motor.fadiga.acwr,2))>=0,'a razão de carga é a mesma (em pt-BR)');});
 
 /* ── P2 — ESTRATIFICAÇÃO POR PROVA (v132) ────────────────────────────────── */
 const _res=(d,e,pis,data,t,parc,orig)=>{const o={dist:d,estilo:e,piscina:pis,data,tempo:parseTempo(t),comp:'C'};
@@ -20617,7 +20654,7 @@ function graficoLinha(pts){
     <polyline points="${linha}" fill="none" stroke="var(--water)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
     ${P.map((q,i)=>{const ult=i===n-1, r=rot[i];
       return`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${q.r}" fill="${ult?'var(--ok)':'var(--water)'}"><title>${esc(pts[i].rot)}: ${q.txt}</title></circle>
-      ${r?`<text x="${r.cx.toFixed(1)}" y="${(r.cy+r.fs*0.36).toFixed(1)}" font-size="${r.fs}" fill="${ult?'var(--ok)':'var(--ink)'}" text-anchor="middle" font-family="Space Mono,monospace" stroke="var(--card)" stroke-width="6" paint-order="stroke" stroke-linejoin="round">${q.txt}</text>`:''}`;}).join('')}
+      ${r?`<rect x="${(r.cx-q.txt.length*r.fs*0.31-3).toFixed(1)}" y="${(r.cy-r.fs*0.55).toFixed(1)}" width="${(q.txt.length*r.fs*0.62+6).toFixed(1)}" height="${(r.fs*1.1).toFixed(1)}" rx="3" fill="var(--card)"/><text x="${r.cx.toFixed(1)}" y="${(r.cy+r.fs*0.36).toFixed(1)}" font-size="${r.fs}" fill="${ult?'var(--ok)':'var(--ink)'}" text-anchor="middle" font-family="Space Mono,monospace" stroke="var(--card)" stroke-width="6" paint-order="stroke" stroke-linejoin="round">${q.txt}</text>`:''}`;}).join('')}
     <text x="${PX}" y="${yData}" font-size="${fsData}" fill="var(--ink-2)" text-anchor="start" font-family="Space Mono,monospace">${esc(pts[0].rot)}</text>
     <text x="${W-PX}" y="${yData}" font-size="${fsData}" fill="var(--ink-2)" text-anchor="end" font-family="Space Mono,monospace">${esc(pts[n-1].rot)}</text>
   </svg>`;
@@ -20638,7 +20675,7 @@ function cardEvolucao(pro,eyebrow){
                                   :`${n} provas — direção preliminar, sensível a uma prova atípica`);
       return`<div class="evo-serie" style="margin-top:14px">
       <div class="row"><b>${e.prova} <span class="xs muted">${e.piscina}</span></b><div class="grow"></div>
-        <span class="small" style="font-weight:700;color:${e.melhora?'var(--ok)':'var(--clock)'}">${e.melhora?'▼ melhorou':'▲ piorou'} ${fmt(Math.abs(e.delta),true)}</span></div>
+        <span class="small" style="font-weight:700;color:${e.melhora?'var(--ok)':'var(--clock)'}">${e.melhora?'▼ melhorou':'▲ piorou'} ${segS(e.delta)} s</span></div>
       <div class="xs muted" style="margin-top:2px">n = ${n} competição(ões)${limite?` · <b>${limite}</b>`:' · amostra suficiente para falar em tendência'}</div>
       ${graficoLinha(e.pts)}</div>`}).join('')}
   </div>`;
@@ -22013,9 +22050,9 @@ function prontidao(){
        valendo enquanto não há história suficiente para ter base. */
     if(ref){
       const d=md-ref.h;
-      if(d<=-0.5){ m.push(`Sono de ${md.toFixed(1)}h nos últimos dias, ${Math.abs(d).toFixed(1)}h abaixo da sua referência de ${ref.h}h.`); alerta=true; }
-      else if(d>=0.5)m.push(`Sono de ${md.toFixed(1)}h, acima da sua referência de ${ref.h}h.`);
-    } else if(md<6.5){ m.push(`Média de sono de ${md.toFixed(1)}h nos últimos dias.`); alerta=true; }
+      if(d<=-0.5){ m.push(`Sono de ${nBR(md,1)} h nos últimos dias, ${nBR(Math.abs(d),1)} h abaixo da sua referência de ${nBR(ref.h)} h.`); alerta=true; }
+      else if(d>=0.5)m.push(`Sono de ${nBR(md,1)} h, acima da sua referência de ${nBR(ref.h)} h.`);
+    } else if(md<6.5){ m.push(`Média de sono de ${nBR(md,1)} h nos últimos dias.`); alerta=true; }
   }
   return`<div class="note ${alerta?'warn':'ok'}">${m.join(' ')}</div>`;
 }
@@ -22078,7 +22115,7 @@ function prontidaoGarmin(pro,sem){
   if(h.length>=4){const d=(md(h.slice(0,3),'hrv')-md(h.slice(3,17),'hrv'))/md(h.slice(3,17),'hrv')*100;const c=cl(d*1.2,-22,16);s+=c;mot.push({c,txt:`VFC ${d>=0?'+':''}${d.toFixed(0).replace('.',',')}% vs base`});}
   if(f.length>=4){const d=md(f.slice(0,3),'fc')-md(f.slice(3,17),'fc');const c=cl(-d*2,-14,8);s+=c;mot.push({c,txt:`FC repouso ${d>=0?'+':''}${d.toFixed(0)} bpm`});}
   const sn=g.filter(x=>x.sono!=null).slice(0,7);
-  if(sn.length>=3){const m=md(sn,'sono');const c=m<6.5?-8:(m>=7.5?4:0);if(c){s+=c;mot.push({c,txt:`sono ${m.toFixed(1)}h`});}}
+  if(sn.length>=3){const m=md(sn,'sono');const c=m<6.5?-8:(m>=7.5?4:0);if(c){s+=c;mot.push({c,txt:`sono ${nBR(m,1)} h`});}}
   if(sem&&sem.length>=2&&sem[sem.length-1].m>sem[sem.length-2].m*1.25){s-=8;mot.push({c:-8,txt:'volume +25%'});}
   return {score:Math.round(cl(s,0,100)),mot,dias:Math.max(h.length,f.length)};
 }
@@ -23893,7 +23930,7 @@ function cardFadiga(){
     </div>
     <div class="note" style="margin-top:10px;border-color:${cor}"><b>${nivel[0].toUpperCase()+nivel.slice(1)}:</b> ${txt}</div>
     <div class="xs muted" style="margin-top:6px">
-      <b>Fórmula, janela e unidade:</b> carga de sessão = <b>duração (min) × RPE (0–10)</b>, em unidades arbitrárias (UA). <b>Carga aguda</b> = soma dos <b>últimos 7 dias</b>. <b>Carga habitual</b> = soma dos <b>últimos 28 dias ÷ 4</b> (média semanal; os 28 dias <b>incluem</b> os 7 agudos — razão acoplada) — médias simples, sem suavização exponencial. <b>Monotonia</b> = média ÷ desvio-padrão da carga diária dos 7 dias (teto 5), hoje ${f.monotonia==null?(f.constante?'sem cálculo: carga constante':'—'):f.monotonia}.
+      <b>Fórmula, janela e unidade:</b> carga de sessão = <b>duração (min) × RPE (0–10)</b>, em unidades arbitrárias (UA). <b>Carga aguda</b> = soma dos <b>últimos 7 dias</b>. <b>Carga habitual</b> = soma dos <b>últimos 28 dias ÷ 4</b> (média semanal; os 28 dias <b>incluem</b> os 7 agudos — razão acoplada) — médias simples, sem suavização exponencial. <b>Monotonia</b> = média ÷ desvio-padrão da carga diária dos 7 dias (teto 5), hoje ${f.monotonia==null?(f.constante?'sem cálculo: carga constante':'—'):nBR(f.monotonia,1)}.
       <span style="display:block;margin-top:4px">Junta natação e treinos fora d'água. <b>Origem:</b> RPE e duração são <b>digitados por você</b> em cada sessão — não vêm do relógio. Treino sem os dois não entra na conta (veja a cobertura no cartão de carga total).</span>
       <span style="display:block;margin-top:4px">Esta razão <b>não é</b> a de volume: aqui a conta é sobre duração × RPE; lá, sobre metros nadados. As duas não são intercambiáveis nem comparáveis entre si. Razão isolada é descritor de carga — não diagnostica overtraining nem lesão.</span></div>
   </div>`;
@@ -24683,17 +24720,17 @@ function flagsExame(ex){
     const v=vExame(ex,k); if(v==null||!faixa)continue;
     if(faixa.lo!=null&&v<faixa.lo)
       f.push({t:'warn',forte:faixa.loForte!=null&&v<faixa.loForte,
-        txt:`<b>${nome}</b> ${v} ${un} — abaixo de ${faixa.lo}${faixa.msgLo?': '+faixa.msgLo:''}.`});
+        txt:`<b>${nome}</b> ${nBR(v)} ${un} — abaixo de ${nBR(faixa.lo)}${faixa.msgLo?': '+faixa.msgLo:''}.`});
     else if(faixa.hi!=null&&v>faixa.hi)
       f.push({t:'warn',forte:faixa.hiForte!=null&&v>faixa.hiForte,
-        txt:`<b>${nome}</b> ${v} ${un} — acima de ${faixa.hi}${faixa.msgHi?': '+faixa.msgHi:''}.`});
+        txt:`<b>${nome}</b> ${nBR(v)} ${un} — acima de ${nBR(faixa.hi)}${faixa.msgHi?': '+faixa.msgHi:''}.`});
   }
   return f;
 }
 function resumoExame(ex){
   const marc=chavesExame(ex).map(k=>{const d=marcDef(k);return d?[d[1],vExame(ex,k),d[2]]:null}).filter(Boolean);
   const flags=flagsExame(ex);
-  return`${marc.length?`<table style="margin-top:6px"><tbody>${marc.map(m=>`<tr><td>${m[0]}</td><td class="n" style="text-align:right;font-weight:700">${m[1]} <span class="xs muted">${m[2]}</span></td></tr>`).join('')}</tbody></table>`:''}
+  return`${marc.length?`<table style="margin-top:6px"><tbody>${marc.map(m=>`<tr><td>${m[0]}</td><td class="n" style="text-align:right;font-weight:700">${nBR(m[1])} <span class="xs muted">${m[2]}</span></td></tr>`).join('')}</tbody></table>`:''}
     ${ex.obs?`<div class="xs muted" style="margin-top:6px">${esc(ex.obs)}</div>`:''}
     ${flags.map(f=>`<div class="note ${f.t}" style="margin-top:8px">${f.txt}</div>`).join('')}`;
 }
@@ -24713,21 +24750,49 @@ function tendCurtaPct(comPct){
   const n=pts.filter(p=>{const d=(h0-new Date(p.data+'T00:00:00'))/86400000;return d>=0&&d<7}).length;
   if(n<3)return null;              /* 1 ou 2 tomadas na semana não é leitura, é ruído */
   const dp=(a-b)/b*100;
-  return{pct:+dp.toFixed(1),dir:dp>2?'↑':dp<-2?'↓':'→',atual:Math.round(a),base:Math.round(b),n};
+  return{pct:+dp.toFixed(1),dir:dp>2?'↑':dp<-2?'↓':'→',atual:Math.round(a),base:Math.round(b),atualV:a,baseV:b,n};
 }
 /* Reconciliação das duas janelas, em duas formas. `linha` é a nota de rodapé do
    detalhamento, e sai sempre: lá o leitor quer o número. `nota` é a caixa de
    aviso da síntese, e só sai quando as janelas DE FATO divergem — caixa que
    aparece em todo relatório vira paisagem e ninguém lê. */
+/* F07: as três janelas da velocidade observada (% do PB) no MESMO quadro, na
+   MESMA estatística (média das tomadas) e na MESMA unidade (pontos). Antes o
+   relatório mostrava +14,9% (relativo, 7×21), −8,7 (mediana, 7×28) e −16
+   (média, 28×28) em lugares diferentes, e pareciam se contradizer. */
+function tresJanelasVel(comPct){
+  const pts=(comPct||[]).filter(x=>x&&x.pct!=null).map(x=>({data:x.data,v:x.pct}));
+  const h0=new Date(hoje()+'T00:00:00'), dd=d=>(h0-new Date(d+'T00:00:00'))/86400000;
+  const med=(ini,fim)=>{const s=pts.filter(p=>{const x=dd(p.data);return x>=ini&&x<fim;}).map(p=>p.v);return s.length?{v:s.reduce((a,b)=>a+b,0)/s.length,n:s.length}:null;};
+  const lin=[['últimos 7 dias × 21 dias anteriores',[0,7],[7,28]],['últimos 7 dias × 28 dias anteriores',[0,7],[7,35]],['últimos 28 dias × 28 anteriores',[0,28],[28,56]]]
+    .map(([rot,a,b])=>{const ag=med(a[0],a[1]),an=med(b[0],b[1]);const ok=ag&&an&&ag.n>=3&&an.n>=3;
+      const dif=ok?ag.v-an.v:null;return{rot,agora:ag,antes:an,dif,dir:dif==null?null:dif>1?'↑':dif<-1?'↓':'→'};});
+  const dirs=lin.map(l=>l.dir).filter(Boolean);
+  return{lin,n:dirs.length,concordam:dirs.length>=2&&dirs.every(d=>d===dirs[0]),dirs};
+}
+function blocoTresJanelas(comPct){
+  const j=tresJanelasVel(comPct); if(j.n<2)return'';
+  const p=v=>nBR(v,1);
+  const linhas=j.lin.map(l=>`<tr><td>${l.rot}</td><td class="n">${l.antes?p(l.antes.v)+'%':'—'}</td><td class="n" style="font-weight:700">${l.agora?p(l.agora.v)+'%':'—'}</td>`
+    +`<td class="n" style="color:${l.dir==='↑'?'var(--ok)':l.dir==='↓'?'var(--clock)':'var(--ink-2)'}">${l.dif==null?'—':`${l.dir} ${l.dif>0?'+':l.dif<0?'−':''}${p(Math.abs(l.dif))} pontos`}</td>`
+    +`<td class="n xs">${l.agora&&l.antes?`${l.agora.n} / ${l.antes.n}`:'—'}</td></tr>`).join('');
+  return`<div class="eyebrow" style="margin-top:12px">velocidade observada nas tomadas — três janelas</div>
+    <table><thead><tr><th>janela</th><th class="n">antes</th><th class="n">agora</th><th class="n">diferença</th><th class="n">tomadas</th></tr></thead><tbody>${linhas}</tbody></table>
+    <div class="xs muted" style="margin-top:6px">${j.concordam
+      ? 'As janelas apontam para o mesmo lado. Ainda assim é velocidade observada no treino, que depende do tipo de série de cada semana; não é medida de capacidade.'
+      : '<b>As janelas não concordam.</b> Isso costuma acontecer quando muda a composição dos treinos: uma semana com mais séries leves baixa a média de % do PB sem que você tenha ficado mais lento, e uma semana com tiros curtos faz o contrário. Nenhuma janela, sozinha, diz se a capacidade mudou; vale olhar junto com o tipo de série de cada semana.'}
+      Média de % da velocidade do PB das tomadas em cada período; diferença em pontos; "tomadas" = agora / antes. Janela com menos de 3 tomadas fica de fora.</div>`;
+}
 function notaJanelas(tend,forma){
   if(!tend||!tend.curto)return'';
   const c=tend.curto;
   const longa=`A <b>tendência ${tend.dir}</b> vem do ${tend.janela}.`;
-  const curta=`A <b>leitura curta</b> compara a velocidade das suas tomadas dos <b>últimos 7 dias</b> (${c.n} tomada${c.n>1?'s':''}) com a dos <b>21 dias anteriores</b>: <b style="color:${c.dir==='↑'?'var(--ok)':c.dir==='↓'?'var(--clock)':'var(--ink-2)'}">${c.pct>=0?'+':''}${String(c.pct).replace('.',',')}%</b>.`;
+  const dPts=c.atualV-c.baseV;
+  const curta=`A <b>leitura curta</b> compara a velocidade das suas tomadas dos <b>últimos 7 dias</b> (${c.n} tomada${c.n>1?'s':''}) com a dos <b>21 dias anteriores</b>: <b style="color:${c.dir==='↑'?'var(--ok)':c.dir==='↓'?'var(--clock)':'var(--ink-2)'}">${dPts>0?'+':dPts<0?'−':''}${nBR(Math.abs(dPts),1)} pontos</b> (de ${nBR(c.baseV,1)}% para ${nBR(c.atualV,1)}% da velocidade do PB).`;
   if(forma==='linha'||!tend.divergencia)
     return`<div class="xs muted" style="margin-top:8px">${longa} ${curta} ${tend.divergencia
       ? 'As duas <b>divergem</b> — e podem estar as duas certas: são intervalos diferentes. Para decidir a semana vale a curta; para saber se a preparação funciona, a longa.'
-      : 'As duas apontam para o mesmo lado.'}</div>`;
+      : 'As duas apontam para o mesmo lado; o quadro abaixo mostra as três janelas de treino lado a lado.'}</div>`;
   return`<div class="note" style="margin-top:10px"><b>Duas leituras, duas janelas — e elas divergem.</b>
     ${longa} ${curta}
     As duas podem ser verdadeiras ao mesmo tempo: ${tend.dir==='↑'
@@ -24783,7 +24848,7 @@ function estadoPerformance(pro,comPct,sem){
   const mag=magProvas+pc*0.5;
   const dir=mag>0.4?'↑':mag<-0.4?'↓':'→';   /* zona morta de 0,4% evita oscilar à toa */
   if(ev.length||comPct.length>=4){
-    const detalhe=ev.length?`${magProvas>=0?'+':''}${magProvas.toFixed(1).replace('.',',')}% em prova`:`% da velocidade do PB ${pc>=0?'+':''}${pc.toFixed(1)}`;
+    const detalhe=ev.length?`${magProvas>=0?'+':''}${magProvas.toFixed(1).replace('.',',')}% em prova`:`% da velocidade do PB ${pc>=0?'+':''}${pc.toFixed(1).replace('.',',')} pontos`;
     const janela=ev.length
       ? `histórico completo de ${ev.length} prova${ev.length>1?'s':''} — cada uma comparada com a primeira vez que você a nadou`
       : `% da velocidade do PB dos ${comPct.length} tomadas da janela de análise`;
@@ -24811,6 +24876,7 @@ function cardEstado(pro,comPct,sem){
       ${kpi(e.tend?e.tend.dir:'—','tendência (histórico)',e.tend?e.tend.cor:'')}
     </div>
     ${notaJanelas(e.tend,'linha')}
+    ${blocoTresJanelas(comPct)}
     ${e.pr&&e.pr.mot.length?`<div class="small" style="margin-top:10px"><b>Recuperação</b> — ${e.pr.mot.map(m=>`${m.txt} <b style="color:${m.c>=0?'var(--ok)':'var(--clock)'}">${m.c>=0?'+':''}${Math.round(m.c)}</b>`).join(' · ')}</div>`:''}
     ${(function(){const cf=(n,a,m)=>n>=a?{t:'alta',c:'var(--ok)'}:n>=m?{t:'média',c:''}:{t:'baixa',c:'var(--clock)'};
       const ps=[]; if(e.pr){const c=cf(e.pr.dias,14,7);ps.push(`Recuperação <b style="color:${c.c}">${c.t}</b> <span class="xs muted">(${e.pr.dias} dias de VFC/FC)</span>`);}
@@ -24887,8 +24953,8 @@ function cardComposicaoRelativa(pro){
       `Massa magra = peso × (1 − %gordura).`
       +`<br><br><b>O app não recomenda perda de peso</b>: não há, no seu histórico, medição que ligue variação de peso a variação de tempo. Composição aqui é descrição, não meta — mudanças de peso em atleta master são assunto do técnico e de nutricionista.`)}</div>
     <div class="grid3" style="margin-top:8px">
-      <div class="kpi"><div class="v">${c.peso}<span class="xs muted"> kg</span></div><div class="l">peso · ${brCurta(c.data)}</div></div>
-      <div class="kpi"><div class="v">${c.massaMagra}<span class="xs muted"> kg</span></div><div class="l">massa magra</div></div>
+      <div class="kpi"><div class="v">${nBR(c.peso)}<span class="xs muted"> kg</span></div><div class="l">peso · ${brCurta(c.data)}</div></div>
+      <div class="kpi"><div class="v">${nBR(c.massaMagra)}<span class="xs muted"> kg</span></div><div class="l">massa magra</div></div>
       <div class="kpi"><div class="v">${ref?fmt(ref.tempo,true):'—'}</div><div class="l">${ref?ref.prova:'melhor tempo'}</div></div>
     </div>
     <div class="row" style="justify-content:space-between;margin-top:10px">
@@ -24919,9 +24985,9 @@ function cardCarga(){
       `<b>Metros nadados</b> dos últimos 7 dias contra a média semanal das últimas 4.`
       +`<br><br>Não confundir com a relação <b>fadiga/fitness</b>, que usa duração × RPE. É um descritor de volume, não uma medida de risco de lesão.`)}</div>
     <div class="grid3" style="margin-top:8px">
-      <div class="kpi"><div class="v">${r.toFixed(2)}</div><div class="l">razão</div></div>
-      <div class="kpi"><div class="v">${(c.ag/1000).toFixed(1)}k</div><div class="l">agudo (7 dias)</div></div>
-      <div class="kpi"><div class="v">${(c.cr/1000).toFixed(1)}k</div><div class="l">habitual (méd/sem)</div></div>
+      <div class="kpi"><div class="v">${nBR(r,2)}</div><div class="l">razão</div></div>
+      <div class="kpi"><div class="v">${nBR(c.ag/1000,1)} km</div><div class="l">agudo (7 dias)</div></div>
+      <div class="kpi"><div class="v">${nBR(c.cr/1000,1)} km</div><div class="l">habitual (méd/sem)</div></div>
     </div>
     <div class="note ${est.t}" style="margin-top:10px">${est.txt}</div>
   </div>`;
@@ -24979,8 +25045,8 @@ function cardCorrelacoes(pro,comPct){
   if(c.carga){const cg=c.carga;
     html+=`<h3 style="margin:12px 0 4px">Carga × desempenho</h3>
       <table><thead><tr><th>carga semanal</th><th class="n">volume</th><th class="n">% vel. PB</th></tr></thead><tbody>
-      ${cg.faixas.map(f=>`<tr><td>${f.nome}</td><td class="n">${(f.load/1000).toFixed(1)}k</td><td class="n" style="font-weight:700">${f.pct.toFixed(0).replace('.',',')}%</td></tr>`).join('')}</tbody></table>
-      ${cg.melhor?`<div class="note" style="margin-top:8px">Melhor % da velocidade do PB observado na faixa de carga <b>${cg.melhor.nome}</b> (~${(cg.melhor.load/1000).toFixed(1)}k/semana). <b>Associação observada</b> — os dados ainda não bastam para estabelecer uma faixa ótima individual.</div>`:''}`;}
+      ${cg.faixas.map(f=>`<tr><td>${f.nome}</td><td class="n">${nBR(f.load/1000,1)} km</td><td class="n" style="font-weight:700">${f.pct.toFixed(0).replace('.',',')}%</td></tr>`).join('')}</tbody></table>
+      ${cg.melhor?`<div class="note" style="margin-top:8px">Melhor % da velocidade do PB observado na faixa de carga <b>${cg.melhor.nome}</b> (~${nBR(cg.melhor.load/1000,1)} km/semana). <b>Associação observada</b> — os dados ainda não bastam para estabelecer uma faixa ótima individual.</div>`:''}`;}
   /* FASE 8 — a tabela trazia n e média; faltava a DISPERSÃO. Duas faixas com
      a mesma média e espalhamentos diferentes não dizem a mesma coisa, e sem
      isso a leitura vira "esta faixa é melhor" a partir de ruído. */
@@ -25311,7 +25377,7 @@ function cardFrescor(pro,comPct){
   const cor=u=>u==='estado atual'?'var(--ok)':u==='peso reduzido'?'var(--rope-ink)':u==='sem dado'?'var(--ink-3)':'var(--clock)';
   const linhas=rs.map(r=>`<tr><td>${r.rot}${r.nota?`<div class="xs muted" style="font-weight:400">${r.nota}</div>`:''}</td>
     <td class="n">${r.dias==null?'—':(r.dias===0?'hoje':r.dias===1?'ontem':r.dias+'d')}${r.data?`<div class="xs muted" style="font-weight:400">${brCurta(r.data)}</div>`:''}</td>
-    <td class="xs" style="text-align:right;color:${cor(r.uso)};font-weight:700">${r.uso}<div class="xs muted" style="font-weight:400">até ${r.atual}d</div></td></tr>`).join('');
+    <td class="xs" style="text-align:right;color:${cor(r.uso)};font-weight:700;white-space:nowrap">${r.uso}<div class="xs muted" style="font-weight:400">até ${r.atual} dias</div></td></tr>`).join('');
   const velhos=rs.filter(r=>r.uso==='só histórico').length;
   return`<div class="card" data-dom="perf" id="c-frescor"><div class="eyebrow">idade dos dados${info('Idade dos dados',
       `Há quanto tempo foi o último registro de cada fonte (a data do dado, não a da sincronia), e se ele ainda descreve o seu <b>estado de hoje</b>.`
@@ -26708,12 +26774,13 @@ function cardTransferencia(pro,motor,comPct,brk){
       const dt=tre.difMedia, dp=st.difMedia;
       cmp=`<div class="sep"></div><div class="eyebrow">custo da segunda metade — ${meio}m + ${meio}m</div>
         <div class="grid2" style="margin-top:8px">
-          <div class="kpi"><div class="v">${dt>=0?'+':''}${fmt(Math.abs(dt),true)}</div><div class="l">no treino (${tre.n} tomadas)</div></div>
-          <div class="kpi"><div class="v">${dp>=0?'+':''}${fmt(Math.abs(dp),true)}</div><div class="l">na prova (${st.n})</div></div>
+          <div class="kpi"><div class="v">${segSinal(dt)}</div><div class="l">no treino (${tre.n} tomadas)</div></div>
+          <div class="kpi"><div class="v">${segSinal(dp)}</div><div class="l">na prova (${st.n})</div></div>
         </div>
-        <div class="xs muted" style="margin-top:6px">${Math.abs(dp-dt)<150?'A queda da segunda metade se comporta na prova como no treino.'
-          :(dp>dt?`Na prova a segunda metade custa <b>${fmt(dp-dt,true)} a mais</b> que no treino — a manutenção de velocidade cede mais em competição.`
-                 :`Na prova a segunda metade custa <b>${fmt(dt-dp,true)} a menos</b> que no treino.`)}</div>
+        <div class="xs muted" style="margin-top:6px">${st.n<3||tre.n<3
+          ? `<b>Amostra pequena</b> (${st.n} prova${st.n>1?'s':''}): os dois números ficam lado a lado, sem conclusão. Com menos de 3 provas, uma prova atípica decide sozinha.`
+          : Math.abs(dp-dt)<150?`Nas ${st.n} provas, a diferença entre as metades ficou parecida com a do treino.`
+          : `Nas ${st.n} provas, a segunda metade saiu em média <b>${segS(dp-dt)} s ${dp>dt?'a mais':'a menos'}</b> que no treino. Descrição, não causa: a saída é diferente (parede no treino, bloco na prova).`}</div>
         <div class="xs muted" style="margin-top:4px">${ref.d}m ${esc(ref.e)} · piscina ${ref.pis==='LC50'?'longa':'curta'} · parciais: <b>${ORIGEM_PARC[usa]}</b>${ord.length>1?` (${pp.n-st.n} de outra origem fora desta média)`:''}${info('Custo da segunda metade',
           `Compara a queda da segunda metade no treino com a da competição — é onde a diferença costuma aparecer.`
           +`<br><br><b>A saída não é equivalente</b>: borda no treino, bloco na prova. Por isso os dois números são descritos lado a lado e <b>não</b> convertidos um no outro.`)}</div>`;
@@ -26775,6 +26842,10 @@ const TR_CRONO={eletronica:'Eletrônica',manual:'Manual'};
 const TR_FONTES={oficial:'Oficial (súmula ou placar)',video:'Vídeo',manual:'Anotação manual'};
 const TR_PROTOCOLO='janelas-v1';
 const segS=ms=>(Math.abs(ms)/1000).toFixed(2).replace('.',',');
+/* número que NÃO é tempo de prova sai em pt-BR: vírgula decimal e ponto de milhar
+   ("1,49", "224,5", "2.406"). Tempo de prova continua no fmt (30.06, 1:07.90). */
+const nBR=(v,d)=>{if(v==null||v==='')return'—';const x=typeof v==='number'?v:parseFloat(v);if(!isFinite(x))return String(v);
+  return d==null?x.toLocaleString('pt-BR',{maximumFractionDigits:4}):x.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});};
 const segSinal=ms=>(ms>0?'+':ms<0?'−':'')+segS(ms)+' s';
 /* modelo de janelas para o formulário: em 50 m numa piscina de 50 não há
    virada (T32); acima de 200 m, parciais de 50 em vez de janelas */
@@ -27139,13 +27210,13 @@ function cardParciais(pro,motor,comPct){
   const linhas=pp.itens.slice().reverse().slice(0,10).map(x=>`<tr>
     <td class="small">${brCurta(x.data)}${x.comp?`<div class="xs muted">${esc(x.comp)}</div>`:''}</td>
     <td class="n">${fmt(x.h1,true)}</td><td class="n">${fmt(x.h2,true)}</td>
-    <td class="n" style="font-weight:700;color:${x.dif>0?'var(--ink-2)':'var(--ok)'}">${x.dif>=0?'+':''}${fmt(Math.abs(x.dif),true)}</td>
+    <td class="n" style="font-weight:700;color:${x.dif>0?'var(--ink-2)':'var(--ok)'}">${segSinal(x.dif)}</td>
     <td class="xs muted">${x.origem==='nd'?'não declarada':x.origem}</td></tr>`).join('');
   const blocos=ord.map(o=>{const s=pp.porOrigem[o];
     return`<div style="border-top:1px solid var(--line);padding:9px 0">
       <div class="row" style="align-items:baseline"><b>${ORIGEM_PARC[o]}</b><div class="grow"></div><span class="xs muted">${s.n} prova(s)</span></div>
-      <div class="xs muted" style="margin-top:3px">diferença média <b class="t">${s.difMedia>=0?'+':''}${fmt(Math.abs(s.difMedia),true)}</b>${s.dp!=null?` · variação entre provas <b class="t">${fmt(s.dp,true)}</b>${s.cv!=null?` (${s.cv.toFixed(0).replace('.',',')}%)`:''}`:' · variação exige 2 provas'}
-      ${s.r!=null?` · abertura × manutenção <b class="t">r=${s.r.toFixed(2)}</b>`:` · abertura × manutenção: ${s.n<4?`precisa de 4 provas (tem ${s.n})`:'sem variação suficiente'}`}</div>
+      <div class="xs muted" style="margin-top:3px">diferença média <b class="t">${segSinal(s.difMedia)}</b>${s.dp!=null?` · variação entre provas <b class="t">${segS(s.dp)} s</b>${s.cv!=null?` (${s.cv.toFixed(0).replace('.',',')}%)`:''}`:' · variação exige 2 provas'}
+      ${s.r!=null?` · abertura × manutenção <b class="t">r = ${nBR(s.r,2)}</b>`:` · abertura × manutenção: ${s.n<4?`precisa de 4 provas (tem ${s.n})`:'sem variação suficiente'}`}</div>
       ${s.r!=null?`<div class="xs muted" style="margin-top:3px">${s.r>0.5?`Quanto mais rápido você abre, <b>mais</b> a segunda metade cede. Associação no seu histórico, com ${s.n} provas — não é causa.`
         :s.r<-0.5?`Abrir mais rápido <b>não</b> tem custado a segunda metade aqui. ${s.n} provas — amostra pequena.`
         :`Abertura e manutenção não andam juntas de forma clara (${s.n} provas).`}</div>`:''}
@@ -27330,12 +27401,13 @@ function mudancas28d(pro,comPct){
      divergência em vez de escolher a leitura que soa melhor. */
   const curto=tendCurtaPct(comPct);
   const contradiz=!!(curto&&curto.dir==='↓');
-  if(cap){let f=`Capacidade ${cap.dPct>0?'subiu':'caiu'} ${Math.abs(cap.dPct).toFixed(0).replace('.',',')}% na <b>média de 28 dias</b>`;
+  /* F07: nada de "capacidade caiu" nem de causa. É velocidade observada no
+     treino, em pontos de % do PB, e depende da composição das séries. */
+  if(cap){const pts=cap.atual-cap.anterior;
+    let f=`A velocidade observada nas tomadas ficou <b>${nBR(Math.abs(pts),0)} pontos ${pts>0?'acima':'abaixo'}</b> na <b>média de 28 dias</b> (de ${nBR(cap.anterior,0)}% para ${nBR(cap.atual,0)}% do PB)`;
     if(cap.dPct>0&&contradiz)
-      f+=`, mas os <b>últimos 7 dias</b> vêm ${Math.abs(curto.pct)}% abaixo dos 21 anteriores — o ganho do mês não está se sustentando na semana`
-        +(cg&&cg.dPct>10?`, com a carga ${cg.dPct.toFixed(0).replace('.',',')}% acima.`:'.');
-    else if(cap.dPct>0)f+=vfc&&vfc.dPct>0?' — recuperação (VFC) melhor sustentou o ganho.':cg&&cg.dPct>0?' — respondeu bem ao aumento de carga.':'.';
-    else f+=cg&&cg.dPct>10?' — pode refletir fadiga do aumento de carga.':vfc&&vfc.dPct<0?' — recuperação (VFC) mais baixa acompanhou a queda.':'.';
+      f+=`, mas os <b>últimos 7 dias</b> vêm ${nBR(Math.abs(curto.atualV-curto.baseV),1)} pontos abaixo dos 21 anteriores — o ganho do mês não está se sustentando na semana`;
+    f+='. Pode refletir a composição das séries (mais ou menos tiros de velocidade), não só a capacidade; veja as três janelas no estado de performance.';
     porque.push(f);}
   return{movers:mov.slice(0,6),porque,curto};
 }
@@ -27345,12 +27417,13 @@ function cardMudancas(pro,comPct){
     const fav=x.sinal===0?null:(x.sinal>0?x.dPct>0:x.dPct<0);
     const cor=fav==null?'var(--ink-2)':(fav?'var(--ok)':'var(--clock)');
     const d=decDinamico(x.anterior,x.atual,x.dec);
-    return`<tr><td>${x.nome}</td><td class="n">${x.anterior.toFixed(d)}${x.un?' '+x.un:''}</td><td class="n" style="font-weight:700">${x.atual.toFixed(d)}${x.un?' '+x.un:''}</td><td class="n" style="color:${cor}">${seta} ${x.dPct>=0?'+':''}${x.dPct.toFixed(0).replace('.',',')}%</td></tr>`;}).join('');
+    const vel=x.nome.indexOf('Capacidade')===0, dp=x.atual-x.anterior;
+    return`<tr><td>${vel?'Velocidade observada (% do PB)':x.nome}</td><td class="n">${nBR(x.anterior,d)}${x.un?' '+x.un:''}</td><td class="n" style="font-weight:700">${nBR(x.atual,d)}${x.un?' '+x.un:''}</td><td class="n" style="color:${cor}">${seta} ${vel?`${dp>0?'+':dp<0?'−':''}${nBR(Math.abs(dp),0)} pontos`:`${x.dPct>=0?'+':''}${x.dPct.toFixed(0).replace('.',',')}%`}</td></tr>`;}).join('');
   return`<div class="card"><div class="eyebrow">o que mudou — 28 dias contra os 28 anteriores${info('O que mudou',
       `Média da janela atual (0–28 dias) comparada à da anterior (28–56 dias).`
       +`<br><br>São <b>médias de mês</b>: não dizem como está a sua semana — isso é a leitura curta, no estado de performance.`)}</div>
     <table><thead><tr><th>indicador</th><th class="n">antes</th><th class="n">agora</th><th class="n">Δ</th></tr></thead><tbody>${linhas}</tbody></table>
-    ${m.porque.length?`<div class="note" style="margin-top:10px"><b>Por quê:</b> ${m.porque.join(' ')} <span class="muted">(leitura de apoio, não causa comprovada)</span></div>`:''}
+    ${m.porque.length?`<div class="note" style="margin-top:10px"><b>Leitura:</b> ${m.porque.join(' ')} <span class="muted">(descrição, não causa)</span></div>`:''}
   </div>`;
 }
 /* ══ FECHAMENTO P2.4/P2.5 (auditoria de 25/12/2026) ═════════════════════════
@@ -27457,7 +27530,7 @@ function svgRadar(dims){
   const dots=dims.map((d,i)=>{if(d.score==null)return'';const[x,y]=pt(i,R*d.score/100);return`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="var(--water)"/>`;}).join('');
   const labels=dims.map((d,i)=>{const[x,y]=pt(i,R+9);const dx=x-cx,dy=y-cy;const an=Math.abs(dx)<8?'middle':dx>0?'start':'end';const yy=y+(Math.abs(dy)<8?(dy<0?-6:12):dy<0?-4:11);
     return`<text x="${x.toFixed(1)}" y="${yy.toFixed(1)}" text-anchor="${an}" font-size="9.5" font-family="Space Grotesk,sans-serif" fill="var(--ink-2)">${d.eixo}${d.score==null?' (—)':''}</text>`;}).join('');
-  return`<div style="display:flex;justify-content:center"><svg viewBox="0 0 250 196" style="width:100%;max-width:290px">${rings}${axes}${area}${dots}${labels}</svg></div>`
+  return`<div style="display:flex;justify-content:center"><svg viewBox="-50 0 350 196" style="width:100%;max-width:360px">${rings}${axes}${area}${dots}${labels}</svg></div>`
     +(completo?'':`<div class="xs muted" style="text-align:center">Eixo sem dado fica marcado com (—): sem ele, o polígono não fecha.</div>`);
 }
 function blocoAssinatura(a){
@@ -28042,7 +28115,7 @@ function blocoExposicao(x){
   const c=x.competitivo;
   return`<div class="eyebrow" style="margin-top:12px">exposição a ${esc(n)} · ${brCurta(x.janela.ini)} a ${brCurta(x.janela.fim)} (${x.janela.dias} dias)</div>
     ${x.semRegistros?`<div class="small muted" style="margin-top:4px">Sem nenhuma repetição cronometrada registrada nesta janela. Sem registro não quer dizer sem treino.</div>`:`
-    <table style="margin-top:4px;width:100%"><thead><tr><th>exposição</th><th class="n">repetições</th><th class="n">metros</th><th class="n">sessões</th><th></th></tr></thead><tbody>
+    <table style="margin-top:4px;width:100%"><thead><tr><th>exposição</th><th class="n">repetições</th><th class="n">metros</th><th class="n">sessões</th><th>detalhe</th></tr></thead><tbody>
       ${lin('Direta (mesma distância, estilo e piscina)',x.direta)}
       ${lin('Relacionada (mesmo estilo, outra distância ou piscina)',x.relacionada,x.relacionada.n?` · ${x.relacionada.porMotivo.distancia} por distância, ${x.relacionada.porMotivo.piscina} por piscina`:'')}
       ${x.desconhecida.n?lin('Piscina não declarada',x.desconhecida):''}
@@ -28108,7 +28181,7 @@ function cardFingerprint(m){
       +(dims.some(d=>d.eixo==='Composição')?`<br><br><b>Composição</b> = %gordura medida.`:'')
       +`<br><br><b>Tendência</b> = direção da capacidade, de todas as provas.`
       +`<br><br>Eixo sem dado confiável <b>sai</b> do gráfico; eixo sem medida mostra só os pontos que existem, sem fechar o polígono.`)}</div>
-    <div style="display:flex;justify-content:center"><svg viewBox="0 0 250 196" style="width:100%;max-width:290px">${rings}${axes}${dataPoly}${dots}${labels}</svg></div>
+    <div style="display:flex;justify-content:center"><svg viewBox="-50 0 350 196" style="width:100%;max-width:360px">${rings}${axes}${dataPoly}${dots}${labels}</svg></div>
     <table style="margin-top:6px"><tbody>${legenda}</tbody></table>
     ${m.exposicao?blocoExposicao(m.exposicao):''}
   </div>`;
@@ -28172,7 +28245,7 @@ function cardModelo(m){
   return`<div class="card" data-dom="perf" id="c-modelo"><div class="row"><div class="eyebrow">modelo de performance</div><div class="grow"></div>
       <div class="kpi" style="text-align:right"><div class="v" style="${c>=70?'color:var(--ok)':c<40?'color:var(--clock)':''}">${c}%</div><div class="l">cobertura</div></div></div>
     <div class="small muted" style="margin-top:4px">Base: ${iv.tiros} tomada(s) com PB na mesma piscina · ${iv.competicoes} prova(s) nadada(s) em competição · ${iv.garmin} dia(s) de relógio · ${iv.exames} exame(s) · ${iv.bio} bioimpedância(s) · ${iv.seco} fora d'água.</div>
-    <div class="xs muted" style="margin-top:6px">Cobertura ${nf}: mede <b>quanto dado existe</b>, e sobe conforme você registra. Não diz quanto o modelo acerta — isso é a <b>confiabilidade</b>, que aparece em cada projeção, separada por prova e piscina.</div>
+    <div class="xs muted" style="margin-top:6px">Cobertura ${nf}: mede <b>quanto dado existe</b>, e sobe conforme você registra. Não diz quanto o modelo acerta${POLITICA_REL.projecaoNumerica?' — isso é a <b>confiabilidade</b>, que aparece em cada projeção, separada por prova e piscina':', nem qualidade ou representatividade dos dados'}.</div>
   </div>`;
 }
 function laudoConsolidado(pro,diag,comPct,brk,sem){
@@ -28306,7 +28379,7 @@ function paginaResumo(pro,motor,comPct){
   const cor=s=>s==null?'':(s>=75?'var(--ok)':s<55?'var(--clock)':'');
   /* 5 — INCERTEZAS. Reunidas de onde elas de fato estão, não escritas à mão. */
   const lim=[];
-  {const pm=ref?precisaoModelo(pro,ref.d,ref.e,ref.pis):null;
+  if(POLITICA_REL.projecaoNumerica){const pm=ref?precisaoModelo(pro,ref.d,ref.e,ref.pis):null;
    if(!pm||!pm.n)lim.push('<b>Nenhuma competição comparada ainda</b> — o modelo não sabe o quanto erra com você nesta prova.');
    else{
      if(pm.n<5)lim.push(`<b>Calibração com n = ${pm.n}</b> — ${pm.estagio.rotulo}. O viés medido ainda é sensível a uma prova atípica.`);
@@ -28316,15 +28389,18 @@ function paginaResumo(pro,motor,comPct){
    }}
   if(POLITICA_REL.notaPreparacao&&pc&&pc.score==null)lim.push(`<b>Preparação competitiva indisponível</b> — ${esc(pc.motivo||'faltam componentes')}.`);
   else if(pc&&pc.confiabilidade<100)lim.push(`<b>${100-pc.confiabilidade}% do peso da preparação competitiva está sem dado</b> — os pesos foram redistribuídos sobre o que sobrou.`);
-  if(!p&&ref)lim.push(`<b>Sem projeção para ${esc(nome)}</b> — ${motivoSemProjecao(pro,ref)}.`);
+  if(!POLITICA_REL.projecaoNumerica){}
+  else if(!p&&ref)lim.push(`<b>Sem projeção para ${esc(nome)}</b> — ${motivoSemProjecao(pro,ref)}.`);
   else if(p&&p.evidencia&&p.evidencia!=='prova')lim.push(`<b>Projeção de ${esc(nome)} sem tomadas recentes desta prova</b> — estimada por ${ROT_EVIDENCIA[p.evidencia]}, e por isso mais conservadora e com faixa mais larga.`);
   for(const x of fr)if(x.uso==='só histórico')lim.push(`<b>${x.rot} desatualizado</b> (${x.dias} dias) — entra como histórico, não como estado de hoje.`);
   if(motor.composicao&&motor.composicao.status&&motor.composicao.status!=='medida')
     lim.push(`<b>Composição corporal ${motor.composicao.status}</b> — fora dos escores.`);
   /* "1/5" e não "1": as seções do documento já são numeradas, e dois contadores
      com o mesmo desenho na mesma página se leem como numeração quebrada. */
+  const anlU=analisesDe(pro).filter(a=>a.tipo==='piscina').sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  const totB=anlU.length?6:5;
   const bloco=(n,titulo,corpo)=>`<section class="doc-sec" style="margin-top:14px">
-    <h2 class="doc-h"><span class="doc-n" style="font-size:.72em;letter-spacing:.02em">${n}/5</span>${titulo}</h2>${corpo}</section>`;
+    <h2 class="doc-h"><span class="doc-n" style="font-size:.72em;letter-spacing:.02em">${n}/${totB}</span>${titulo}</h2>${corpo}</section>`;
   return`<div class="pagina-um" data-dom="prova">
     <div class="eyebrow">resumo executivo</div>
     <h2 style="margin:2px 0 2px">Quadro de indicadores</h2>
@@ -28333,7 +28409,7 @@ function paginaResumo(pro,motor,comPct){
          ela não é explicação, é COMPROMISSO. Um quadro de cinco escores lido por
          um atleta e pelo técnico dele não pode deixar essa ressalva atrás de um
          toque — quem não tocar vai ler escore como chance de vencer. */''}
-    <p class="small muted" style="margin:0 0 4px">Cinco blocos, do estado geral à estimativa da prova. <b>Nenhum deles é probabilidade</b> de nadar bem, vencer ou bater recorde.${info('Como ler este quadro',
+    <p class="small muted" style="margin:0 0 4px">${totB===6?'Seis blocos, do estado geral à última prova analisada':'Cinco blocos, do estado geral à estimativa da prova'}. <b>Nenhum deles é probabilidade</b> de nadar bem, vencer ou bater recorde.${info('Como ler este quadro',
       `Cada número guarda <b>período, fonte, nº de observações</b> e o que ele não permite concluir — abra "como este número é apurado" para ver, ou imprima: no PDF vem tudo aberto.`
       )}</p>
     ${bloco(1,'Como você está hoje',
@@ -28374,7 +28450,7 @@ function paginaResumo(pro,motor,comPct){
         porqueIndisponivel:pc?pc.motivo:'sem prova em foco definida'})
       :'<p class="small muted">Nenhuma prova-alvo definida. Escolha em <b>Marcas</b>.</p>')}
     ${bloco(3,'Carga recente contra a sua referência',
-      fichaIndicador({nome:'Razão aguda:crônica (descritiva)',valor:f.acwr==null?null:f.acwr.toFixed(2)+'×',unidade:'UA (duração × RPE)',
+      fichaIndicador({nome:'Razão aguda:crônica (descritiva)',valor:f.acwr==null?null:nBR(f.acwr,2)+'×',unidade:'UA (duração × RPE)',
         cor:f.acwr==null?'':(f.acwr>1.5?'var(--clock)':f.acwr>=0.8?'var(--ok)':''),
         periodo:'7 dias contra a média das 4 semanas anteriores',fonte:'RPE e duração digitados por você em cada sessão',
         atualizado:idade('carga'),n:f.nSessoes==null?null:f.nSessoes,
@@ -28385,7 +28461,7 @@ function paginaResumo(pro,motor,comPct){
       +(f.diasSemRegistro?`<p class="xs muted" style="margin:6px 0 0"><b>${f.diasSemRegistro} dia(s) sem registro</b> nos últimos 7: dia sem registro não é folga confirmada, então a monotonia não se calcula e a razão é parcial.</p>`:'')
       +(f.cobertura&&f.cobertura.conflitos?`<p class="xs muted" style="margin:6px 0 0"><b>${f.cobertura.conflitos} dia(s) a conferir</b> (treino escrito e nado do relógio): a carga conta só o treino até você responder.</p>`:'')
       +(f.cobertura&&f.cobertura.n?`<p class="xs muted" style="margin:6px 0 0">${f.cobertura.parcial?'<b>Carga parcial:</b> ':''}${f.cobertura.nComRpe} de ${f.cobertura.n} sessão(ões) com RPE e duração nos últimos 7 dias${f.cobertura.minTotal?` · ${Math.round(f.cobertura.minCobertos)} de ${Math.round(f.cobertura.minTotal)} min cobertos`:''}.</p>`:'')
-      +(f.monotonia!=null?fichaIndicador({nome:'Monotonia',valor:f.monotonia.toFixed(1),unidade:'razão',
+      +(f.monotonia!=null?fichaIndicador({nome:'Monotonia',valor:nBR(f.monotonia,1),unidade:'razão',
         periodo:'últimos 7 dias',fonte:'carga diária de sessão',atualizado:idade('carga'),n:null,
         interpretacao:f.monotonia>2.2?'estímulo pouco variado na semana':'variação de estímulo dentro do habitual',
         limitacao:'sensível a semana com poucos treinos registrados'}):''))}
@@ -28400,7 +28476,7 @@ function paginaResumo(pro,motor,comPct){
     ${bloco(5,'O que impede uma conclusão mais forte',
       lim.length?`<ul class="small" style="margin:6px 0 0;padding-left:18px;line-height:1.6">${lim.slice(0,7).map(x=>`<li>${x}</li>`).join('')}</ul>`
         :'<p class="small muted">Nenhuma limitação relevante detectada nas fontes desta prova.</p>')}
-    ${(()=>{const l=analisesDe(pro).filter(a=>a.tipo==='piscina').sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+    ${(()=>{const l=anlU;
       return l.length?bloco(6,`Última prova analisada: ${l[0].dist} m ${esc(l[0].estilo)} ${l[0].piscina}`,blocoAnaliseProva(pro,l[0],'sintese')):'';})()}
   </div>`;
 }
@@ -28420,7 +28496,7 @@ function cardKPIs(pro,motor,sem){
       ?tile(p?`${fmt(p.low,true)}–${fmt(p.high,true)}`:'—', p?`projeção ${p.prova.split(' ')[0]}m ${p.prova.split(' ')[1]} ${p.prova.split(' ')[2]}`:'sem prova-alvo', '', p?'c-provas':null, !!p)
       :(()=>{const r=motor.provaRef, rc=r?refComparavel(pro,r.d,r.e,r.pis):null, v=rc&&(rc.ultima?rc.ultima.tempo:rc.pb);
         return tile(v?fmt(v,true):'—', r?`${rc&&rc.ultima?'última prova':'PB'} ${r.d}m ${r.e} ${r.pis}`:'sem prova-alvo','', r?'c-provas':null);})()}
-    ${tile(a!=null?a.toFixed(2):'—','fadiga / fitness',corAC,'c-fadiga')}
+    ${tile(a!=null?nBR(a,2)+'×':'—','carga aguda ÷ habitual',corAC,'c-fadiga')}
     ${tile(pg?pg.score:'—','recuperação',corPr,'c-prontidao')}
   </div>`;
 }
@@ -28455,7 +28531,8 @@ function cardResumoExec(pro,motor,comPct){
      se contradizendo quando só está olhando dois intervalos diferentes. */
   if(tend)p.push(`capacidade <b>${tend.dir==='↑'?'em evolução':tend.dir==='↓'?'em queda':'estável'} no histórico</b>${tend.detalhe?` (${tend.detalhe})`:''}`);
   if(tend&&tend.curto&&tend.curto.dir!=='→')
-    p.push(`últimos 7 dias <b style="color:${tend.curto.dir==='↑'?'var(--ok)':'var(--clock)'}">${tend.curto.pct>=0?'+':''}${String(tend.curto.pct).replace('.',',')}% em % da velocidade do PB</b> vs. os 21 anteriores`);
+    {const dP=tend.curto.atualV-tend.curto.baseV, j3=tresJanelasVel(comPct);
+     p.push(`últimos 7 dias <b style="color:${tend.curto.dir==='↑'?'var(--ok)':'var(--clock)'}">${dP>0?'+':dP<0?'−':''}${nBR(Math.abs(dP),1)} pontos de % da velocidade do PB</b> vs. os 21 anteriores${j3.n>=2&&!j3.concordam?' (outras janelas apontam para outro lado: veja as três janelas no estado de performance)':''}`);}
   if(prTxt)p.push(`recuperação hoje <b>${prTxt}</b>`);
   if(cargaTxt)p.push(`<b style="color:${cargaCor}">${cargaTxt}</b>`);
   const narr=p.length?(p.join(' · ')+'.'):'Ainda faltam dados para um resumo firme — lance mais tempos e um check-in.';
@@ -28740,14 +28817,14 @@ function telaRelatorio(){
   <div class="card"><div class="eyebrow">panorama</div>
     <div class="grid3" style="margin-top:8px">
       <div class="kpi"><div class="v">${int.length}</div><div class="l">tomadas em intensidade (todas, com ou sem PB)</div></div>
-      <div class="kpi"><div class="v">${(ESF.reduce((t,e)=>t+e.dist,0)/1000).toFixed(1)}k</div><div class="l">metros cronometrados</div></div>
+      <div class="kpi"><div class="v">${nBR(ESF.reduce((t,e)=>t+e.dist,0)/1000,1)} km</div><div class="l">cronometrados</div></div>
       ${/* era o %PB médio dos 120 dias: uma terceira velocidade, de outra janela */''}<div class="kpi"><div class="v">${new Set(int.map(e=>e.data)).size}</div><div class="l">dias com tomada</div></div>
     </div>
   </div>
   ${brk.length?`<div class="card"><div class="eyebrow">custo do segundo 25</div>
-    <h3 style="margin:3px 0 9px">Onde a velocidade escapa</h3>
+    <h3 style="margin:3px 0 9px">Onde a velocidade escapa</h3><div class="xs muted" style="margin:-6px 0 6px">segundo 25 menos o primeiro, em segundos, por tomada de treino</div>
     ${graficoBarras(brk.slice(-10).map(e=>({rot:brCurta(e.data),v:e.delta})))}
-    <div class="small muted" style="margin-top:8px">Média das últimas ${Math.min(brk.length,10)} repetições: <b class="t">+${fmt(brk.slice(-10).reduce((t,e)=>t+e.delta,0)/Math.min(brk.length,10),true)}</b>${(function(){const a=brk.slice(-10).map(e=>{const s1=e.p1/1000,s2=(e.tempo-e.p1)/1000;return(s1>0&&s2>0)?((25/s1-25/s2)/(25/s1)*100):null}).filter(x=>x!=null);if(!a.length)return'';const d=a.reduce((t,x)=>t+x,0)/a.length;return` · queda de velocidade média <b class="t">${d.toFixed(1).replace('.',',')}%</b>`})()}</div>
+    <div class="small muted" style="margin-top:8px">Média das últimas ${Math.min(brk.length,10)} repetições: <b class="t">${segSinal(brk.slice(-10).reduce((t,e)=>t+e.delta,0)/Math.min(brk.length,10))}</b>${(function(){const a=brk.slice(-10).map(e=>{const s1=e.p1/1000,s2=(e.tempo-e.p1)/1000;return(s1>0&&s2>0)?((25/s1-25/s2)/(25/s1)*100):null}).filter(x=>x!=null);if(!a.length)return'';const d=a.reduce((t,x)=>t+x,0)/a.length;return` · queda de velocidade média <b class="t">${d.toFixed(1).replace('.',',')}%</b>`})()}</div>
   </div>`:''}`)}
   ${acc('rel_carga',_N_APOIO+'.3 Carga e recuperação','quanto você treinou e como o corpo respondeu',`
   ${sc('volume',()=>cardCarga())}
@@ -28777,8 +28854,8 @@ function telaRelatorio(){
       return`<div class="note ${rot[0]}" style="margin-top:8px">${rot[1]}${c.motivo?` <span class="xs muted">(${esc(c.motivo)})</span>`:''}</div>`;})()}
     ${(function(b){const marc=BIO_M.filter(([k])=>b[k]!=null);const tm=tmbDe(b),imc=imcDe(b);
       const susp=(typeof bioSuspeita==='function')&&bioSuspeita(b);
-      return`${marc.length?`<table style="margin-top:6px"><tbody>${marc.map(([k,nome,un])=>`<tr><td>${nome}</td><td class="n" style="text-align:right;font-weight:700">${b[k]} <span class="xs muted">${un}</span>${k==='gordura'&&susp?' <span class="xs" style="color:var(--clock);font-weight:600">implausível · ver estimativa</span>':''}</td></tr>`).join('')}</tbody></table>`:''}
-      ${(tm!=null||imc!=null)?`<div class="note" style="margin-top:8px">${imc!=null?`IMC <b>${imc}</b>. `:''}${tm!=null?`TMB estimada: <b>${tm} kcal/dia</b>.`:''} <span class="xs muted">estimativa por composição corporal</span></div>`:''}
+      return`${marc.length?`<table style="margin-top:6px"><tbody>${marc.map(([k,nome,un])=>`<tr><td>${nome}</td><td class="n" style="text-align:right;font-weight:700">${nBR(b[k])} <span class="xs muted">${un}</span>${k==='gordura'&&susp?' <span class="xs" style="color:var(--clock);font-weight:600">implausível · ver estimativa</span>':''}</td></tr>`).join('')}</tbody></table>`:''}
+      ${(tm!=null||imc!=null)?`<div class="note" style="margin-top:8px">${imc!=null?`IMC <b>${nBR(imc)}</b>. `:''}${tm!=null?`TMB estimada: <b>${nBR(tm)} kcal/dia</b>.`:''} <span class="xs muted">estimativa por composição corporal</span></div>`:''}
       ${flagsBio(b).map(f=>`<div class="note ${f.t}" style="margin-top:8px">${f.txt}</div>`).join('')}`;
     })([...pro.bioimp].sort((a,b)=>b.data.localeCompare(a.data))[0])}</div>`:''}
   ${sc('composição',()=>cardComposicaoRelativa(pro))}
@@ -28831,11 +28908,11 @@ function diagnostico(comPct,brk,sem,pro){
   const exameForte=exFlags.some(f=>f.forte);
 
   if(deltaMd!=null){
-    if(deltaMd>2600)foco.push({t:'warn',txt:`O segundo 25 está custando em média <b>+${fmt(deltaMd,true)}</b> a mais que o primeiro. Esse é o seu maior ponto de perda: o limitador é manutenção de velocidade, não velocidade de largada.`});
-    else foco.push({t:'ok',txt:`Diferencial médio de <b>+${fmt(deltaMd,true)}</b> entre os 25. A manutenção do segundo 25 está estável, e o primeiro 25 mostra margem de velocidade relativa.`});
+    /* F07: é descrição do TREINO (saída da parede). Não conclui limitador de prova. */
+    foco.push({t:'',txt:`Nas tomadas de treino, o segundo 25 sai em média <b>${segS(deltaMd)} s</b> mais lento que o primeiro. É descrição do treino, com saída da parede; não diz qual é o seu limitador na prova.`});
   }
   if(md!=null){
-    if(md<90)foco.push({t:'',txt:`Os últimos <b>${nMd}</b> tomadas saíram a <b>${md.toFixed(0).replace('.',',')}%</b> da sua melhor marca. Baixa exposição recente a esforços curtos em intensidade específica de prova. <i>Leitura para o técnico: avaliar se a preparação traz estímulo específico suficiente.</i>`});
+    if(md<90)foco.push({t:'',txt:`As últimas <b>${nMd}</b> tomadas saíram a <b>${md.toFixed(0).replace('.',',')}%</b> da sua melhor marca. Baixa exposição recente a esforços curtos em intensidade específica de prova. <i>Leitura para o técnico: avaliar se a preparação traz estímulo específico suficiente.</i>`});
     else if(md>=95)foco.push({t:'ok',txt:`Média de <b>${md.toFixed(0).replace('.',',')}%</b> do seu melhor tempo nos últimos <b>${nMd}</b> tomadas. Tomadas perto da velocidade do PB; leitura descritiva, sem recomendação.`});
     else foco.push({t:'',txt:`Média de <b>${md.toFixed(0).replace('.',',')}%</b> do melhor tempo nos últimos <b>${nMd}</b> tomadas. <i>Leitura descritiva para o técnico.</i>`});
   }
@@ -28871,13 +28948,13 @@ function graficoBarras(arr,crescerBom){
   const W=600,H=155,P=28,mx=Math.max(...arr.map(a=>a.v)),mn=Math.min(...arr.map(a=>a.v)),rg=(mx-mn)||1;
   const bw=(W-2*P)/arr.length;
   const bom=crescerBom?mx:mn;
-  const resumo=arr.map(a=>`${a.rot}: ${crescerBom?(a.v/1000).toFixed(1)+' mil':fmt(a.v,true)}`).join(', ');
+  const resumo=arr.map(a=>`${a.rot}: ${crescerBom?nBR(a.v/1000,1)+' mil':segS(a.v)+' s'}`).join(', ');
   return`<svg class="chart" role="img" aria-label="Gráfico de barras. ${esc(resumo)}" viewBox="0 0 ${W} ${H}">
     ${arr.map((a,i)=>{const h=20+((a.v-mn)/rg)*(H-2*P-20);
       return`<rect x="${(P+i*bw+bw*.16).toFixed(1)}" y="${(H-P-h).toFixed(1)}" width="${(bw*.68).toFixed(1)}" height="${h.toFixed(1)}"
         fill="${a.v===bom?'var(--ok)':'var(--water)'}" opacity="${a.v===bom?1:.75}" rx="5"/>
       <text x="${(P+i*bw+bw*.5).toFixed(1)}" y="${H-P+14}" font-size="10" fill="var(--ink-2)" text-anchor="middle" font-family="Space Grotesk,sans-serif">${a.rot}</text>
-      <text x="${(P+i*bw+bw*.5).toFixed(1)}" y="${(H-P-h-5).toFixed(1)}" font-size="11" fill="var(--ink)" text-anchor="middle" font-family="Space Mono,monospace">${crescerBom?(a.v/1000).toFixed(1)+'k':fmt(a.v,true)}</text>`}).join('')}
+      <text x="${(P+i*bw+bw*.5).toFixed(1)}" y="${(H-P-h-5).toFixed(1)}" font-size="11" fill="var(--ink)" text-anchor="middle" font-family="Space Mono,monospace">${crescerBom?nBR(a.v/1000,1)+'k':segS(a.v)}</text>`}).join('')}
     <line x1="${P}" y1="${H-P}" x2="${W-P}" y2="${H-P}" stroke="var(--line-forte)"/></svg>`;
 }
 /* PDF/impressão que funciona no CELULAR: monta uma página isolada só com o
@@ -28976,6 +29053,11 @@ function enviarParaImpressao(corpo,titulo){
     .card,.ficha,.note,tr,.par-num,svg{break-inside:avoid;page-break-inside:avoid}
     h2,h3,.doc-h,.eyebrow,.doc-nivel{break-after:avoid;page-break-after:avoid}
     thead{display:table-header-group}
+    /* PDF do celular (html2canvas): gradiente com "transparent" sai como mancha
+       cinza, e a seta de abrir/fechar não tem função no papel */
+    .sup-brilho{background:var(--card,#fff)!important}
+    .acc-chev{display:none!important}
+    summary{list-style:none}summary::-webkit-details-marker{display:none}summary::after,summary::before{content:none!important;display:none!important}
     /* ⚠️ SEM ISTO A JANELA NÃO TEM SAÍDA, e o comentário não pode usar crase:
        ele mora DENTRO de um template literal, e a crase fecharia a string.
        Ela se fecha sozinha no evento onafterprint, que
@@ -29025,6 +29107,17 @@ function enviarParaImpressao(corpo,titulo){
     +'var M360_LIBS='+JSON.stringify(PDF_LIBS)+',M360_NOME='+JSON.stringify(nomeArq)+';'
     +'function m360Lib(x){return new Promise(function(ok,er){var s=document.createElement("script");s.src=x[0];s.integrity=x[1];s.crossOrigin="anonymous";s.onload=ok;s.onerror=function(){er(new Error("sem internet para gerar o PDF"))};document.head.appendChild(s);});}'
     +'function m360Celular(){try{return !!(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[new File(["x"],"x.pdf",{type:"application/pdf"})]}));}catch(e){return false;}}'
+    /* F09 no celular: onde cortar vem do DOM, não do pixel. Dentro de um cartão
+       a borda lateral nunca é "linha branca", então o corte antigo caía no meio
+       de gráfico e de tabela. Aqui: candidatos = topo de cada bloco; proibido =
+       dentro de linha de tabela, gráfico, parágrafo, nota, número, e logo
+       depois de um título. */
+    +'function m360Cortes(alvo){var r0=alvo.getBoundingClientRect().top,ok=[],pr=[];'
+    +'alvo.querySelectorAll(".card,.ficha,.doc-sec,section,details,tr,p,li,.note,.row,.kpi,.grid2,.grid3,.par-num,table,svg,h2,h3,.eyebrow,.doc-nivel,.acc-h,summary,.card>*,.accbody>*,.doc-sec>*,details>div>*").forEach(function(e){var b=e.getBoundingClientRect();if(b.height>0)ok.push(b.top-r0-3);});'
+    +'alvo.querySelectorAll("tr,svg,p,li,.note,.kpi,.row,img,.par-num,.doc-h,h2,h3,.eyebrow").forEach(function(e){var b=e.getBoundingClientRect();if(b.height>0&&b.height<700)pr.push([b.top-r0-1,b.bottom-r0+1]);});'
+    +'alvo.querySelectorAll("h2,h3,.doc-h,.doc-nivel,.eyebrow,.acc-h,summary").forEach(function(e){var b=e.getBoundingClientRect();if(b.height>0)pr.push([b.top-r0-1,b.bottom-r0+70]);});'
+    +'ok.sort(function(a,b){return a-b});return{ok:ok,pr:pr};}'
+    +'function m360Livre(cs,y){for(var i=0;i<cs.pr.length;i++){if(y>cs.pr[i][0]&&y<cs.pr[i][1])return false;}return true;}'
     +'function m360Branca(ctx,w,y){var d=ctx.getImageData(0,y,w,1).data;for(var i=0;i<d.length;i+=16){if(d[i]<235||d[i+1]<235||d[i+2]<235)return false;}return true;}'
     +'async function m360Pdf(){var d=document.getElementById("m360-dica"),b=document.getElementById("m360-ir"),bar=document.querySelector(".m360-sair");'
     +'if(window.M360_ARQ){try{await navigator.share({files:[window.M360_ARQ],title:M360_NOME});}catch(e){if(!e||e.name!=="AbortError")d.textContent="O aparelho não abriu o compartilhar: "+(e&&e.message||e);}return;}'
@@ -29032,13 +29125,19 @@ function enviarParaImpressao(corpo,titulo){
     +'try{b.disabled=true;d.textContent="Gerando o PDF…";'
     +'if(!window.html2canvas)await m360Lib(M360_LIBS.h2c);if(!window.jspdf)await m360Lib(M360_LIBS.jspdf);'
     +'try{await document.fonts.ready;}catch(e){}var alvo=document.getElementById("m360-corpo");bar.style.display="none";'
-    +'var wAnt=alvo.style.width;alvo.style.width="760px";document.body.style.minWidth="790px";'
-    +'var c=await html2canvas(alvo,{scale:2,backgroundColor:"#ffffff",useCORS:true,windowWidth:800,width:760});'
+    +'var wAnt=alvo.style.width;alvo.style.width="760px";document.body.style.minWidth="790px";var cs=null;'
+    +'var c=await html2canvas(alvo,{scale:2,backgroundColor:"#ffffff",useCORS:true,windowWidth:800,width:760,onclone:function(d){try{cs=m360Cortes(d.getElementById("m360-corpo"));}catch(e){}}});'
+    +'if(!cs)cs=m360Cortes(alvo);'
     +'alvo.style.width=wAnt;document.body.style.minWidth="";bar.style.display="";'
     +'var ctx=c.getContext("2d"),pdf=new jspdf.jsPDF({unit:"mm",format:"a4"}),M=8,larg=210-2*M,pxmm=c.width/larg,alt=Math.floor((297-2*M)*pxmm),y=0,p=0;'
-    +'while(y<c.height){var fim=Math.min(c.height,y+alt);if(fim<c.height){var k=fim;while(k>y+alt*0.6&&!m360Branca(ctx,c.width,k))k-=2;if(k>y+alt*0.6)fim=k;}'
-    +'var h=fim-y,f=document.createElement("canvas");f.width=c.width;f.height=h;f.getContext("2d").fillStyle="#fff";f.getContext("2d").fillRect(0,0,c.width,h);f.getContext("2d").drawImage(c,0,y,c.width,h,0,0,c.width,h);'
-    +'if(p)pdf.addPage();pdf.addImage(f.toDataURL("image/jpeg",0.9),"JPEG",M,M,larg,h/pxmm);y=fim;p++;}'
+    +'var esc=c.width/760,alt=Math.floor((297-2*M-6)*pxmm),fol=[];'
+    +'while(y<c.height){var fim=Math.min(c.height,y+alt);if(fim<c.height){var achou=0;'
+    +'for(var i=cs.ok.length-1;i>=0;i--){var k=Math.round(cs.ok[i]*esc);if(k<=y+alt&&k>y+alt*0.5&&m360Livre(cs,cs.ok[i])){fim=k;achou=1;break;}}'
+    +'if(!achou){var k2=fim;while(k2>y+alt*0.6&&!m360Branca(ctx,c.width,k2))k2-=2;if(k2>y+alt*0.6)fim=k2;}}'
+    +'fol.push([y,fim]);y=fim;}'
+    +'for(p=0;p<fol.length;p++){var y0=fol[p][0],h=fol[p][1]-y0,f=document.createElement("canvas");f.width=c.width;f.height=h;var g=f.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,h);g.drawImage(c,0,y0,c.width,h,0,0,c.width,h);'
+    +'if(p)pdf.addPage();pdf.addImage(f.toDataURL("image/jpeg",0.9),"JPEG",M,M,larg,h/pxmm);'
+    +'pdf.setFontSize(8);pdf.setTextColor(110);pdf.text("Página "+(p+1)+" de "+fol.length,210-M,297-5,{align:"right"});}'
     +'window.M360_ARQ=new File([pdf.output("blob")],M360_NOME+".pdf",{type:"application/pdf"});'
     +'b.disabled=false;b.textContent="Compartilhar PDF";d.textContent="PDF pronto ("+p+" folha"+(p>1?"s":"")+"). Toque em Compartilhar PDF para enviar ou salvar.";'
     +'}catch(e){bar.style.display="";b.disabled=false;d.textContent="Não consegui gerar o PDF: "+(e&&e.message||e)+". Tente de novo.";}}'
