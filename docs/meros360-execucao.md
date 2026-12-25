@@ -718,3 +718,57 @@ Ver `docs/meros360-execucao-P2.5.md`: causa raiz, antes e depois, série de refe
 
 **Recomendação de gate:** G0 condicionado aos três itens parciais e ao T89 manual. Não iniciar P2.6 nem P3.1.
 
+### Fechamento — segunda rodada (decisões do Bruno, 25/12/2026)
+
+**Decisões do Bruno**
+- O radar **fica**.
+- F08 e F09: executar.
+- F11: só com aceite do atleta.
+- V05: concordou que fique parcial.
+- F07: pediu explicação antes de decidir.
+
+**O que mudou**
+- **Radar de volta, com escala documentada.** `eixosAssinatura` e `svgRadar`:
+  - Velocidade = % contra o teste confirmado (teto 100 só no desenho, valor bruto na tabela);
+  - Constância = 100 − 12 × CV;
+  - Evolução = 50 + 10 × % de melhora (50 = sem mudança);
+  - Recuperação = índice geral.
+  - O "i" explica a escala. Eixo sem dado fica marcado com (—) e não fecha o polígono. A tabela de valores brutos continua.
+- **F08: "tomada de tempo"** no texto visível do relatório e do extrato, trecho por trecho. O leitor de treinos, os valores gravados (`fonte:'tiro'`) e a tela de cronometragem do técnico não mudaram.
+  - Um nome de teste dentro de `TESTES_LEGADO_EXIBICAO` tinha sido trocado por engano; foi restaurado.
+- **F08: cobertura.**
+  - Agora é medida sobre o máximo possível, com os componentes listados no "i" (`coberturaComp`). Antes, o teto real era 90 e o texto não dizia.
+  - O texto diz que cobertura não é qualidade, representatividade nem acerto.
+  - Os dois universos de tomadas ganharam nomes distintos: as que têm PB comparável e todas as de intensidade.
+- **F08: datas relativas.** "Hoje", "ontem" e "há N dias" vêm com a data do último **dado**, e o rótulo virou "Último registro" (não é a data da sincronia).
+- **F08: metodologia coerente com a política.** Com a projeção suspensa, o texto não descreve mais crédito de bloco ou taper, nem confiabilidade, como coisas que valem. "6.1 Projeção e aprendizado" virou "6.1 Modelo, dados e prova". A frase sobre "direção de carga, reduzir/manter/aumentar" foi trocada por sugestão de conversa.
+- **F09: impressão.**
+  - "Página X de Y" via `@page` com caixas de margem (`counter(page)` e `counter(pages)`).
+  - Quebras controladas: cartão, linha de tabela e gráfico não se partem; título não fica sozinho no fim da página; cabeçalho de tabela se repete.
+  - Percentuais exibidos com vírgula (46 trechos; só na exibição, a conta não muda).
+  - Tempos de prova continuam no formato de súmula (30.34).
+- **F09: conferido num PDF de verdade.** O Edge sem janela imprimiu a página de impressão da demonstração. Resultado:
+  - Síntese com 3 páginas, Resumido com 7 e Completo com 12;
+  - todas as páginas com "Página X de Y";
+  - a página com menos texto tem mais de 700 caracteres (nenhuma quase vazia);
+  - nenhum percentual com ponto, NaN, undefined, "taper" ou frase proibida.
+  - **Não verificado:** a aparência visual (esta máquina não desenha as páginas do PDF); e se, no Chrome do celular com "cabeçalhos e rodapés" ligado, o cabeçalho do navegador volta junto com a margem nova. Isso fica no T89.
+- **F11: provas da equipe só com aceite.**
+  - Em Competições, o cartão "Provas da equipe em que você foi inscrito" traz o botão "Vou nadar".
+  - Só a prova confirmada entra em "minhas competições" (com `origemEquipe` e `aceitoEm`) e daí na fila de cortes.
+  - Não duplica prova que já existe nas competições pessoais (mesma data, piscina, distância e estilo).
+
+**Testes:** app com 626, todos passando. Mais regras com 110 e script com 8 (não mudaram nesta rodada).
+- Testes antigos atualizados porque o texto mudou de propósito (F08): "15 tomadas", "sem tomada medida", "Último registro", "sem tomadas recentes desta prova" e a contagem que aceita "tomada".
+
+**Estado dos itens**
+
+| Item | Estado |
+|---|---|
+| F01–F06, F10 | atendido |
+| Radar | mantido com escala documentada |
+| F08, F09 | atendido; o visual do PDF fica para o T89 |
+| F11 | atendido |
+| F07 | aguarda o Bruno |
+| V05 | parcial aceito |
+
