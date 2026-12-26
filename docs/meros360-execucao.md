@@ -925,3 +925,99 @@ Observação: com o estado da demo salvo no navegador, o teste de carga "dia sem
 - **Celular físico:** o PDF foi gerado com o caminho do celular emulado, não num aparelho.
 - **Schema:** o app não guarda a faixa de referência do laboratório nem a unidade por valor; o cartão diz isso.
 - **Parser de bioimpedância:** quando o laudo diz "massa magra", o valor é gravado no campo `musculo`. O rótulo agora diz "como registrada". O parser não foi mudado, porque isso alteraria dados persistidos.
+
+## Hotfix definitivo de velocidade observada (25/12/2026)
+
+**Base:** `ed50724` (v2.27.19), com o PR #220 (hotfix 8.4) já no ar. Suíte do app em 648/648 na base.
+**Branch:** `hotfix-velocidade`, um PR só. O merge não foi feito.
+**Escopo:** P2.6 e P3.1 não foram iniciados. Projeção e nota de preparação continuam suspensas.
+
+### Causa raiz (arquivo `index.html`, v2.27.19)
+- `referenciaTreino` (~l. 27921) só aceita tomada com `teste:true`.
+- `teste` só é ligado em `coletarEsforcos` (~l. 23745), quando o texto da série contém "teste", "CSS" ou "máx".
+- `assinaturaProva` (~l. 27952) recebia só as tomadas de treino (`ESF`) e nunca `pro.resultados`, então competição oficial não entrava em nenhum caminho do eixo.
+- `eixosAssinatura` (~l. 27968) desenhava a Velocidade só com `velocidadeVsReferencia` em `ok`.
+
+Resultado: com competição em 03–05/12 e dezenas de tomadas, o eixo saía indisponível.
+
+### Metodologia efetiva
+
+**`velocidadeObservada(efs, alvo, pro, D)` (`velobs-v2`)** é pura e não lê teste confirmado nem calibração.
+
+| Item | Regra |
+|---|---|
+| Entradas | competições oficiais (`pro.resultados`) e tomadas de treino |
+| Janela | 120 dias corridos, inclusive (`maisDias(D,-119)` ≤ data ≤ D); futuro excluído; o que é anterior vira `historicoAnterior`, identificado e fora das contas |
+| Prova | mesma distância, estilo e piscina; outra piscina declarada é excluída, sem conversão; tomada sem piscina declarada é grupo à parte, sem %PB |
+| Competição válida | tempo > 0 e sem situação (DQ/DNS/DNF); não exige etiqueta de teste |
+| Tomada válida | tempo positivo e finito; vale sem zona, sem etiqueta e com saída desconhecida |
+| Quarentena | mantida: `suspeito`/`quarentena`, ou acima de `PCT_TIRO_MAX` do PB sem confirmação; quebrada em parciais fica fora |
+| Velocidade | v = distância (m) ÷ tempo (s), sem arredondar por dentro; é a velocidade média da distância |
+| Grupos | origem × piscina × saída (bloco/parede/desconhecida) × equipamento (assistivo/sem/não declarado) × zona declarada |
+| Por grupo | n, sessões ou competições, melhor tempo e v, data, mediana de v, P90 (interpolação linear, só com n ≥ 10, limiar operacional), última data, histórico anterior do grupo |
+| Deduplicação | só por identificador estável (`chave`/`id`); tempos iguais em sessões diferentes não se fundem |
+| Exclusões | contadas por motivo |
+
+**`eixoVelocidade(vo)` (`velaxis-v1`)** aplica a hierarquia do pedido:
+1. Treino na piscina da prova, sem equipamento assistivo conhecido, com PB oficial: 100 × PB ÷ melhor tomada.
+   - Prefere saída conhecida e o grupo mais veloz; desempate por data e depois por chave.
+   - Saída diferente da do PB vira "comparação aritmética entre protocolos".
+2. Sem esse treino, com competição na janela e PB: 100 × PB ÷ melhor competição. 100% = igual ao PB.
+3. Sem PB: melhor tomada anterior do mesmo grupo. Se a melhor é a própria observação, não há percentual (seria autorreferência).
+4. Só equipamento assistivo, ou sem referência: "Velocidade observada: X m/s — referência relativa indisponível".
+5. Nenhuma observação válida: "Sem registros válidos de velocidade nos últimos 120 dias", com motivos e histórico anterior.
+
+O radar só desenha a Velocidade no caso relativo, com teto 100 no desenho e valor bruto na tabela.
+
+**Teste máximo confirmado.** Continua calculado (`velocidadeVsReferencia`, intocado) como uma linha à parte e não decide mais a velocidade. Calibração P2.3 (`baseDeTeste`), CSS, previsões, veto e históricos 8.4 não foram mexidos.
+
+**Uma estrutura só.** O mesmo objeto (`assinatura.velocidade` e `assinatura.velObservada`, `assin-v4`) alimenta radar, tabela, quadro de grupos e PDF. O PDF é o clone da tela.
+
+**`MANIFESTO_REL` v2.** Entrou o item `eixo-velocidade`, verificado por `verificaContratoVelocidade(a, html)` sobre o HTML renderizado:
+
+| O contrato confere |
+|---|
+| estado coerente com o número de observações |
+| % presente no caso relativo |
+| m/s e o rótulo exigido no caso absoluto |
+| nenhuma mensagem legada de indisponibilidade |
+| desenho do radar igual ao valor |
+
+### Testes
+
+| Suíte | Resultado |
+|---|---|
+| App (cópia sem Firebase, armazenamento limpo) | **666/666** |
+| Backend (`previsoes.test.mjs`) | 8 ok |
+| Firestore (emulador) | 110/110 |
+
+- **Novos (18):** HOTFIX-VEL-01 a 18, com dados sintéticos.
+  - 01: competição de 30,06 s dá 1,66334 m/s.
+  - 02: treino de 31,29 s dá 1,59795 m/s e 96,069% do PB.
+  - Os demais cobrem 31 e 51 tomadas, sem PB, equipamento assistivo, protocolos e zonas, livre × peito, SC25 × LC50, limites de 120 dias, DQ/DNS/quarentena, deduplicação, sem registros, valor acima de 100%, P90 com n = 9 e n = 10, tela e PDF com o contrato, relatório inteiro, calibração e P0, 8.4 e privacidade, e águas abertas.
+- **Atualizados porque o contrato mudou de propósito:** HOTFIX-84-08, 09 e 10 (a observada agora alimenta o eixo; quarentena e histórico têm novos nomes) e duas fixtures do radar (P2.5) no formato `velaxis-v1`.
+
+### Evidência antes/depois (demo PRO, sem dado real)
+
+| | Eixo Velocidade |
+|---|---|
+| Antes (v2.27.19) | "(—)", indisponível: "sem teste confirmado…" |
+| Depois | **90,4%**: melhor tomada 33.40 = 1,50 m/s contra o PB 30.21, rotulada como comparação aritmética |
+
+No quadro de grupos, depois:
+
+| Grupo | Resultado |
+|---|---|
+| Competição oficial (bloco) | 1 resultado (15/12), 1,65 m/s, 99,6% |
+| Treino | 30 tomadas, mediana 1,50 m/s, P90 1,50 m/s |
+
+PDF do celular gerado no navegador: 10 folhas numeradas, eixo desenhado e nenhuma mensagem legada.
+
+### Limitações e pendências
+- **Homologação real:** falta gerar no celular os relatórios de 50 livre e 50 peito SC25 com os dados do Bruno e conferir:
+  - a competição de 03–05/12 reconhecida;
+  - o eixo com valor;
+  - as contagens contra a origem.
+- **Coortes diferentes:** "31 versus 51" podem ser coortes diferentes, por janela (42 × 120 dias) ou por piscina declarada; o quadro mostra cada contagem com a sua janela.
+- **Saída não declarada:** na demo, as tomadas vêm sem saída declarada, então o eixo avisa "só há tomadas com saída não declarada". Isso é limitação do registro, não do cálculo.
+- **Fora do escopo, sem mudança:** na demo, o índice de recuperação mostrou "há -1 dias (26/12)", porque o dado do relógio da demo tem data de amanhã.
