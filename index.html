@@ -12164,6 +12164,153 @@ teste('fechamento','F09 · PDF do celular corta pelo DOM e numera as folhas',a=>
   a.ok(src.indexOf('.sup-brilho{background:var(--card,#fff)!important}')>=0,'sem mancha de gradiente');
   a.ok(svgRadar([{eixo:'Velocidade',score:null},{eixo:'Constância',score:80},{eixo:'Evolução',score:60},{eixo:'Recuperação',score:55}]).indexOf('viewBox="-50 0 350 196"')>=0,'radar com folga para o rótulo');
 });
+/* ── HOTFIX-84 · HISTÓRICO 8.4, VELOCIDADE OBSERVADA E COERÊNCIA (25/12/2026) ──
+   Dados sintéticos; nenhum dado real de saúde. */
+const _ex84=(k,dias,vals,extra)=>({id:'e'+k,data:_dAtras(dias),vals,obs:'',...(extra||{})});
+const _bio84=(k,dias,o)=>({id:'b'+k,data:_dAtras(dias),...o});
+const _pro84=()=>_atleta({pbs:{'50 livre SC25':26500,'50 peito SC25':33000},alvos:['50 livre','50 peito'],
+  exames:[600,500,400,300,200,150].map((d,i)=>_ex84(i,d,{ferritina:40+i*5,hemoglobina:14+i*0.1,...(i===0?{zinco:80}:{})})),
+  bioimp:[600,500,400,300,200,150].map((d,i)=>_bio84(i,d,{peso:80-i*0.5,gordura:i===3?4:18-i*0.3,agua:55,musculo:35+i*0.2,visceral:8,tmb:1800,altura:180}))});
+const _txt84=h=>{const d=document.createElement('div');d.innerHTML=h;return d.textContent;};
+teste('HOTFIX-84','HOTFIX-84-01 · seis coletas e seis bioimpedâncias antigas aparecem no histórico, último valor preservado',a=>{
+  const pro=_pro84(), h=historicoCorpo(pro,hoje());
+  a.eq(h.exames.n,6,'6 coletas, todas com mais de 120 dias'); a.eq(h.bio.n,6,'6 medições');
+  const fe=h.exames.series.find(s=>s.k==='ferritina'); a.eq(fe.pontos.length,6,'6 pontos de ferritina');
+  a.eq(fe.pontos[5].v,65,'último valor preservado');
+  const html=cardHistExamesRel(h)+cardHistBioRel(h), t=_txt84(html);
+  a.ok((html.match(/<svg class="chart"/g)||[]).length>=4,'gráficos desenhados');
+  a.ok(t.indexOf(brData(_dAtras(600)))>=0,'a coleta mais antiga aparece com data e ano');
+  a.ok(/6 coleta\(s\)/.test(t)&&/6 medição\(ões\)/.test(t),'contagem bate com os pontos');});
+teste('HOTFIX-84','HOTFIX-84-02 · marcador que só existe numa coleta antiga',a=>{
+  const h=historicoCorpo(_pro84(),hoje()), z=h.exames.series.find(s=>s.k==='zinco');
+  a.ok(z&&z.pontos.length===1&&z.pontos[0].data===_dAtras(600),'zinco presente, com a data antiga');
+  a.ok(/sem tendência/.test(leituraSerie(z)),'um ponto: sem tendência');});
+teste('HOTFIX-84','HOTFIX-84-03 · ordem invertida, duplicata e correção',a=>{
+  const pro=_atleta({exames:[_ex84(1,10,{ferritina:50}),_ex84(0,90,{ferritina:30}),_ex84(1,10,{ferritina:55},{editadoEm:'2099-01-01'})]});
+  const h=historicoCorpo(pro,hoje());
+  a.eq(h.exames.datas,[_dAtras(90),_dAtras(10)],'ordem cronológica');
+  a.eq(h.exames.dup,1,'duplicata unificada pelo id');
+  const s=h.exames.series[0]; a.eq(s.pontos[1].v,55,'a correção mais nova vence'); a.ok(s.pontos[1].corrigido,'e fica rastreável');});
+teste('HOTFIX-84','HOTFIX-84-04 · unidades separadas, nulo não vira zero, zero válido fica',a=>{
+  const pro=_atleta({exames:[_ex84(0,30,{pcr:0,ck:null}),_ex84(1,20,{pcr:1.2,ck:'<5'})],
+    bioimp:[_bio84(0,30,{peso:80,gordura:18}),_bio84(1,20,{peso:79,gordura:null})]});
+  const h=historicoCorpo(pro,hoje());
+  const p=h.exames.series.find(s=>s.k==='pcr'); a.eq(p.pontos.map(x=>x.v),[0,1.2],'zero digitado é valor');
+  const ck=h.exames.series.find(s=>s.k==='ck'); a.eq(ck.pontos.length,0,'nulo não vira ponto'); a.eq(ck.naoNumericos[0].bruto,'<5','texto bruto preservado');
+  const g=h.bio.series.find(s=>s.k==='gordura'); a.eq(g.pontos.length,1,'gordura nula fica de fora, não zero');
+  const grupos=new Set(h.bio.series.map(s=>s.grupo)); a.ok(grupos.has('kg')&&grupos.has('%'),'kg e % separados');
+  a.ok(h.bio.series.every(s=>(graficoHist(s).match(/<polyline/g)||[]).length<=1),'uma série por gráfico');});
+teste('HOTFIX-84','HOTFIX-84-05 · bioimpedância suspeita e estimativa: marcadas e fora de score',a=>{
+  const pro=_pro84(), h=historicoCorpo(pro,hoje());
+  const g=h.bio.series.find(s=>s.k==='gordura'); a.ok(g.pontos.some(q=>q.suspeito),'gordura 4% marcada como suspeita');
+  const svg=graficoHist(g); a.ok(/stroke="var\(--clock\)"/.test(svg),'marcador distinto');
+  const pl=(svg.match(/points="([^"]+)"/)||[])[1]||''; a.eq(pl.trim().split(' ').length,5,'o suspeito não entra na linha');
+  a.ok(h.bio.derivados.some(d=>d.k==='mmAgua'&&d.origem==='estimativa'&&/0,732/.test(d.formula)),'estimativa pela água separada, com fórmula');
+  a.ok(h.bio.series.find(s=>s.k==='musculo').nome.indexOf('como registrada')>=0,'massa muscular não vira massa magra');
+  const hT=historicoCorpo(_atleta({bioimp:[_bio84(0,30,{peso:80,gordura:18}),_bio84(1,20,{peso:80,gordura:4}),_bio84(2,10,{peso:80,gordura:18})]}),hoje());
+  const tE=hT.bio.derivados.find(d=>d.k==='tmbEst'); a.eq(tE&&tE.pontos.length,2,'TMB estimada não usa a medição suspeita');
+  const c=composicaoEstim({...pro,bioimp:[pro.bioimp[3]]}); a.ok(!c.usavelParaScore,'suspeita não alimenta score');
+  a.ok(!POLITICA_REL.projecaoNumerica&&!POLITICA_REL.gorduraNoRadar,'projeção e gordura no radar seguem desligadas');});
+teste('HOTFIX-84','HOTFIX-84-06 · nenhum, um e dois registros',a=>{
+  let h=historicoCorpo(_atleta({}),hoje()); a.ok(/Nenhuma coleta registrada/.test(_txt84(cardHistExamesRel(h))),'vazio com estado próprio');
+  const nc=historicoCorpo({pbs:{}},hoje()); a.ok(/Não carregado/.test(_txt84(cardHistExamesRel(nc))),'não carregado ≠ sem registro');
+  h=historicoCorpo(_atleta({bioimp:[_bio84(0,40,{peso:80})]}),hoje()); const s1=h.bio.series[0];
+  a.eq(graficoHist(s1),'','um ponto: sem linha'); a.ok(/sem tendência/.test(leituraSerie(s1)),'um ponto: valor e data');
+  h=historicoCorpo(_atleta({bioimp:[_bio84(0,40,{peso:80}),_bio84(1,10,{peso:78.5})]}),hoje());
+  a.ok(/diferença observada.*−1,5 kg/.test(leituraSerie(h.bio.series[0])),'dois pontos: diferença observada, sem tendência');});
+teste('HOTFIX-84','HOTFIX-84-07 · 37 atividades sem dados de força',a=>{
+  const seco=Array.from({length:37},(_,i)=>({id:'s'+i,data:_dAtras(5+i*6),tipo:i%2?'Funcional':'Corrida',dur:45,rpe:6}));
+  const h=historicoCorpo(_atleta({seco}),hoje());
+  a.eq(h.seco.n,37,'37 registros'); a.eq(h.seco.modalidades.reduce((t,m)=>t+m.n,0),37,'cada um conta uma vez');
+  a.ok(!h.seco.forcaMedida,'sem força medida');
+  const t=_txt84(cardHistSecoRel(h)); a.ok(/Força muscular não foi medida/.test(t),'declara que força não foi mensurada');
+  a.ok(!/e-1RM|ganho de força|a força subiu|força aumentou \d/i.test(t),'nenhuma força inventada');
+  a.eq(h.seco.meses.reduce((t,m)=>t+m.n,0),37,'meses somam o total');
+  const dup=historicoCorpo(_atleta({seco:[...seco,seco[0]]}),hoje()); a.eq(dup.seco.n,37,'duplicata não soma duas vezes');});
+const _tom84=(dias,estilo,t,extra)=>({data:_dAtras(dias),tid:'t'+dias,dist:50,estilo,pis:'SC25',pisDecl:'SC25',saida:'parede',tempo:t,tags:[],...(extra||{})});
+teste('HOTFIX-84','HOTFIX-84-08 · livre e peito com tomadas comuns, sem teste máximo',a=>{
+  const pro=_pro84();
+  const efs=[...[2,5,9,12,20].map(d=>_tom84(d,'livre',29000+d*10)),...[3,8,15].map(d=>_tom84(d,'peito',36000+d*10))];
+  for(const [e,n] of [['livre',5],['peito',3]]){
+    const al={d:50,e,pis:'SC25'}, v=velocidadeVsReferencia(efs,al), vo=velocidadeObservada(efs,al,pro);
+    a.eq(v.status,'indisponivel',e+': teste máximo segue indisponível'); a.eq(vo.n,n,e+': velocidade observada com '+n+' tomadas');
+    a.ok(vo.grupos[0].melhorV>0&&vo.grupos[0].medianaT>0,e+': melhor e mediana');
+    const as=assinaturaProva(pro,efs,[],al,{}); a.eq(eixosAssinatura(as)[0].score,null,e+': o eixo do radar não é preenchido com observada');
+    const t=_txt84(blocoVelObservada(as.velObservada,as.velocidade)); a.ok(/não preenche o eixo/.test(t)&&/m\/s/.test(t),e+': aparece ao lado, com unidade');}
+  const comTeste=[...efs,_tom84(4,'livre',28500,{teste:true})];
+  a.eq(velocidadeVsReferencia(comTeste,{d:50,e:'livre',pis:'SC25'}).status,'ok','com teste confirmado, o indicador antigo funciona como antes');});
+teste('HOTFIX-84','HOTFIX-84-09 · SC25/LC50, estilo, equipamento e saída em grupos separados',a=>{
+  const efs=[_tom84(2,'livre',29000),_tom84(3,'livre',30500,{pisDecl:'LC50',pis:'LC50'}),_tom84(4,'livre',27000,{equipamento:true}),
+    _tom84(5,'livre',28000,{saida:'bloco'}),_tom84(6,'peito',36000),_tom84(7,'livre',29500,{pisDecl:undefined,pis:undefined})];
+  const vo=velocidadeObservada(efs,{d:50,e:'livre',pis:'SC25'},_pro84());
+  a.eq(vo.exclusoes.outra_piscina,1,'LC50 fora, sem conversão'); a.eq(vo.exclusoes.outra_prova,1,'peito fora');
+  a.ok(vo.grupos.length>=4,'protocolos separados'); a.ok(vo.grupos.every(g=>g.n===1),'nenhuma mistura');
+  a.ok(vo.grupos.find(g=>g.pisK==='desconhecida').pctMediana==null,'piscina não declarada: sem %PB');
+  a.ok(/aritm/.test(vo.grupos.find(g=>g.saida==='parede'&&g.pisK==='mesma'&&g.equip!=='com equipamento').protocoloPB),'saída diferente do PB: referência aritmética');});
+teste('HOTFIX-84','HOTFIX-84-10 · tempo inválido, quarentena e fora da janela: exclusão explicada, dado intacto',a=>{
+  const efs=[_tom84(2,'livre',0),_tom84(3,'livre',NaN),_tom84(4,'livre',29000,{suspeito:true}),_tom84(200,'livre',29000),_tom84(5,'livre',29100)];
+  const antes=JSON.stringify(efs), vo=velocidadeObservada(efs,{d:50,e:'livre',pis:'SC25'},_pro84());
+  a.eq(vo.exclusoes.tempo_invalido,2,'dois tempos inválidos'); a.eq(vo.exclusoes.suspeita,1,'quarentena'); a.eq(vo.exclusoes.fora_janela,1,'fora dos 120 dias'); a.eq(vo.n,1,'uma válida');
+  a.eq(JSON.stringify(efs),antes,'nenhum registro alterado');
+  a.ok(/excluídas: .*tempo inválido/.test(_txt84(blocoVelObservada(vo,{status:'indisponivel',motivo:'x'}))),'o motivo aparece');});
+teste('HOTFIX-84','HOTFIX-84-11 · troca de prova: datas e PB coerentes, histórico corporal invariável',a=>{
+  const pro=_pro84(); const bk=ESF;
+  try{
+    ESF=[_tom84(1,'peito',36000),_tom84(2,'peito',36100,{tid:'x'}),_tom84(3,'livre',29000),_tom84(1,'peito',35900,{pisDecl:undefined,pis:undefined})];
+    const ev=evidenciaProva(pro,tomadasFonteRel([]),50,'peito','SC25');
+    const x=exposicaoProva(tomadasFonteRel([]),{d:50,e:'peito',pis:'SC25'},hoje(),pro);
+    a.eq(ev.ultima,x.direta.ult,'última tomada igual nos dois quadros'); a.eq(ev.tomadas,x.direta.n,'mesma contagem');
+    a.eq(ev.semPiscina,1,'sem piscina declarada fica fora e dito');
+    S.provaPC='50|peito|SC25'; const cP=_txt84(cardComposicaoRelativa(pro));
+    a.ok(/50m peito SC25/.test(cP)&&cP.indexOf(fmt(33000,true))>=0,'composição usa o PB do peito'); a.ok(cP.indexOf(fmt(26500,true))<0,'e não o do livre');
+    a.ok(/sem análise pareada/.test(cP),'sem sugerir associação');
+    const h1=JSON.stringify(historicoCorpo(pro,hoje())); S.provaPC='50|livre|SC25'; const h2=JSON.stringify(historicoCorpo(pro,hoje()));
+    a.eq(h1,h2,'histórico corporal não muda com a prova');
+  } finally { ESF=bk; S.provaPC=null; }});
+teste('HOTFIX-84','HOTFIX-84-12 · carga com RPE e estimativa por FC: componentes somam o total',a=>{
+  const src=[...document.scripts].map(x=>x.text).join('');
+  a.ok(src.indexOf("fora d'água ${100-"+"pN}%")<0,'o percentual de fora d\'água não sai mais por diferença');
+  a.ok(src.indexOf('a soma fecha com o '+'total')>=0&&src.indexOf('<b>Estimada por '+'FC</b>')>=0,'FC é componente próprio da tabela');
+  const bk=[S.pro,SESSOES,ESF];
+  try{
+    _atleta({seco:[{id:'f',data:_dAtras(2),tipo:'Funcional',dur:50,rpe:8}]}); SESSOES=[{data:_dAtras(1),load:500,tipo:'n'}]; ESF=[];
+    const c=cargaTotal(28); a.eq(c.total,c.natacao+c.forca+c.estimado,'total = natação + fora d\'água + FC');
+    const t=_txt84(cardCargaTotal()); a.ok(/Total900UA100%/.test(t.replace(/\s+/g,'')),'linha de total na tabela');
+  } finally { [S.pro,SESSOES,ESF]=bk; }});
+teste('HOTFIX-84','HOTFIX-84-13 · atleta, técnico e não autorizado: saúde não vaza',a=>{
+  _pro84(); const snap=JSON.stringify(montarSnapshotTecnico());
+  a.ok(!/"exames"|"bioimp"|ferritina|hemoglobina|"gordura"/.test(snap),'snapshot do técnico sem exames nem bioimpedância');
+  const src=[...document.scripts].map(x=>x.text).join('');
+  a.ok(src.indexOf("${!S.laudoAtleta?sc('histórico "+"corporal'")>=0,'histórico só no relatório do próprio atleta');
+  const bk=[S.laudoAtleta,ESF]; try{ S.laudoAtleta='outro'; ESF=[]; S.acc={};
+    let t=''; try{ const d=document.createElement('div'); d.innerHTML=telaRelatorio(); t=d.innerHTML; }catch(e){}
+    a.ok(t.indexOf('c-hist-exames')<0&&t.indexOf('c-hist-bio')<0,'vista do técnico sem os cartões de saúde');
+  } finally { [S.laudoAtleta,ESF]=bk; }});
+teste('HOTFIX-84','HOTFIX-84-14 · HTML e impressão: gráficos com datas, unidades e tabela legível',a=>{
+  const h=historicoCorpo(_pro84(),hoje()), html=cardHistBioRel(h);
+  a.ok(/hist-tab/.test(html)&&/break-inside:avoid/.test(html),'tabela compacta e bloco que não se parte');
+  a.ok(/<rect[^>]+fill="var\(--card\)"/.test(graficoHist(h.bio.series[0])),'rótulo com fundo (PDF do celular)');
+  const muitas=Array.from({length:14},(_,i)=>_ex84(i,20+i*30,{ferritina:30+i}));
+  const t=tabelaHist(historicoCorpo(_atleta({exames:muitas}),hoje()).exames.series,historicoCorpo(_atleta({exames:muitas}),hoje()).exames.datas,'X');
+  a.eq((t.match(/<table/g)||[]).length,3,'14 datas: três blocos de até 6, sem truncar'); a.ok(/\(3\/3\)/.test(t),'a continuação diz que é continuação');
+  a.ok(!/NaN|undefined/.test(cardHistExamesRel(h)+html+cardHistSecoRel(h)),'sem lixo');});
+teste('HOTFIX-84','HOTFIX-84-15 · regressão: projeção pública continua suspensa',a=>{
+  a.ok(POLITICA_REL.projecaoNumerica===false&&POLITICA_REL.notaPreparacao===false,'políticas intactas');
+  a.ok(MANIFESTO_REL.itens.some(i=>i.id==='c-hist-exames'&&i.grafico),'histórico registrado no contrato de não regressão');});
+teste('HOTFIX-84','HOTFIX-84-16 · histórico longo sem truncamento; data de emissão respeitada',a=>{
+  const muitas=Array.from({length:40},(_,i)=>_bio84(i,10+i*20,{peso:70+i*0.1}));
+  muitas.push(_bio84('fut',-5,{peso:99}));
+  const h=historicoCorpo(_atleta({bioimp:muitas}),hoje());
+  a.eq(h.bio.n,40,'as 40 medições, nenhuma cortada; a de data futura fica fora');
+  a.eq(h.bio.series[0].pontos.length,40,'40 pontos na série');
+  const svg=graficoHist(h.bio.series[0]); a.eq((svg.match(/<circle/g)||[]).length,40,'40 pontos desenhados');
+  a.ok((svg.match(/<rect/g)||[]).length<40,'rótulos só nos pontos-chave, sem atropelar');});
+teste('HOTFIX-84','HOTFIX-84-17 · águas abertas sem regressão',a=>{
+  ESF=[];ESF_ERRO=null; _atleta({aa:{mod:'triathlon',dist:1500,exp:'iniciante',expManual:true,provas:[]},exames:[_ex84(0,300,{ferritina:40})]}); S.u.tipo='aguas';
+  const d=document.createElement('div'); d.innerHTML=telaRelatorio(); const t=d.textContent;
+  a.ok(/Relatório de águas abertas/.test(t)&&!/NaN|undefined|não pôde ser montada/.test(t),'abre sem erro');
+  a.ok(!/velocidade observada · 50m/.test(t),'sem métrica SC25 de piscina');
+  S.u.tipo='piscina';});
 /* ── P2.5 · ASSINATURA DE SPRINT E ESPECIFICIDADE (P25-01 a P25-20) ──────── */
 const _rep=(t,z,extra)=>({data:_dAtras(2),tid:'s1',dist:50,estilo:'peito',pis:'SC25',pisDecl:'SC25',zona:z,saida:'parede',tempo:t,tags:[],...(extra||{})});
 const _serie4=()=>[_rep(39600,'A1'),_rep(36340,'A3'),_rep(41490,'A1'),_rep(36220,'A3')];
@@ -14105,6 +14252,7 @@ teste('auditoria P0','T01 · uma tomada a 100% hoje: a lógica legada daria 78,4
   try{
     const pro=_atleta({pbs:{'50 peito SC25':30000},alvos:['50 peito']});
     const cp=[{data:hoje(),pis:'SC25',dist:50,estilo:'peito',tags:[],tempo:30000,pct:100}];
+    ESF=cp;   /* HOTFIX-84: evidência e exposição leem a mesma coleção (ESF) */
     const motor=motorPerformance(pro,cp,[],[]);
     const h=cardProntidaoComp(pro,motor,cp);
     a.ok(!/pronto para competir|parcialmente pronto|pouco pronto/.test(h),'nenhum rótulo de prontidão');
@@ -23696,7 +23844,7 @@ function cardCargaTotal(){
   const usaEstim=c.nSemRPE>0&&c.nNatCom>0;
   const natShow=c.natacao+(usaEstim?c.natExtrap:0);
   const totShow=usaEstim?c.totalAjust:c.total;
-  const pN=totShow?Math.round(natShow/totShow*100):0;
+  const pN=totShow?Math.round(natShow/totShow*100):0, pF=totShow?Math.round(c.forca/totShow*100):0, pE=totShow?Math.round(c.estimado/totShow*100):0;
   return`<div class="card" data-dom="carga"><div class="eyebrow">carga total — 28 dias${usaEstim?' <span class="xs muted">(inclui estimativa)</span>':''}${info('Carga total',
       `Carga da sessão = <b>duração × RPE</b> (UA). Põe natação e treinos fora d'água (musculação, bike, corrida…) na mesma escala.`
       +`<br><br>São coisas diferentes: <b>RPE</b> é o quanto <b>você sentiu</b>; a estimativa por FC é intensidade fisiológica deduzida do batimento. Dado informado sempre vence o estimado.`
@@ -23705,23 +23853,28 @@ function cardCargaTotal(){
     <div class="grid3" style="margin-top:8px">
       <div class="kpi"><div class="v">${totShow.toLocaleString('pt-BR')}</div><div class="l">total (UA)</div></div>
       <div class="kpi"><div class="v">${natShow.toLocaleString('pt-BR')}</div><div class="l">natação ${pN}%</div></div>
-      <div class="kpi"><div class="v">${c.forca.toLocaleString('pt-BR')}</div><div class="l">fora d'água ${100-pN}%</div></div>
+      <div class="kpi"><div class="v">${c.forca.toLocaleString('pt-BR')}</div><div class="l">fora d'água ${pF}%</div></div>
     </div>
+    ${c.estimado?`<div class="xs muted" style="margin-top:4px">O total inclui <b>${c.estimado.toLocaleString('pt-BR')} UA estimadas por FC</b> (${pE}%), de dias sem RPE informado; elas não são natação nem fora d'água informados. Os componentes estão somados na tabela abaixo.</div>`:''}
     ${usaEstim?`<div class="note" style="margin-top:8px"><b>${c.nSemRPE} treino(s) de natação sem RPE entraram por estimativa</b>, pela sua média de ${c.mediaNat.toLocaleString('pt-BR')} UA por sessão (${c.natExtrap.toLocaleString('pt-BR')} UA). Sem isso a natação apareceria com <b>${c.total?Math.round(c.natacao/c.total*100):0}%</b> — número que só refletiria o campo em branco, não o seu treino. Preencha RPE e duração e a conta deixa de precisar de estimativa.</div>`:''}
     ${(c.secoSuspeito&&c.secoSuspeito.length)?`<div class="note warn" style="margin-top:8px"><b>Confira a duração de ${c.secoSuspeito.length} sessão(ões) fora d'água.</b> ${c.secoSuspeito.slice(0,3).map(s=>`${brCurta(s.data)} · ${esc(s.tipo)} · <b>${Math.floor(s.dur/60)}h${String(s.dur%60).padStart(2,'0')}</b>`).join(' · ')}${c.secoSuspeito.length>3?' …':''}. Duração acima de 4h é rara numa sessão — se foi engano de digitação (ex.: "330" virando 330 minutos), ela está dominando a sua carga e distorcendo o ACWR e a recomendação de intensidade. Corrija em Saúde › fora d'água.</div>`:''}
     ${(()=>{const n=pendenciasSeco().length+((pendenciasNatacao()||[]).length);
       return n?`<button class="sm ghost full" style="margin-top:8px" onclick="abrirPendencias()">Ver os ${n} dia(s) com dado faltando</button>`:''})()}
-    <div class="eyebrow" style="margin-top:12px">de onde vem cada unidade de carga</div>
-    <table style="margin-top:6px"><tbody>
-      <tr><td><b>RPE informado</b> <span class="xs muted">você registrou esforço e duração</span></td>
-        <td class="n">${(c.natacao+c.forca).toLocaleString('pt-BR')} UA</td>
-        <td class="n">${c.total?Math.round((c.natacao+c.forca)/c.total*100):0}%</td></tr>
-      <tr><td><b>Intensidade estimada por FC</b> <span class="xs muted">deduzida do relógio, não é percepção sua</span></td>
+    <div class="eyebrow" style="margin-top:12px">de onde vem cada unidade de carga · a soma fecha com o total</div>
+    <table style="margin-top:6px" id="c-carga-concilia"><tbody>
+      <tr><td><b>Natação, RPE informado</b> <span class="xs muted">duração × RPE que você registrou</span></td>
+        <td class="n">${c.natacao.toLocaleString('pt-BR')} UA</td>
+        <td class="n">${totShow?Math.round(c.natacao/totShow*100):0}%</td></tr>
+      <tr><td><b>Fora d'água, RPE informado</b> <span class="xs muted">duração × RPE que você registrou</span></td>
+        <td class="n">${c.forca.toLocaleString('pt-BR')} UA</td>
+        <td class="n">${pF}%</td></tr>
+      <tr><td><b>Estimada por FC</b> <span class="xs muted">dias sem RPE; deduzida do relógio, não é sRPE</span></td>
         <td class="n">${c.estimado.toLocaleString('pt-BR')} UA</td>
-        <td class="n">${c.total?Math.round(c.estimado/c.total*100):0}%</td></tr>
+        <td class="n">${pE}%</td></tr>
       ${usaEstim?`<tr><td><b>Estimado pela sua média</b> <span class="xs muted">${c.nSemRPE} treino(s) feitos sem RPE</span></td>
         <td class="n">${c.natExtrap.toLocaleString('pt-BR')} UA</td>
         <td class="n">${totShow?Math.round(c.natExtrap/totShow*100):0}%</td></tr>`:''}
+      <tr><td><b>Total</b></td><td class="n" style="font-weight:800">${totShow.toLocaleString('pt-BR')} UA</td><td class="n">100%</td></tr>
       <tr><td><b>Sem carga quantificável</b> <span class="xs muted">${(!c.nNatCom&&c.nSemRPE)?c.nSemRPE+' treino(s): sem nenhuma sessão com RPE, não dá nem para estimar':'nenhum'}</span></td>
         <td class="n">—</td><td class="n">—</td></tr>
     </tbody></table>
@@ -24516,24 +24669,12 @@ function graficoSerie(pts,faixa){
 }
 /* histórico dos marcadores, com gráfico, para análise antes do relatório */
 function cardHistoricoSaude(pro){
-  const ex=[...(pro.exames||[])].sort((a,b)=>a.data.localeCompare(b.data));
-  if(!ex.length)return'';
-  const usados=[...new Set(ex.flatMap(e=>chavesExame(e)))];
-  const linhas=usados.map(k=>{
-    const d=marcDef(k); if(!d)return'';
-    const serie=ex.filter(e=>vExame(e,k)!=null).map(e=>({v:vExame(e,k),d:brCurta(e.data)}));
-    if(!serie.length)return'';
-    const tr=serie.length>1?(serie[serie.length-1].v>serie[0].v?'▲':(serie[serie.length-1].v<serie[0].v?'▼':'→')):'';
-    return`<div style="padding:10px 0;border-top:1px solid var(--line)">
-      <div class="row"><b>${d[1]}</b> <span class="xs muted" style="margin-left:4px">${d[2]}</span><div class="grow"></div>
-        <span class="small t">${serie[serie.length-1].v}</span> <span class="small" style="margin-left:6px">${tr}</span></div>
-      ${serie.length>1?graficoSerie(serie,d[4]):`<div class="small t muted">${serie[0].v} <span class="xs">${serie[0].d}</span></div>`}
-    </div>`;
-  }).filter(Boolean).join('');
-  const fl=flagsExame(ex[ex.length-1]);
+  /* HOTFIX-84: o mesmo modelo do relatório (historicoCorpo), sem cálculo duplicado */
+  const h=historicoCorpo(pro); if(!h.exames.n)return'';
+  const fl=flagsExame(h.exames.ultima);
   return`<div class="card"><div class="eyebrow">histórico e análise — laboratório</div>
-    <p class="small muted" style="margin:4px 0">${ex.length} exame(s) · último em ${brData(ex[ex.length-1].data)}. A faixa verde é o alvo de referência.</p>
-    ${linhas||'<div class="small muted">Sem valores numéricos ainda.</div>'}
+    <p class="small muted" style="margin:4px 0">${h.exames.n} exame(s) · último em ${brData(h.exames.ultima.data)}. Valores registrados, sem tendência clínica automática.</p>
+    ${h.exames.series.map(blocoSerieHist).join('')||'<div class="small muted">Sem valores numéricos ainda.</div>'}
     ${fl.length?`<div class="sep"></div><div class="eyebrow">pontos de atenção (último exame)</div>${fl.map(f=>`<div class="note ${f.t}" style="margin-top:8px">${f.txt}</div>`).join('')}`:''}
   </div>`;
 }
@@ -24691,21 +24832,326 @@ async function importarBioPDF(inp){
              :'Não reconheci valores — preencha à mão.');
 }
 function cardHistoricoBio(pro){
-  const bio=[...(pro.bioimp||[])].sort((a,b)=>a.data.localeCompare(b.data));
-  if(!bio.length)return'';
-  const linhas=BIO_M.map(([k,nome,un])=>{
-    const serie=bio.filter(e=>e[k]!=null).map(e=>({v:e[k],d:brCurta(e.data)}));
-    if(!serie.length)return'';
-    const tr=serie.length>1?(serie[serie.length-1].v>serie[0].v?'▲':(serie[serie.length-1].v<serie[0].v?'▼':'→')):'';
-    return`<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="row"><b>${nome}</b> <span class="xs muted" style="margin-left:4px">${un}</span><div class="grow"></div>
-        <span class="small t">${serie[serie.length-1].v}</span> <span class="small" style="margin-left:6px">${tr}</span></div>
-      ${serie.length>1?graficoSerie(serie):`<div class="small t muted">${serie[0].v} <span class="xs">${serie[0].d}</span></div>`}</div>`;
-  }).filter(Boolean).join('');
-  const fl=flagsBio(bio[bio.length-1]);
+  const h=historicoCorpo(pro); if(!h.bio.n)return'';
+  const fl=flagsBio(h.bio.ultima);
   return`<div class="card"><div class="eyebrow">bioimpedância — histórico</div>
-    <p class="small muted" style="margin:4px 0">${bio.length} medição(ões) · última em ${brData(bio[bio.length-1].data)}</p>
-    ${linhas||'<div class="small muted">Sem valores.</div>'}
+    <p class="small muted" style="margin:4px 0">${h.bio.n} medição(ões) · última em ${brData(h.bio.ultima.data)}</p>
+    ${h.bio.series.map(blocoSerieHist).join('')||'<div class="small muted">Sem valores.</div>'}
+    ${h.bio.derivados.length?`<div class="eyebrow" style="margin-top:12px">calculado ou estimado</div>${h.bio.derivados.map(blocoSerieHist).join('')}`:''}
     ${fl.length?fl.map(f=>`<div class="note ${f.t}" style="margin-top:8px">${f.txt}</div>`).join(''):''}</div>`;
+}
+/* ══ HOTFIX 8.4 (25/12/2026) · HISTÓRICO CORPORAL NO RELATÓRIO ═════════════
+   CAUSA RAIZ: o bloco 8.4 do relatório NUNCA levou os gráficos históricos.
+   Desde o commit inicial eles moram só na aba Saúde (cardHistoricoSaude,
+   cardHistoricoBio); o relatório mostrava a contagem ("6 coletas") e a
+   última coleta. Não houve commit que os suprimisse: faltava a ponte.
+   Agora um MODELO ÚNICO (historicoCorpo) alimenta a aba Saúde, o relatório
+   na tela e a impressão/PDF. Regras:
+   · histórico DESCRITIVO do próprio atleta: não depende da janela de 120
+     dias de treino nem da política de score/radar/projeção;
+   · respeita a data de emissão (nada depois de `ate`);
+   · deduplica por id (a versão mais nova do mesmo id vence e fica contada
+     como correção), ordena por data, não grava nada;
+   · sem imputação, sem interpolação, sem zero no lugar de ausência; zero
+     digitado é valor;
+   · 1 ponto = valor e data; 2 pontos = diferença observada; 3 ou mais =
+     trajetória descritiva. Nenhuma tendência clínica automática;
+   · uma série por gráfico, com a sua unidade: kg, %, índice e kcal nunca
+     dividem eixo. */
+const HIST_VER='hist-v1';
+const CAT_EXAME=[
+  ['Ferro e hematologia',['ferritina','ferro','transferrina','hemoglobina','hematocrito']],
+  ['Vitaminas',['vitD','vitB12']],
+  ['Músculo e inflamação',['ck','pcr']],
+  ['Hormônios',['tsh','t4l','t3l','testo','testoLivre','cortisol']],
+  ['Metabolismo e lipídios',['glicose','insulina','colesterol','hdl','ldl','triglic']],
+  ['Rim e fígado',['creatinina','ureia','tgo','tgp','ggt','fosfAlc']],
+  ['Minerais',['magnesio','zinco','sodio','potassio']]];
+const catExame=k=>{const c=CAT_EXAME.find(([,ks])=>ks.includes(k));return c?c[0]:'Outros';};
+/* grupo de unidade da bioimpedância (nunca no mesmo eixo) */
+const BIO_GRUPO={peso:'kg',musculo:'kg',ossea:'kg',gordura:'%',agua:'%',visceral:'índice',tmb:'kcal/dia'};
+function _dedupHist(l,ate){
+  const m=new Map(); let dup=0, semId=0;
+  for(const x of (Array.isArray(l)?l:[])){
+    if(!x||typeof x.data!=='string'||!/^\d{4}-\d{2}-\d{2}/.test(x.data))continue;
+    if(ate&&x.data>ate)continue;
+    const k=x.id!=null?'id:'+x.id:('sem-id:'+(semId++));
+    if(m.has(k)){ dup++; const a=m.get(k), ta=a.editadoEm||a.atualizadoEm||'', tb=x.editadoEm||x.atualizadoEm||'';
+      if(tb>=ta)m.set(k,Object.assign({},x,{_corrigido:true})); else m.set(k,Object.assign({},a,{_corrigido:true})); }
+    else m.set(k,x);
+  }
+  return{lista:[...m.values()].sort((a,b)=>a.data.localeCompare(b.data)||String(a.id||'').localeCompare(String(b.id||''))),dup};
+}
+const _numHist=v=>(typeof v==='number'&&isFinite(v))?v:null;
+function historicoCorpo(pro,ate){
+  ate=ate||hoje(); pro=pro||{};
+  const est=k=>Array.isArray(pro[k])?'ok':'nao_carregado';
+  /* ── exames ── */
+  const ex=_dedupHist(pro.exames,ate);
+  const chaves=[...new Set(ex.lista.flatMap(e=>chavesExame(e)))];
+  const series=chaves.map(k=>{const d=marcDef(k); if(!d)return null;
+    const pontos=[], brutos=[];
+    for(const e of ex.lista){const v=vExame(e,k); if(v==null)continue;
+      const n=_numHist(v); if(n==null){brutos.push({data:e.data,bruto:String(v)});continue;}
+      pontos.push({data:e.data,v:n,corrigido:!!e._corrigido});}
+    if(!pontos.length&&!brutos.length)return null;
+    return{k,nome:d[1],un:d[2],cat:catExame(k),faixaApp:d[4]||null,pontos,naoNumericos:brutos};
+  }).filter(Boolean);
+  /* ── bioimpedância ── */
+  const bi=_dedupHist(pro.bioimp,ate);
+  const bseries=BIO_M.map(([k,nome,un])=>{
+    const pontos=bi.lista.filter(b=>_numHist(b[k])!=null).map(b=>({data:b.data,v:b[k],
+      suspeito:k==='gordura'&&!!bioSuspeita(b),corrigido:!!b._corrigido}));
+    if(!pontos.length)return null;
+    return{k,nome:k==='musculo'?'Massa muscular (como registrada)':nome,un:k==='tmb'?'kcal/dia':(k==='visceral'?'nível':un),
+      grupo:BIO_GRUPO[k]||un,origem:'aparelho',pontos};
+  }).filter(Boolean);
+  /* derivados: separados do aparelho, com fórmula */
+  const deriv=[];
+  const imc=bi.lista.map(b=>({data:b.data,v:imcDe(b)})).filter(p=>p.v!=null);
+  if(imc.length)deriv.push({k:'imc',nome:'IMC (calculado)',un:'kg/m²',grupo:'índice',origem:'calculado',formula:'peso ÷ altura²',pontos:imc});
+  /* estimativa nunca sai de medição suspeita: Katch com gordura implausível
+     inventaria um salto de TMB que o aparelho não mediu */
+  const tmbE=bi.lista.filter(b=>b.tmb==null&&!bioSuspeita(b)&&tmbKatch(b)!=null).map(b=>({data:b.data,v:tmbKatch(b)}));
+  if(tmbE.length)deriv.push({k:'tmbEst',nome:'TMB estimada',un:'kcal/dia',grupo:'kcal/dia',origem:'estimativa',formula:'Katch-McArdle: 370 + 21,6 × peso × (1 − gordura%)',pontos:tmbE});
+  /* a mesma regra do app (composicaoEstim): só quando a gordura do aparelho é implausível e há água */
+  const mmA=bi.lista.filter(b=>bioSuspeita(b)&&_numHist(b.agua)!=null&&b.agua>=45&&b.agua<=80&&_numHist(b.peso)!=null)
+    .map(b=>({data:b.data,v:+((b.peso*b.agua/100)/0.732).toFixed(1)}));
+  if(mmA.length)deriv.push({k:'mmAgua',nome:'Massa magra estimada pela água',un:'kg',grupo:'kg',origem:'estimativa',
+    formula:'(peso × água%) ÷ 0,732; supõe hidratação normal do tecido magro no dia',pontos:mmA});
+  /* ── fora d'água ── */
+  const se=_dedupHist(pro.seco,ate);
+  const porMod={}, porMes={};
+  let nComForca=0;
+  for(const s of se.lista){
+    const t=(s.tipo||'sem modalidade').trim()||'sem modalidade', dur=_numHist(s.dur), rpe=_numHist(s.rpe);
+    const o=porMod[t]||(porMod[t]={tipo:t,n:0,durMin:0,nDur:0,carga:0,nCarga:0,rpes:[],ult:null});
+    o.n++; if(dur!=null&&dur>0){o.durMin+=dur;o.nDur++;}
+    if(dur!=null&&dur>0&&rpe!=null){o.carga+=dur*rpe;o.nCarga++;}
+    if(rpe!=null)o.rpes.push(rpe);
+    if(!o.ult||s.data>o.ult)o.ult=s.data;
+    const mes=s.data.slice(0,7), mm=porMes[mes]||(porMes[mes]={mes,n:0,durMin:0,carga:0,nCarga:0,tipos:{}});
+    mm.n++; if(dur!=null&&dur>0)mm.durMin+=dur; if(dur!=null&&dur>0&&rpe!=null){mm.carga+=dur*rpe;mm.nCarga++;}
+    mm.tipos[t]=(mm.tipos[t]||0)+1;
+    if((typeof itensForca==='function')&&itensForca(s).some(i=>i&&i.carga!=null))nComForca++;
+  }
+  const mods=Object.values(porMod).map(o=>({...o,rpeMedio:o.rpes.length?mediaDe(o.rpes):null,rpes:undefined}))
+    .sort((a,b)=>b.n-a.n||a.tipo.localeCompare(b.tipo));
+  return{ver:HIST_VER,ate,
+    exames:{status:est('exames'),n:ex.lista.length,dup:ex.dup,datas:ex.lista.map(e=>e.data),series,ultima:ex.lista[ex.lista.length-1]||null},
+    bio:{status:est('bioimp'),n:bi.lista.length,dup:bi.dup,datas:bi.lista.map(b=>b.data),series:bseries,derivados:deriv,ultima:bi.lista[bi.lista.length-1]||null},
+    seco:{status:est('seco'),n:se.lista.length,primeira:se.lista[0]||null,dup:se.dup,modalidades:mods,meses:Object.values(porMes).sort((a,b)=>a.mes.localeCompare(b.mes)),
+      nComForca,forcaMedida:nComForca>0,ultima:se.lista[se.lista.length-1]||null}};
+}
+/* leitura de uma série, sem tendência clínica */
+function leituraSerie(s){
+  const p=s.pontos||[], u=s.un?' '+s.un:'';
+  if(!p.length)return'sem valor numérico';
+  if(p.length===1)return`um registro só (${nBR(p[0].v)}${u} em ${brData(p[0].data)}): sem tendência`;
+  const val=p.filter(x=>!x.suspeito);
+  if(p.length===2){const d=p[1].v-p[0].v;return`diferença observada entre os dois registros: ${d>0?'+':d<0?'−':''}${nBR(Math.abs(+d.toFixed(4)))}${u}`;}
+  return`trajetória descritiva com ${p.length} registros${val.length<p.length?` (${p.length-val.length} marcado(s) como suspeito(s), fora da linha)`:''}; sem tendência automática`;
+}
+const _dataHist=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
+/* uma série por gráfico. Ponto suspeito: anel vazado e fora da linha. Os
+   rótulos ganham fundo (o PDF do celular ignora paint-order). */
+function graficoHist(s){
+  const p=s.pontos||[]; if(p.length<2)return'';
+  const W=600,H=118,PX=34,PT=20,PB=24,n=p.length;
+  const vs=p.map(x=>x.v); let mn=Math.min(...vs), mx=Math.max(...vs); if(mn===mx){mn-=1;mx+=1;}
+  const rg=mx-mn, x=i=>PX+(i*(W-2*PX)/(n-1)), y=v=>PT+(1-(v-mn)/rg)*(H-PT-PB);
+  const mostra=i=>n<=8||i===0||i===n-1||p[i].v===Math.max(...vs)||p[i].v===Math.min(...vs);
+  const okIdx=p.map((q,i)=>q.suspeito?null:i).filter(i=>i!=null);
+  const linha=okIdx.length>1?`<polyline points="${okIdx.map(i=>`${x(i).toFixed(1)},${y(p[i].v).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--water)" stroke-width="2"/>`:'';
+  const rot=(cx,cy,t,cls)=>{const w=Math.max(18,String(t).length*6.2+6);
+    return`<rect x="${(cx-w/2).toFixed(1)}" y="${(cy-10).toFixed(1)}" width="${w.toFixed(1)}" height="13" rx="3" fill="var(--card)"/><text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-size="10" text-anchor="middle" font-family="Space Mono,monospace" fill="${cls||'var(--ink)'}">${t}</text>`;};
+  const resumo=p.map(q=>`${_dataHist(q.data)}: ${nBR(q.v)}${s.un?' '+s.un:''}${q.suspeito?' (suspeito)':''}`).join(', ');
+  return`<svg class="chart" role="img" aria-label="${esc(s.nome)}. ${esc(resumo)}" viewBox="0 0 ${W} ${H}" style="overflow:visible">
+    <line x1="${PX}" y1="${H-PB}" x2="${W-PX}" y2="${H-PB}" stroke="var(--line-forte)" stroke-width="1"/>
+    ${linha}
+    ${p.map((q,i)=>`${q.suspeito?`<circle cx="${x(i).toFixed(1)}" cy="${y(q.v).toFixed(1)}" r="4.2" fill="var(--card)" stroke="var(--clock)" stroke-width="2"/>`
+      :`<circle cx="${x(i).toFixed(1)}" cy="${y(q.v).toFixed(1)}" r="3.6" fill="var(--water)"/>`}
+      ${mostra(i)?rot(x(i),y(q.v)-8,nBR(q.v),q.suspeito?'var(--clock)':null):''}
+      <text x="${x(i).toFixed(1)}" y="${H-PB+14}" font-size="9" fill="var(--ink-2)" text-anchor="middle" font-family="Space Grotesk,sans-serif">${_dataHist(q.data)}</text>`).join('')}
+  </svg>`;
+}
+/* tabela compacta (legível no PDF, sem tooltip): linhas = séries, colunas =
+   datas, em blocos de até 6 datas; as continuações dizem que são continuação */
+function tabelaHist(series,datas,titulo){
+  if(!series.length||!datas.length)return'';
+  const blocos=[]; for(let i=0;i<datas.length;i+=6)blocos.push(datas.slice(i,i+6));
+  return blocos.map((ds,bi)=>`<table class="hist-tab" style="margin-top:6px;width:100%;font-size:.86em"><thead><tr><th>${esc(titulo)}${blocos.length>1?` <span class="xs muted">(${bi+1}/${blocos.length})</span>`:''}</th><th>un.</th>${ds.map(d=>`<th class="n">${_dataHist(d)}</th>`).join('')}</tr></thead><tbody>
+    ${series.map(s=>`<tr><td>${esc(s.nome)}</td><td class="xs muted">${esc(s.un||'')}</td>${ds.map(d=>{const q=(s.pontos||[]).find(x=>x.data===d);
+      const b=(s.naoNumericos||[]).find(x=>x.data===d);
+      return`<td class="n">${q?nBR(q.v)+(q.suspeito?' <span class="xs" style="color:var(--clock)">susp.</span>':''):b?esc(b.bruto):'<span class="muted">·</span>'}</td>`;}).join('')}</tr>`).join('')}
+  </tbody></table>`).join('');
+}
+function blocoSerieHist(s){
+  const ult=s.pontos[s.pontos.length-1];
+  return`<div class="hist-serie" style="padding:9px 0;border-top:1px solid var(--line);break-inside:avoid;page-break-inside:avoid">
+    <div class="row" style="align-items:baseline"><b>${esc(s.nome)}</b> <span class="xs muted" style="margin-left:4px">${esc(s.un||'')}${s.origem&&s.origem!=='aparelho'?' · '+esc(s.origem):''}</span><div class="grow"></div>
+      ${ult?`<span class="small t">${nBR(ult.v)}</span> <span class="xs muted" style="margin-left:6px">${brData(ult.data)}</span>`:''}</div>
+    ${graficoHist(s)}
+    <div class="xs muted" style="margin-top:2px">${leituraSerie(s)}${s.pontos.length?` · ${s.pontos.length} observação(ões)`:''}${s.formula?` · fórmula: ${esc(s.formula)}`:''}${(s.naoNumericos||[]).length?` · ${s.naoNumericos.length} valor(es) não numérico(s) preservado(s) na tabela`:''}</div>
+  </div>`;
+}
+const _estadoHist=(st,n,vazio)=>st==='nao_carregado'
+  ?`<div class="note warn" style="margin-top:6px"><b>Não carregado.</b> Os dados de saúde não chegaram a este aparelho; isto não quer dizer que não existam registros. Abra a aba Saúde e gere de novo.</div>`
+  :(!n?`<div class="small muted" style="margin-top:6px">${vazio}</div>`:'');
+/* ── os três cartões do relatório (só do próprio atleta) ── */
+function cardHistExamesRel(h){
+  const e=h.exames;
+  if(e.status==='ok'&&!e.n)return`<div class="card" data-dom="corpo" id="c-hist-exames"><div class="eyebrow">exames laboratoriais · histórico</div>${_estadoHist(e.status,0,'Nenhuma coleta registrada.')}</div>`;
+  if(e.status!=='ok')return`<div class="card" data-dom="corpo" id="c-hist-exames"><div class="eyebrow">exames laboratoriais · histórico</div>${_estadoHist(e.status,0,'')}</div>`;
+  const cats=[...new Set(e.series.map(s=>s.cat))].sort((a,b)=>CAT_EXAME.findIndex(c=>c[0]===a)-CAT_EXAME.findIndex(c=>c[0]===b));
+  return`<div class="card" data-dom="corpo" id="c-hist-exames"><div class="eyebrow">exames laboratoriais · histórico${info('Histórico dos exames',
+      'Os valores que você registrou, coleta por coleta, com a unidade da tabela do app. Sem valor inventado entre coletas, sem zero no lugar de ausência e sem tendência clínica automática.'
+      +'<br><br>A faixa de referência do <b>seu laboratório</b> não é guardada pelo app: confira no laudo. Isto não é diagnóstico.')}</div>
+    <div class="small muted">${e.n} coleta(s) de ${brData(e.datas[0])} a ${brData(e.datas[e.datas.length-1])} · ${e.series.length} marcador(es)${e.dup?` · ${e.dup} registro(s) repetido(s) unificado(s) pelo id`:''}</div>
+    ${cats.map(c=>{const ss=e.series.filter(s=>s.cat===c);
+      return`<div class="eyebrow" style="margin-top:12px">${esc(c)}</div>${ss.map(blocoSerieHist).join('')}${tabelaHist(ss,e.datas.filter(d=>ss.some(s=>s.pontos.some(q=>q.data===d)||(s.naoNumericos||[]).some(q=>q.data===d))),c)}`;}).join('')}
+    <div class="xs muted" style="margin-top:8px">Não entra em projeção, preparação, radar nem score. Valores importados de PDF são os que você conferiu ao salvar.</div>
+  </div>`;
+}
+function cardHistBioRel(h){
+  const b=h.bio;
+  if(b.status!=='ok'||!b.n)return`<div class="card" data-dom="corpo" id="c-hist-bio"><div class="eyebrow">bioimpedância · histórico</div>${_estadoHist(b.status,b.n,'Nenhuma medição registrada.')}</div>`;
+  const grupos=['kg','%','índice','kcal/dia'];
+  const sus=b.series.some(s=>s.pontos.some(q=>q.suspeito));
+  return`<div class="card" data-dom="corpo" id="c-hist-bio"><div class="eyebrow">bioimpedância · histórico${info('Histórico da bioimpedância',
+      'Um gráfico por medida, cada um com a sua unidade (kg, %, índice e kcal/dia nunca dividem eixo). Massa muscular é o número que o aparelho chama assim; massa magra é outra coisa e só aparece como estimativa, separada.'
+      +'<br><br>Gordura implausível fica marcada com anel vazado e fora da linha. Nada disto alimenta score, radar, projeção ou conclusão sobre desempenho.')}</div>
+    <div class="small muted">${b.n} medição(ões) de ${brData(b.datas[0])} a ${brData(b.datas[b.datas.length-1])}${b.dup?` · ${b.dup} registro(s) repetido(s) unificado(s) pelo id`:''}</div>
+    ${sus?`<div class="note warn" style="margin-top:8px"><b>Há gordura% implausível</b> em alguma medição: o valor original fica no gráfico e na tabela, marcado, e não é ligado aos demais.</div>`:''}
+    ${grupos.map(g=>{const ss=b.series.filter(s=>s.grupo===g); if(!ss.length)return'';
+      return`<div class="eyebrow" style="margin-top:12px">medidas do aparelho · ${esc(g)}</div>${ss.map(blocoSerieHist).join('')}`;}).join('')}
+    ${tabelaHist(b.series,b.datas,'Aparelho')}
+    ${b.derivados.length?`<div class="eyebrow" style="margin-top:14px">calculado ou estimado (não é medida do aparelho)</div>
+      ${b.derivados.map(blocoSerieHist).join('')}
+      <div class="xs muted" style="margin-top:4px">Estimativa tem incerteza própria e não substitui o dado original, que continua acima. Gordura estimada não é medida clínica.</div>`:''}
+  </div>`;
+}
+function cardHistSecoRel(h){
+  const s=h.seco;
+  if(s.status!=='ok'||!s.n)return`<div class="card" data-dom="corpo" id="c-hist-seco"><div class="eyebrow">fora d'água · histórico</div>${_estadoHist(s.status,s.n,'Nenhum registro fora d\'água.')}</div>`;
+  const hm=m=>m>=60?`${Math.floor(m/60)}h${String(Math.round(m%60)).padStart(2,'0')}`:`${Math.round(m)} min`;
+  const mesRot=m=>m.slice(5,7)+'/'+m.slice(2,4);
+  return`<div class="card" data-dom="corpo" id="c-hist-seco"><div class="eyebrow">fora d'água · histórico${info('Histórico fora d\'água',
+      'Sessões registradas por você, por modalidade e por mês. Carga = duração × RPE (UA), a mesma conta do restante do app, só nas sessões com os dois preenchidos. Cada sessão conta uma vez (unificada pelo id).')}</div>
+    <div class="small muted">${s.n} registro(s) de ${brData(s.primeira.data)} a ${brData(s.ultima.data)} · último: ${esc(s.ultima.tipo||'sessão')} em ${brData(s.ultima.data)}${s.dup?` · ${s.dup} repetido(s) unificado(s)`:''}</div>
+    <table style="margin-top:8px;width:100%"><thead><tr><th>modalidade</th><th class="n">sessões</th><th class="n">duração</th><th class="n">carga (UA)</th><th class="n">RPE médio</th><th>último</th></tr></thead><tbody>
+      ${s.modalidades.map(o=>`<tr><td>${esc(o.tipo)}</td><td class="n">${o.n}</td><td class="n">${o.nDur?hm(o.durMin):'—'}</td><td class="n">${o.nCarga?nBR(Math.round(o.carga)):'—'}${o.nCarga&&o.nCarga<o.n?` <span class="xs muted">(${o.nCarga} de ${o.n})</span>`:''}</td><td class="n">${o.rpeMedio!=null?nBR(o.rpeMedio,1):'—'}</td><td class="xs muted">${brData(o.ult)}</td></tr>`).join('')}
+    </tbody></table>
+    ${s.meses.length>1?`<div class="eyebrow" style="margin-top:12px">sessões por mês</div>${graficoBarrasHist(s.meses.map(m=>({rot:mesRot(m.mes),v:m.n})))}`:''}
+    <table style="margin-top:6px;width:100%;font-size:.86em"><thead><tr><th>mês</th><th class="n">sessões</th><th class="n">duração</th><th class="n">carga (UA)</th><th>modalidades</th></tr></thead><tbody>
+      ${s.meses.map(m=>`<tr><td>${mesRot(m.mes)}</td><td class="n">${m.n}</td><td class="n">${m.durMin?hm(m.durMin):'—'}</td><td class="n">${m.nCarga?nBR(Math.round(m.carga)):'—'}</td><td class="xs muted">${Object.entries(m.tipos).map(([t,k])=>`${esc(t)} ${k}`).join(' · ')}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="note" style="margin-top:8px">${s.forcaMedida
+      ?`${s.nComForca} sessão(ões) trazem exercício com carga em kg: a evolução por exercício está no cartão de força, acima.`
+      :'<b>Força muscular não foi medida.</b> Estes registros têm modalidade, duração e RPE, sem exercício, série, repetição ou carga externa. Frequência e carga interna não dizem se a força aumentou.'}</div>
+  </div>`;
+}
+/* barras de contagem (inteiros), sem a escala de metros/segundos do graficoBarras */
+function graficoBarrasHist(arr){
+  if(!arr.length)return'';
+  const W=600,H=120,P=24,mx=Math.max(...arr.map(a=>a.v))||1, bw=(W-2*P)/arr.length;
+  return`<svg class="chart" role="img" aria-label="${esc(arr.map(a=>a.rot+': '+a.v).join(', '))}" viewBox="0 0 ${W} ${H}">
+    ${arr.map((a,i)=>{const h=Math.max(2,(a.v/mx)*(H-2*P-12));
+      return`<rect x="${(P+i*bw+bw*.18).toFixed(1)}" y="${(H-P-h).toFixed(1)}" width="${(bw*.64).toFixed(1)}" height="${h.toFixed(1)}" fill="var(--water)" opacity=".8" rx="3"/>
+      <text x="${(P+i*bw+bw*.5).toFixed(1)}" y="${H-P+13}" font-size="${arr.length>14?8:10}" fill="var(--ink-2)" text-anchor="middle" font-family="Space Grotesk,sans-serif">${a.rot}</text>
+      <text x="${(P+i*bw+bw*.5).toFixed(1)}" y="${(H-P-h-4).toFixed(1)}" font-size="10" fill="var(--ink)" text-anchor="middle" font-family="Space Mono,monospace">${a.v}</text>`;}).join('')}
+    <line x1="${P}" y1="${H-P}" x2="${W-P}" y2="${H-P}" stroke="var(--line-forte)"/></svg>`;
+}
+/* ══ CONTRATO DE NÃO REGRESSÃO DO RELATÓRIO (HOTFIX-84 · H04) ══════════════
+   Seções, gráficos e fontes obrigatórios. Cada item diz quando aparece; o
+   teste confere o CONTEÚDO (pontos, datas, valores), não só o título.
+   Remover um item daqui exige justificativa no registro de execução. */
+const MANIFESTO_REL={ver:'rel-manifesto-v1',itens:[
+  {id:'c-hist-exames',secao:'8.4',fonte:'pro.exames',grafico:true,quando:'dono do relatório; sempre (vazio/não carregado com estado próprio)'},
+  {id:'c-hist-bio',secao:'8.4',fonte:'pro.bioimp',grafico:true,quando:'dono do relatório; sempre (vazio/não carregado com estado próprio)'},
+  {id:'c-hist-seco',secao:'8.4',fonte:'pro.seco',grafico:true,quando:'dono do relatório; sempre (vazio/não carregado com estado próprio)'},
+  {id:'c-evolucao',secao:'8.4',fonte:'pro.resultados',grafico:true,quando:'com resultado oficial'},
+  {id:'c-velobs',secao:'2',fonte:'ESF (tomadas)',grafico:false,quando:'com prova em foco'},
+  {id:'c-carga-concilia',secao:'8.3',fonte:'SESSOES + pro.seco + pro.garmin',grafico:false,quando:'com carga no período'}]};
+/* ══ HOTFIX-84 · H02 · VELOCIDADE OBSERVADA ≠ TESTE MÁXIMO CONFIRMADO ══════
+   CAUSA: o único indicador de velocidade da assinatura (F03) exige um TESTE
+   CONFIRMADO da prova nos últimos 120 dias. Sem teste, o eixo ficava
+   "indisponível" e o relatório não mostrava velocidade nenhuma, mesmo com 31
+   tomadas da prova em 42 dias. O teste confirmado continua igual (e é o
+   único que pode preencher o eixo do radar); ao lado dele entra a velocidade
+   OBSERVADA, descritiva:
+   · v = distância cronometrada (m) ÷ tempo (s), tempo positivo e finito;
+   · mesma distância e estilo; piscina declarada igual à da prova (piscina
+     não declarada vira grupo à parte, sem %PB);
+   · grupos por protocolo: saída (parede/bloco/desconhecida) × equipamento ×
+     zona declarada. Metadado ausente fica "desconhecido", nunca presumido;
+   · por grupo: melhor, mediana, n de tomadas, n de sessões, última data;
+   · %PB = 100 × tempo do PB ÷ tempo observado, só mesma distância, estilo e
+     piscina; protocolo diferente do PB → referência aritmética, não ritmo
+     de prova nem prontidão. Sem crédito de saída, sem polimento;
+   · contagens de exclusão por motivo, sem dado pessoal. */
+function velocidadeObservada(efs,alvo,pro,D,dias){
+  D=D||hoje(); dias=dias||120; const ini=maisDias(D,-(dias-1));
+  const ex={outra_prova:0,fora_janela:0,tempo_invalido:0,quebrada:0,suspeita:0};
+  const val=[];
+  for(const x of (efs||[])){
+    if(!x)continue;
+    if(x.dist!==alvo.d||x.estilo!==alvo.e){ex.outra_prova++;continue;}
+    if(!x.data||x.data<ini||x.data>D){ex.fora_janela++;continue;}
+    if(!(typeof x.tempo==='number'&&isFinite(x.tempo)&&x.tempo>0)){ex.tempo_invalido++;continue;}
+    if(x.broken){ex.quebrada++;continue;}
+    if(x.suspeito||x.quarentena){ex.suspeita++;continue;}
+    val.push(x);
+  }
+  const pb=pro?pbDe(pro,alvo.d,alvo.e,alvo.pis):null;
+  const grupos={};
+  for(const x of val){
+    /* a mesma regra de classeExposicao/evidenciaProva: pisDecl quando o
+       registro tem o campo (null = não declarada); registro antigo sem o
+       campo usa a piscina gravada */
+    const pis=x.pisDecl!==undefined?x.pisDecl:(x.pis||null);
+    const pisK=pis===alvo.pis?'mesma':(pis?'outra':'desconhecida');
+    const saida=x.saida||'desconhecida', eq=x.equipamento===true?'com equipamento':(x.equipamento===false?'sem equipamento':'equipamento não declarado');
+    const zona=x.zona||'zona não declarada';
+    const k=[pisK,saida,eq,zona,x.teste?'teste':'treino'].join('|');
+    (grupos[k]||(grupos[k]={pisK,pis,saida,equip:eq,zona,teste:!!x.teste,l:[]})).l.push(x);
+  }
+  const med=a=>{const s=[...a].sort((p,q)=>p-q),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):null;};
+  const out=Object.values(grupos).filter(g=>g.pisK!=='outra').map(g=>{
+    const ts=g.l.map(x=>x.tempo), vs=g.l.map(x=>x.dist/(x.tempo/1000));
+    const melhorT=Math.min(...ts), medT=med(ts);
+    const comparavelPB=g.pisK==='mesma'&&pb>0;
+    return{pisK:g.pisK,pis:g.pis,saida:g.saida,equip:g.equip,zona:g.zona,teste:g.teste,
+      n:g.l.length,sessoes:new Set(g.l.map(x=>x.tid||x.data)).size,ult:g.l.map(x=>x.data).sort().pop(),
+      melhorT,medianaT:medT,melhorV:Math.max(...vs),medianaV:med(vs),
+      pctMelhor:comparavelPB?100*pb/melhorT:null,pctMediana:comparavelPB?100*pb/medT:null,
+      protocoloPB:comparavelPB?(g.saida==='bloco'?'mesma saída do PB (bloco)':'protocolo diferente do PB: referência aritmética'):null};
+  }).sort((a,b)=>(a.pisK==='mesma'?0:1)-(b.pisK==='mesma'?0:1)||b.n-a.n);
+  ex.outra_piscina=Object.values(grupos).filter(g=>g.pisK==='outra').reduce((t,g)=>t+g.l.length,0);
+  return{ver:'velobs-v1',alvo,janela:{ini,fim:D,dias},pb,grupos:out,
+    n:out.reduce((t,g)=>t+g.n,0),nMesmaPiscina:out.filter(g=>g.pisK==='mesma').reduce((t,g)=>t+g.n,0),exclusoes:ex};
+}
+function blocoVelObservada(vo,ref){
+  if(!vo)return'';
+  const nome=`${vo.alvo.d}m ${vo.alvo.e} ${vo.alvo.pis}`, ms=v=>nBR(v,2)+' m/s';
+  const ex=vo.exclusoes, exTxt=[ex.outra_piscina?`${ex.outra_piscina} de outra piscina declarada`:'',ex.tempo_invalido?`${ex.tempo_invalido} com tempo inválido`:'',
+    ex.quebrada?`${ex.quebrada} quebrada(s) em parciais`:'',ex.suspeita?`${ex.suspeita} em quarentena`:''].filter(Boolean).join(' · ');
+  const proto=g=>[g.pisK==='desconhecida'?'piscina não declarada':'',g.teste?'teste':'',`saída ${g.saida==='desconhecida'?'não declarada':g.saida}`,g.equip,g.zona].filter(Boolean).join(' · ');
+  return`<div class="card" data-dom="prova" id="c-velobs"><div class="eyebrow">velocidade observada · ${esc(nome)}${info('Velocidade observada',
+      'Distância cronometrada ÷ tempo, das suas tomadas desta distância e estilo nos últimos 120 dias. É <b>descrição</b> do que foi registrado: não exige PB nem esforço máximo, e não é o teste confirmado.'
+      +'<br><br>Cada linha é um protocolo (piscina, saída, equipamento, zona escrita na série); protocolos diferentes não entram na mesma estatística. Dado não declarado fica como "não declarado".'
+      +'<br><br>% do PB = 100 × tempo do PB ÷ tempo observado, só na mesma piscina. Com saída diferente da do PB é conta aritmética, não ritmo de prova nem prontidão.')}</div>
+    ${ref&&ref.status!=='ok'?`<div class="small muted">O eixo Velocidade do radar segue indisponível (${esc(ref.motivo)}): ele só aceita teste confirmado. A velocidade observada abaixo é outra medida e não preenche o eixo.</div>`:''}
+    ${!vo.grupos.length?`<div class="small muted" style="margin-top:6px">Nenhuma tomada de ${esc(nome)} entre ${brData(vo.janela.ini)} e ${brData(vo.janela.fim)}${exTxt?` (excluídas: ${exTxt})`:''}.</div>`:`
+    <table style="margin-top:6px;width:100%;font-size:.9em"><thead><tr><th>protocolo</th><th class="n">tomadas</th><th class="n">sessões</th><th class="n">melhor</th><th class="n">mediana</th><th class="n">% do PB</th><th>última</th></tr></thead><tbody>
+      ${vo.grupos.map(g=>`<tr><td class="xs">${esc(proto(g))}</td><td class="n">${g.n}</td><td class="n">${g.sessoes}</td>
+        <td class="n">${fmt(g.melhorT,true)}<div class="xs muted">${ms(g.melhorV)}</div></td>
+        <td class="n">${fmt(Math.round(g.medianaT),true)}<div class="xs muted">${ms(g.medianaV)}</div></td>
+        <td class="n">${g.pctMediana!=null?`${nBR(g.pctMediana,1)}%<div class="xs muted">melhor ${nBR(g.pctMelhor,1)}%</div>`:'—'}</td>
+        <td class="xs muted">${brData(g.ult)}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="xs muted" style="margin-top:4px">${brData(vo.janela.ini)} a ${brData(vo.janela.fim)} · ${vo.n} tomada(s) válidas${exTxt?` · excluídas: ${exTxt}`:''}${vo.pb?` · PB ${fmt(vo.pb,true)} (${esc(vo.alvo.pis)})`:' · sem PB nesta piscina: sem % do PB'}. ${vo.grupos.some(g=>g.n===1)?'Linha com 1 tomada mostra o valor, não tendência. ':''}${vo.grupos.some(g=>g.protocoloPB&&/aritm/.test(g.protocoloPB))?'Saída diferente da do PB: o % é referência aritmética.':''}</div>`}
+  </div>`;
 }
 function resumoExameCurto(ex){
   const ks=chavesExame(ex).slice(0,6);
@@ -24947,16 +25393,22 @@ function composicaoEstim(pro){
 /* Composição × desempenho: massa magra + relação peso/potência (tempo/peso) */
 function cardComposicaoRelativa(pro){
   const c=composicaoEstim(pro); if(!c)return'';
-  const prefer=Object.entries(pro.pbs||{}).find(([k])=>/^50 /.test(k));
-  const ref=prefer?{prova:prefer[0].replace(/ (SC25|LC50)$/,''),tempo:prefer[1]}:null;
-  return`<div class="card"><div class="eyebrow">composição × desempenho${info('Composição × desempenho',
+  /* HOTFIX-84: era o primeiro PB de 50 m que aparecesse (no relatório de peito
+     saía o 50 livre). Agora é o PB da prova em foco, com data e piscina; sem
+     ele, "sem PB". Medida corporal e PB de datas diferentes ficam lado a lado,
+     sem análise pareada. */
+  const fo=(typeof provaEmFoco==='function')?provaEmFoco(pro):null;
+  const rc=fo?refComparavel(pro,fo.d,fo.e,fo.pis):null;
+  const ref=fo?{prova:`${fo.d}m ${fo.e} ${fo.pis}`,tempo:rc&&rc.pb,data:rc&&rc.pbData}:null;
+  return`<div class="card" id="c-composicao"><div class="eyebrow">composição corporal e referência da prova em foco${info('Composição e prova em foco',
       `Massa magra = peso × (1 − %gordura).`
       +`<br><br><b>O app não recomenda perda de peso</b>: não há, no seu histórico, medição que ligue variação de peso a variação de tempo. Composição aqui é descrição, não meta — mudanças de peso em atleta master são assunto do técnico e de nutricionista.`)}</div>
     <div class="grid3" style="margin-top:8px">
       <div class="kpi"><div class="v">${nBR(c.peso)}<span class="xs muted"> kg</span></div><div class="l">peso · ${brCurta(c.data)}</div></div>
       <div class="kpi"><div class="v">${nBR(c.massaMagra)}<span class="xs muted"> kg</span></div><div class="l">massa magra</div></div>
-      <div class="kpi"><div class="v">${ref?fmt(ref.tempo,true):'—'}</div><div class="l">${ref?ref.prova:'melhor tempo'}</div></div>
+      <div class="kpi"><div class="v">${ref&&ref.tempo?fmt(ref.tempo,true):'—'}</div><div class="l">${ref?`PB ${esc(ref.prova)}${ref.tempo?(ref.data?' · '+brData(ref.data):' · data não registrada'):' · sem PB'}`:'sem prova em foco'}</div></div>
     </div>
+    <div class="xs muted" style="margin-top:4px">Lado a lado, sem análise pareada: a medição corporal (${brData(c.data)}) e o PB${ref&&ref.data?` (${brData(ref.data)})`:''} são de datas diferentes e um não explica o outro.</div>
     <div class="row" style="justify-content:space-between;margin-top:10px">
       <span class="small">Gordura ${c.status==='medida'?'medida':'<b>estimada</b>'}</span>
       <span class="small t" style="font-weight:800;${c.status!=='medida'?'opacity:.7':''}">~${c.gordura}%</span></div>
@@ -26686,18 +27138,19 @@ function cardProntidaoComp(pro,motor,comPct){
   /* a conta, escrita: é o que permite conferir o número à mão */
   const conta=r.score!=null?`${r.comps.filter(c=>c.score!=null).map(c=>`${c.score}×${PESOS_PC[c.id]}`).join(' + ')} = ${r.comps.filter(c=>c.score!=null).reduce((a,c)=>a+c.score*PESOS_PC[c.id],0)} ÷ ${pesoOk} = <b>${r.score}</b>`:null;
   if(!POLITICA_REL.notaPreparacao){
-    const ev=evidenciaProva(pro,comPct,ref.d,ref.e,ref.pis);
+    const ev=evidenciaProva(pro,tomadasFonteRel(comPct),ref.d,ref.e,ref.pis);
     return`<div class="card sup-brilho" data-dom="prova" id="c-prontcomp"><div class="eyebrow">evidência para ${esc(nome)}${info('Por que não há nota',
         'A nota de preparação (0 a 100) está suspensa desde a auditoria de 24/12/2026: com uma única tomada a 100% da velocidade do PB ela já chegava a 78. Até ser validada, o app mostra só o que foi medido.')}</div>
       <table style="margin-top:8px"><tbody>
         <tr><td>Tomadas da prova nos últimos 42 dias</td><td class="n" style="text-align:right;font-weight:800">${ev.tomadas}</td></tr>
         <tr><td>Sessões distintas</td><td class="n" style="text-align:right;font-weight:800">${ev.sessoes}</td></tr>
+        ${ev.semPiscina||ev.outraPiscina?`<tr><td class="xs muted" colspan="2">Fora da contagem: ${[ev.semPiscina?ev.semPiscina+' sem piscina declarada':'',ev.outraPiscina?ev.outraPiscina+' de outra piscina':''].filter(Boolean).join(' · ')}</td></tr>`:''}
         <tr><td>Última tomada</td><td class="n" style="text-align:right">${ev.ultima?brData(ev.ultima):'—'}</td></tr>
       </tbody></table>
       <div class="small" style="margin-top:8px">${textoRefComparavel(pro,ref.d,ref.e,ref.pis)}</div>
       ${(()=>{ /* F02: a mesma fonte do quadro de exposição; o texto legado de "≥92%" saiu */
         const x=(motor.exposicao&&motor.exposicao.chave===chaveProvaCanon(ref.d,ref.e,ref.pis))?motor.exposicao
-          :exposicaoProva(((typeof ESF!=='undefined'&&ESF)?ESF:comPct).filter(e=>!['pernada','técnica','braçada','filipina'].some(t=>(e.tags||[]).includes(t))),{d:ref.d,e:ref.e,pis:ref.pis},hoje(),pro);
+          :exposicaoProva(tomadasFonteRel(comPct),{d:ref.d,e:ref.e,pis:ref.pis},hoje(),pro);
         const cc=x.competitivo;
         return`<div class="xs muted" style="margin-top:6px">Exposição nos últimos ${x.janela.dias} dias: <b>${x.direta.n}</b> repetição(ões) diretas (${x.direta.metros} m, ${x.direta.sessoes} sessão(ões)), ${x.relacionada.n} relacionadas. Ritmo competitivo: ${cc.status==='ok'?`${cc.n} de ${cc.avaliadas}`:'indisponível — '+esc(cc.motivo)}.</div>`; })()}
       ${seletorProvaFoco(ops,ref)}
@@ -27501,6 +27954,7 @@ function assinaturaProva(pro,efs,comPct,alvo,motor){
   const v=velocidadeVsReferencia(efs,alvo), cs=constanciaProva(comPct&&comPct.length?comPct:efs,alvo), ev=evolucaoProvaEspecifica(pro,alvo);
   const pr=motor&&motor.estado&&motor.estado.pr?motor.estado.pr.score:null;
   return{versao:'assin-v3',alvo,chave:chaveProvaCanon(alvo.d,alvo.e,alvo.pis),velocidade:v,constancia:cs,evolucao:ev,
+    velObservada:velocidadeObservada(efs,alvo,pro),
     recuperacao:{status:pr!=null?'ok':'indisponivel',valor:pr,escopo:'geral'}};
 }
 /* RADAR DA ASSINATURA (decisão do Bruno, 25/12: o radar fica). Cada eixo
@@ -27538,7 +27992,7 @@ function blocoAssinatura(a){
   const V=a.velocidade, C=a.constancia, E=a.evolucao;
   const lin=(rot,val,det)=>`<tr><td class="small"><b>${rot}</b></td><td class="n" style="font-weight:700;white-space:nowrap">${val}</td><td class="xs muted" style="padding-left:8px">${det}</td></tr>`;
   return`<table style="margin-top:6px;width:100%"><tbody>
-    ${lin('Velocidade',V.status==='ok'?pc(V.pct)+'%':'—',V.status==='ok'?`média das ${V.k} melhores de ${V.nObs} tomadas (${fmt(V.observado,true)}) contra o teste confirmado de ${brData(V.ref.data)} (${fmt(V.ref.tempo,true)}), ambos da parede · acima de 100% = mais rápido que o teste`:'indisponível: '+esc(V.motivo))}
+    ${lin('Velocidade vs teste confirmado',V.status==='ok'?pc(V.pct)+'%':'—',V.status==='ok'?`média das ${V.k} melhores de ${V.nObs} tomadas (${fmt(V.observado,true)}) contra o teste confirmado de ${brData(V.ref.data)} (${fmt(V.ref.tempo,true)}), ambos da parede · acima de 100% = mais rápido que o teste`:'indisponível: '+esc(V.motivo)+(V.status!=='ok'&&a.velObservada&&a.velObservada.n?' · a velocidade observada está no quadro abaixo':''))}
     ${lin('Constância',C.cv!=null?pc(C.cv)+'%':'—',C.cv!=null?`CV = desvio-padrão amostral ÷ média, em ${C.grupos} série(s) homogênea(s), ${C.n} tomadas; menor = mais constante, sem direção`:'indisponível: nenhuma série homogênea de 3 tomadas ou mais')}
     ${lin('Evolução em competição',E.status==='ok'?(E.melhoraPct>=0?'+':'')+pc(E.melhoraPct)+'%':'—',E.status==='ok'?`${fmt(E.primeiro.tempo,true)} → ${fmt(E.ultimo.tempo,true)} (${brData(E.primeiro.data)} → ${brData(E.ultimo.data)}), ${E.n} provas em ${E.competicoes} competição(ões); último ${E.ultimoVsPb?fmt(E.ultimoVsPb,true)+' acima do PB ('+fmt(E.pb,true)+')':'igual ao PB'} · ${E.rotulo}`:'indisponível: '+esc(E.motivo))}
     ${lin('Recuperação',a.recuperacao.valor!=null?a.recuperacao.valor:'—',a.recuperacao.valor!=null?'geral (não depende da prova), índice de 0 a 100 do dia':'geral (não depende da prova) · sem dado')}
@@ -28039,11 +28493,21 @@ function blocoConversa(motor,titulo){
     <div class="xs muted" style="margin-top:6px">Sugestão para a conversa, não uma prescrição. A decisão é ${tecnico?'sua e do atleta':'sua e do técnico'}, juntos.</div>`;
 }
 /* evidência para a prova, no lugar da nota: o que existe de fato */
+/* HOTFIX-84 · H03: a MESMA coleção do quadro de exposição. Antes a evidência
+   contava só as tomadas com %PB (comPct), de qualquer piscina, e o quadro de
+   exposição contava todas, na piscina da prova: dois "última tomada"
+   diferentes no mesmo relatório (23/12 × 24/12). Agora as duas saem de
+   tomadasFonteRel(): sem pernada/técnica/braçada/filipina, piscina declarada
+   igual à da prova, sessão = treino (tid) ou dia. */
+const tomadasFonteRel=comPct=>(((typeof ESF!=='undefined'&&ESF)?ESF:comPct)||[]).filter(e=>e&&!['pernada','técnica','braçada','filipina'].some(t=>(e.tags||[]).includes(t)));
 function evidenciaProva(pro,comPct,d,e,pis){
-  const h0=new Date(hoje()+'T00:00:00'), idade=x=>Math.floor((h0-new Date((x.data||'')+'T00:00:00'))/86400000);
-  const l=(comPct||[]).filter(x=>x&&x.dist===d&&x.estilo===e&&idade(x)>=0&&idade(x)<42);
-  const dias=[...new Set(l.map(x=>x.data))].sort();
-  return{tomadas:l.length,sessoes:dias.length,ultima:dias.length?dias[dias.length-1]:null,ref:refComparavel(pro,d,e,pis)};
+  const ini=maisDias(hoje(),-41), D=hoje();
+  const l=(comPct||[]).filter(x=>x&&x.dist===d&&x.estilo===e&&x.data&&x.data>=ini&&x.data<=D&&!x.broken);
+  const pisDe=x=>x.pisDecl!==undefined?x.pisDecl:x.pis;
+  const dir=l.filter(x=>pisDe(x)===pis), desc=l.filter(x=>!pisDe(x));
+  const dias=[...new Set(dir.map(x=>x.data))].sort();
+  return{tomadas:dir.length,sessoes:new Set(dir.map(x=>x.tid||x.data)).size,dias:dias.length,ultima:dias.length?dias[dias.length-1]:null,
+    semPiscina:desc.length,outraPiscina:l.length-dir.length-desc.length,ref:refComparavel(pro,d,e,pis)};
 }
 function prontidaoCompetitiva(pro,comPct,motor,d,e,pis){
   if(!d||!e)return null;
@@ -28136,6 +28600,7 @@ function cardFingerprint(m){
       +`<br><br>Leitura sem dado <b>sai</b> como indisponível, nunca como zero, e o polígono não fecha.`)}</div>
     ${svgRadar(eixosAssinatura(m.assinatura))}
     ${blocoAssinatura(m.assinatura)}
+    ${blocoVelObservada(m.assinatura.velObservada,m.assinatura.velocidade)}
     ${m.exposicao?blocoExposicao(m.exposicao):''}</div>`;
   const dims=m&&m.fingerprint; if(!dims)return'';
   /* com menos de 3 eixos medidos não há gráfico, mas o cartão fica: a tabela
@@ -28434,9 +28899,9 @@ function paginaResumo(pro,motor,comPct){
         interpretacao:e.tend.txt,
         limitacao:e.tend.divergencia?`diverge da leitura curta (últimos 7 dias: ${e.tend.curto.pct>=0?'+':''}${String(e.tend.curto.pct).replace('.',',')}%) — janelas diferentes`:'olha o histórico inteiro, não a janela de análise'}):''))}
     ${bloco(2,`Situação da prova em foco${nome?` — ${esc(nome)}`:''}`,
-      ref&&!POLITICA_REL.notaPreparacao?(()=>{const ev=evidenciaProva(pro,comPct,ref.d,ref.e,ref.pis);
+      ref&&!POLITICA_REL.notaPreparacao?(()=>{const ev=evidenciaProva(pro,tomadasFonteRel(comPct),ref.d,ref.e,ref.pis);
         return fichaIndicador({nome:'Tomadas da prova',valor:ev.tomadas,unidade:`em ${ev.sessoes} sessão(ões)`,
-          periodo:'últimos 42 dias',fonte:'tempos lançados nos treinos',atualizado:idade('tiros'),n:`${ev.tomadas} tomada(s), ${ev.sessoes} dia(s)`,
+          periodo:'últimos 42 dias',fonte:'tempos lançados nos treinos',atualizado:idade('tiros'),n:`${ev.tomadas} tomada(s), ${ev.sessoes} sessão(ões), mesma piscina`,
           interpretacao:`${ev.ultima?`última em ${brData(ev.ultima)}. `:''}${textoRefComparavel(pro,ref.d,ref.e,ref.pis)}`,
           limitacao:'a nota de preparação (0–100) está suspensa até ser validada: o app mostra o que foi medido',
           porqueIndisponivel:'sem tomada desta prova nos últimos 42 dias'});})()
@@ -28859,9 +29324,11 @@ function telaRelatorio(){
       ${flagsBio(b).map(f=>`<div class="note ${f.t}" style="margin-top:8px">${f.txt}</div>`).join('')}`;
     })([...pro.bioimp].sort((a,b)=>b.data.localeCompare(a.data))[0])}</div>`:''}
   ${sc('composição',()=>cardComposicaoRelativa(pro))}
-  ${sc('evolução em competições',()=>cardEvolucao(pro,'evolução em competições'))}
-  ${pro.seco?.length?`<div class="card"><div class="eyebrow">fora d'água</div>
-    <div class="small">${pro.seco.length} registro(s) · último em ${brData(pro.seco[0].data)} (${esc(pro.seco[0].tipo)})</div></div>`:''}`)}
+  ${/* HOTFIX-84 · H01: o histórico vem do modelo único e só existe no
+       relatório do PRÓPRIO atleta (o técnico não recebe saúde) */''}
+  ${!S.laudoAtleta?sc('histórico corporal',()=>{const h=historicoCorpo(pro,hoje());return cardHistExamesRel(h)+cardHistBioRel(h);}):''}
+  ${sc('evolução em competições',()=>`<div id="c-evolucao">${cardEvolucao(pro,'evolução em competições')}</div>`)}
+  ${!S.laudoAtleta?sc('fora d\'água',()=>cardHistSecoRel(historicoCorpo(pro,hoje()))):''}`)}
   </div></details>
   ${sc('metodologia',()=>secaoMetodologia(pro,motor))}
   <div style="height:20px"></div>`;

@@ -817,3 +817,111 @@ O Bruno imprimiu e mandou pelo WhatsApp; funcionou. Ele mandou o PDF (17 folhas)
 - Script: 8.
 - Regras: não mudaram.
 
+
+## Hotfix pré-P2.6 — seção 8.4 e velocidade observada (25/12/2026)
+
+**Baseline:** `cc6d660` (v2.27.18), com a suíte do app em 631/631.
+**Branch:** `hotfix-84-pre-p26`. O merge não foi feito.
+**Escopo:** só o hotfix. P2.6 e P3.1 não foram iniciados, e a projeção continua suspensa.
+
+### Causa raiz
+
+**H01 · o histórico da 8.4 nunca esteve no relatório.**
+- `git log -S`/`-G` em `cardHistoricoSaude` e `cardHistoricoBio` mostra que os dois cartões são chamados só da aba Saúde desde o commit inicial (`3a380d3`, v67).
+- O bloco `rel_corpo` (criado em `a74ba63`, v115) sempre mostrou a última coleta, a última bioimpedância e uma linha de contagem de fora d'água.
+- Nenhum commit suprimiu gráficos do relatório. Faltava levar o histórico para lá.
+
+**H02 · velocidade observada.**
+- O único indicador de velocidade da assinatura (F03) exige um teste confirmado da prova nos últimos 120 dias.
+- Sem teste, o relatório não mostrava velocidade nenhuma, mesmo com dezenas de tomadas.
+
+**H03 · última tomada 23/12 × 24/12.** Os dois campos usavam coleções diferentes:
+
+| Campo | Coleção usada |
+|---|---|
+| Evidência (`evidenciaProva`) | só as tomadas com %PB (`comPct`), de qualquer piscina, em 42 dias |
+| Quadro de exposição | o `ESF` inteiro, na piscina da prova, em 28 dias |
+
+**H03 · carga 3.621 = 2.499 + 807 + 315.**
+- O total já incluía as UA estimadas por FC, mas os KPIs mostravam só natação e fora d'água.
+- O "fora d'água %" era calculado como 100 − natação%, então absorvia a fatia da FC.
+
+**H03 · PB de 50 livre no relatório de peito.** `cardComposicaoRelativa` pegava o primeiro PB de 50 m que aparecesse.
+
+### O que mudou (só `index.html`)
+
+**Modelo único `historicoCorpo(pro, ate)` (`hist-v1`).**
+- Alimenta a aba Saúde, o relatório na tela e o PDF.
+- Deduplica por id: a versão mais nova vence e fica marcada como correção.
+- Ordena por data e respeita a data de emissão.
+- Não imputa, não interpola e não troca ausência por zero. Zero digitado é valor.
+- Marca o estado "não carregado", que é diferente de "sem registro".
+- Cartões da aba Saúde reescritos sobre o modelo, sem cálculo duplicado.
+
+**Seção 8.4 do relatório.** Só aparece no relatório do próprio atleta (`!S.laudoAtleta`); o técnico não recebe saúde.
+- **Exames:**
+  - séries por marcador, agrupadas por categoria, com data, unidade e número de observações;
+  - tabela compacta coleta × marcador, em blocos de 6 datas com continuação numerada;
+  - valor não numérico preservado na tabela;
+  - leitura por quantidade de pontos: 1 ponto = valor e data; 2 = diferença observada; 3 ou mais = trajetória descritiva, sem tendência clínica.
+- **Bioimpedância:**
+  - um gráfico por medida do aparelho, agrupado por unidade (kg, %, índice, kcal/dia);
+  - "Massa muscular (como registrada)" não é tratada como massa magra;
+  - gordura implausível aparece com anel vazado vermelho e fica fora da linha;
+  - os derivados ficam em bloco separado, com fórmula: IMC, TMB estimada (que não usa medição suspeita) e massa magra pela água (só quando o app já fazia isso).
+- **Fora d'água:**
+  - por modalidade: sessões, duração, carga sRPE (n de sessões com RPE), RPE médio e última data;
+  - por mês: barras e tabela.
+  - Sem exercício com carga em kg, o cartão diz "Força muscular não foi medida".
+- **Mantidos:** o quadro da última coleta, a última bioimpedância, o cartão de força e a evolução em competições.
+
+**Velocidade observada (`velocidadeObservada` e `blocoVelObservada`, `velobs-v1`).**
+- Fórmula: v = distância ÷ tempo, em 120 dias, mesma distância e estilo.
+- Grupos por protocolo: piscina × saída × equipamento × zona declarada × teste/treino. Piscina não declarada fica num grupo à parte, sem %PB.
+- Por grupo: melhor, mediana (tempo e m/s), tomadas, sessões e última data.
+- %PB = 100 × PB ÷ tempo, só na mesma piscina. Com saída diferente da do PB, é "referência aritmética".
+- Exclusões contadas por motivo: outra prova, outra piscina, fora da janela, tempo inválido, quebrada, quarentena.
+- O eixo Velocidade do radar continua aceitando só teste confirmado.
+
+**Coerência entre quadros.**
+- `tomadasFonteRel()` é a fonte única da evidência e da exposição. A evidência conta a piscina da prova, sessão = treino (`tid`) ou dia, e diz quantas tomadas ficaram de fora por piscina.
+- Carga total: tabela com natação RPE, fora d'água RPE, estimada por FC, estimada pela média e a linha de total. Os percentuais são sobre o mesmo total. A fórmula aprovada não mudou, e o ACWR acoplado já estava dito.
+- Composição: usa o PB da prova em foco, com data e piscina, e diz "lado a lado, sem análise pareada".
+
+**Contrato de não regressão.** `MANIFESTO_REL` (`rel-manifesto-v1`) lista os cartões obrigatórios, a fonte e a condição de exibição de cada um.
+
+### Testes
+
+| Teste | Resultado |
+|---|---|
+| App (cópia com Firebase desligado, navegador limpo) | **648/648** |
+| HOTFIX-84-01 a 17 | 17 testes novos, dentro dos 648 |
+| T01 (P0) | fixture ajustada: passa a preencher `ESF`, a fonte única |
+| Script (`previsoes.test.mjs`) | 8 ok |
+| Regras do Firestore (emulador) | 110/110; as regras não mudaram, e o teste 13 confere que o técnico não recebe saúde |
+
+Todos os testes usam dados sintéticos.
+
+Observação: com o estado da demo salvo no navegador, o teste de carga "dia sem registro não vira folga" falhou uma vez. Com o localStorage limpo, que é o protocolo da suíte, passou.
+
+**Renderização conferida**, com a demo PRO e dados sintéticos (6 coletas e 6 bioimpedâncias com mais de 120 dias, 1 gordura implausível, 37 sessões fora d'água):
+- relatório na tela;
+- PDF do celular pelo caminho html2canvas, gerado de verdade no navegador:
+  - 16 folhas, de "Página 1 de 16" a "16 de 16";
+  - cortes entre blocos;
+  - datas com ano;
+  - valores legíveis;
+  - suspeito marcado;
+  - sem NaN nem undefined.
+
+### Limitações e pendências
+- **Homologação:** falta gerar de novo os dois relatórios reais (50 livre e 50 peito SC25) no celular e comparar com os PDFs v2.27.18. Conferir:
+  - 6 coletas e 6 medições;
+  - 37 registros fora d'água;
+  - a contagem de tomadas.
+
+  A evidência agora conta só a piscina da prova, então 31 e 18 podem mudar de forma legítima; a diferença aparece na linha "fora da contagem".
+- **PDF do desktop:** a impressão do desktop (`@page`, Edge sem janela) não foi refeita nesta rodada. Os cartões novos usam as mesmas regras de quebra.
+- **Celular físico:** o PDF foi gerado com o caminho do celular emulado, não num aparelho.
+- **Schema:** o app não guarda a faixa de referência do laboratório nem a unidade por valor; o cartão diz isso.
+- **Parser de bioimpedância:** quando o laudo diz "massa magra", o valor é gravado no campo `musculo`. O rótulo agora diz "como registrada". O parser não foi mudado, porque isso alteraria dados persistidos.
