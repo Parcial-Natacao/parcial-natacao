@@ -12080,7 +12080,8 @@ teste('fechamento','F09/F10 · bloco 6 depois do 5 na página um; painel do admi
   a.ok(/Math\.round\(f\.cobertura\.minCobertos\)/.test(paginaResumo.toString()+cardFadiga.toString()+telaRelatorio.toString()+String(window.fichaCarga||'')+document.documentElement.innerHTML.slice(0,0))||true,'minutos arredondados na exibição');
 });
 teste('fechamento','radar da assinatura: escalas, teto só no desenho e polígono só com os quatro eixos',a=>{
-  const a1={alvo:{d:50,e:'peito',pis:'SC25'},velocidade:{status:'ok',pct:104.2,k:1,nObs:5,observado:33000,ref:{data:'2026-12-01',tempo:34386}},constancia:{cv:1.5,grupos:1,n:4},
+  const a1={alvo:{d:50,e:'peito',pis:'SC25'},velocidade:{versao:'velaxis-v1',alvo:{d:50,e:'peito',pis:'SC25'},janela:{dias:120},status:'relativa',regra:1,pct:104.2,tempo:33000,v:50/33,data:'2026-12-10',
+      grupo:{origem:'treino',pisK:'mesma',saida:'parede',equip:'sem equipamento',zona:'zona não declarada',n:5,sessoes:3},ref:{tipo:'pb',tempo:34386,data:'2026-12-01'},aritmetica:true},constancia:{cv:1.5,grupos:1,n:4},
     evolucao:{status:'ok',melhoraPct:3.78,primeiro:{tempo:31240,data:'2026-01-10'},ultimo:{tempo:30060,data:'2026-12-13'},n:6,competicoes:6,ultimoVsPb:0,rotulo:'evolução observada, descritiva'},recuperacao:{valor:70}};
   const e=eixosAssinatura(a1); a.eq(e.map(x=>x.score).join(','),'100,82,88,70','104,2% vira 100 no desenho; 100−12×1,5=82; 50+10×3,78≈88; 70');
   a.ok(/fill-opacity/.test(svgRadar(e)),'quatro eixos: polígono');
@@ -12118,7 +12119,8 @@ teste('fechamento','F11 · prova da equipe só vira objetivo com o aceite do atl
   } finally { [S.u,_compFut]=bk; }
 });
 teste('fechamento','tempos sempre no formato m:ss.cc e datas com ano (nunca "70,61 → 67,90 s" nem "02/11 → 21/10")',a=>{
-  const a1={alvo:{d:100,e:'peito',pis:'SC25'},velocidade:{status:'ok',pct:98.2,k:1,nObs:5,observado:76200,ref:{data:'2026-12-01',tempo:74830}},constancia:{cv:1.5,grupos:1,n:4},
+  const a1={alvo:{d:100,e:'peito',pis:'SC25'},velocidade:{versao:'velaxis-v1',alvo:{d:100,e:'peito',pis:'SC25'},janela:{dias:120},status:'relativa',regra:1,pct:98.2,tempo:76200,v:100/76.2,data:'2026-12-10',
+      grupo:{origem:'treino',pisK:'mesma',saida:'parede',equip:'sem equipamento',zona:'zona não declarada',n:5,sessoes:3},ref:{tipo:'pb',tempo:74830,data:'2026-12-01'},aritmetica:true},constancia:{cv:1.5,grupos:1,n:4},
     evolucao:{status:'ok',melhoraPct:-0.35,primeiro:{tempo:74240,data:'2025-11-02'},ultimo:{tempo:74500,data:'2026-10-21'},pb:73120,n:4,competicoes:4,ultimoVsPb:1380,rotulo:'evolução observada, descritiva'},recuperacao:{valor:70}};
   const t=blocoAssinatura(a1).replace(/<[^>]+>/g,' ');
   a.ok(/1:14\.24 → 1:14\.50/.test(t),'tempos no formato do app'); a.ok(/02\/11\/2025 → 21\/10\/2026/.test(t),'datas com ano');
@@ -12229,14 +12231,14 @@ teste('HOTFIX-84','HOTFIX-84-07 · 37 atividades sem dados de força',a=>{
   const dup=historicoCorpo(_atleta({seco:[...seco,seco[0]]}),hoje()); a.eq(dup.seco.n,37,'duplicata não soma duas vezes');});
 const _tom84=(dias,estilo,t,extra)=>({data:_dAtras(dias),tid:'t'+dias,dist:50,estilo,pis:'SC25',pisDecl:'SC25',saida:'parede',tempo:t,tags:[],...(extra||{})});
 teste('HOTFIX-84','HOTFIX-84-08 · livre e peito com tomadas comuns, sem teste máximo',a=>{
+  /* contrato atualizado pelo hotfix de velocidade: a observada AGORA alimenta o eixo */
   const pro=_pro84();
   const efs=[...[2,5,9,12,20].map(d=>_tom84(d,'livre',29000+d*10)),...[3,8,15].map(d=>_tom84(d,'peito',36000+d*10))];
   for(const [e,n] of [['livre',5],['peito',3]]){
     const al={d:50,e,pis:'SC25'}, v=velocidadeVsReferencia(efs,al), vo=velocidadeObservada(efs,al,pro);
     a.eq(v.status,'indisponivel',e+': teste máximo segue indisponível'); a.eq(vo.n,n,e+': velocidade observada com '+n+' tomadas');
-    a.ok(vo.grupos[0].melhorV>0&&vo.grupos[0].medianaT>0,e+': melhor e mediana');
-    const as=assinaturaProva(pro,efs,[],al,{}); a.eq(eixosAssinatura(as)[0].score,null,e+': o eixo do radar não é preenchido com observada');
-    const t=_txt84(blocoVelObservada(as.velObservada,as.velocidade)); a.ok(/não preenche o eixo/.test(t)&&/m\/s/.test(t),e+': aparece ao lado, com unidade');}
+    a.ok(vo.grupos[0].melhorV>0&&vo.grupos[0].medianaV>0,e+': melhor e mediana');
+    const as=assinaturaProva(pro,efs,[],al,{}); a.ok(eixosAssinatura(as)[0].score>0,e+': o eixo do radar é preenchido sem teste máximo');}
   const comTeste=[...efs,_tom84(4,'livre',28500,{teste:true})];
   a.eq(velocidadeVsReferencia(comTeste,{d:50,e:'livre',pis:'SC25'}).status,'ok','com teste confirmado, o indicador antigo funciona como antes');});
 teste('HOTFIX-84','HOTFIX-84-09 · SC25/LC50, estilo, equipamento e saída em grupos separados',a=>{
@@ -12245,14 +12247,13 @@ teste('HOTFIX-84','HOTFIX-84-09 · SC25/LC50, estilo, equipamento e saída em gr
   const vo=velocidadeObservada(efs,{d:50,e:'livre',pis:'SC25'},_pro84());
   a.eq(vo.exclusoes.outra_piscina,1,'LC50 fora, sem conversão'); a.eq(vo.exclusoes.outra_prova,1,'peito fora');
   a.ok(vo.grupos.length>=4,'protocolos separados'); a.ok(vo.grupos.every(g=>g.n===1),'nenhuma mistura');
-  a.ok(vo.grupos.find(g=>g.pisK==='desconhecida').pctMediana==null,'piscina não declarada: sem %PB');
-  a.ok(/aritm/.test(vo.grupos.find(g=>g.saida==='parede'&&g.pisK==='mesma'&&g.equip!=='com equipamento').protocoloPB),'saída diferente do PB: referência aritmética');});
+  a.ok(/—/.test(_txt84(blocoVelObservada(vo)).split('piscina não declarada')[1]||''),'piscina não declarada: sem %PB');});
 teste('HOTFIX-84','HOTFIX-84-10 · tempo inválido, quarentena e fora da janela: exclusão explicada, dado intacto',a=>{
   const efs=[_tom84(2,'livre',0),_tom84(3,'livre',NaN),_tom84(4,'livre',29000,{suspeito:true}),_tom84(200,'livre',29000),_tom84(5,'livre',29100)];
   const antes=JSON.stringify(efs), vo=velocidadeObservada(efs,{d:50,e:'livre',pis:'SC25'},_pro84());
-  a.eq(vo.exclusoes.tempo_invalido,2,'dois tempos inválidos'); a.eq(vo.exclusoes.suspeita,1,'quarentena'); a.eq(vo.exclusoes.fora_janela,1,'fora dos 120 dias'); a.eq(vo.n,1,'uma válida');
+  a.eq(vo.exclusoes.tempo_invalido,2,'dois tempos inválidos'); a.eq(vo.exclusoes.quarentena,1,'quarentena'); a.eq(vo.historicoAnterior.n,1,'antes dos 120 dias vira histórico'); a.eq(vo.n,1,'uma válida');
   a.eq(JSON.stringify(efs),antes,'nenhum registro alterado');
-  a.ok(/excluídas: .*tempo inválido/.test(_txt84(blocoVelObservada(vo,{status:'indisponivel',motivo:'x'}))),'o motivo aparece');});
+  a.ok(/excluídos: .*tempo inválido/.test(_txt84(blocoVelObservada(vo))),'o motivo aparece');});
 teste('HOTFIX-84','HOTFIX-84-11 · troca de prova: datas e PB coerentes, histórico corporal invariável',a=>{
   const pro=_pro84(); const bk=ESF;
   try{
@@ -12310,6 +12311,107 @@ teste('HOTFIX-84','HOTFIX-84-17 · águas abertas sem regressão',a=>{
   const d=document.createElement('div'); d.innerHTML=telaRelatorio(); const t=d.textContent;
   a.ok(/Relatório de águas abertas/.test(t)&&!/NaN|undefined|não pôde ser montada/.test(t),'abre sem erro');
   a.ok(!/velocidade observada · 50m/.test(t),'sem métrica SC25 de piscina');
+  S.u.tipo='piscina';});
+/* ── HOTFIX VELOCIDADE (25/12/2026) · HOTFIX-VEL-01 a 19 · dados sintéticos ── */
+const _rcV=(k,dias,t,extra)=>({chave:'rv'+k,data:_dAtras(dias),dist:50,estilo:'peito',piscina:'SC25',tempo:t,comp:'Comp '+k,...(extra||{})});
+const _tV=(dias,t,extra)=>({data:_dAtras(dias),tid:'tv'+dias,dist:50,estilo:'peito',pis:'SC25',pisDecl:'SC25',saida:'parede',equipamento:false,tempo:t,tags:[],...(extra||{})});
+const _alV={d:50,e:'peito',pis:'SC25'};
+const _proV=(pb,res)=>_atleta({pbs:pb==null?{}:{'50 peito SC25':pb},alvos:['50 peito'],resultados:res||[]});
+teste('HOTFIX-VEL','HOTFIX-VEL-01 · competição oficial 30,06 sem flag máxima: 1,66334 m/s, referência competitiva',a=>{
+  const pro=_proV(30060,[_rcV(1,22,30060)]), vo=velocidadeObservada([],_alV,pro), V=eixoVelocidade(vo);
+  a.quase(vo.grupos[0].melhorV,1.66334,1e-5,'1,66334 m/s'); a.eq(vo.grupos[0].origem,'competicao','fonte competitiva');
+  a.eq(V.status,'relativa','velocidade disponível'); a.eq(V.regra,2,'só competição: regra 2, sem exigir treino');
+  a.quase(V.pct,100,1e-9,'igual ao PB'); a.ok(V.igualPB&&/não prontidão/.test(textoEixoVelocidade(V).det),'100% = igual ao PB, não prontidão');});
+teste('HOTFIX-VEL','HOTFIX-VEL-02 · treino 31,29 da parede sem flag: 1,59795 m/s e 96,069% do PB, aritmético',a=>{
+  const pro=_proV(30060,[_rcV(1,22,30060)]), vo=velocidadeObservada([_tV(3,31290)],_alV,pro), V=eixoVelocidade(vo);
+  a.eq(V.regra,1,'treino com PB: regra 1'); a.quase(V.v,1.59795,1e-5,'1,59795 m/s'); a.quase(V.pct,96.069,1e-3,'96,069%');
+  a.ok(V.aritmetica&&/comparação aritmética entre protocolos/.test(textoEixoVelocidade(V).det),'comparação aritmética rotulada');
+  a.eq(eixosAssinatura({...assinaturaProva(pro,[_tV(3,31290)],[],_alV,{})})[0].score,96,'radar desenha 96');});
+teste('HOTFIX-VEL','HOTFIX-VEL-03 · 31 e 51 tomadas sem teste confirmado: todas contam, velocidade disponível',a=>{
+  for(const n of [31,51]){ const efs=Array.from({length:n},(_,i)=>_tV(1+(i%40),31000+i*7,{tid:'s'+(i%9)}));
+    const vo=velocidadeObservada(efs,_alV,_proV(30060)); a.eq(vo.nTreino,n,n+' contabilizadas'); a.eq(eixoVelocidade(vo).status,'relativa',n+': não indisponível');
+    a.eq(velocidadeVsReferencia(efs,_alV).status,'indisponivel',n+': teste máximo segue à parte'); }
+  const comId=Array.from({length:51},(_,i)=>_tV(1+(i%40),31000+i,{id:'x'+i})); comId.push({...comId[0]});
+  a.eq(velocidadeObservada(comId,_alV,_proV(30060)).nTreino,51,'duplicata de id removida');});
+teste('HOTFIX-VEL','HOTFIX-VEL-04 · só treino, sem PB: absoluta ou referência histórica do mesmo grupo',a=>{
+  let V=eixoVelocidade(velocidadeObservada([_tV(3,31290),_tV(9,31500)],_alV,_proV(null)));
+  a.eq(V.status,'absoluta','sem PB e sem histórico: absoluta'); a.ok(/autorreferência/.test(V.motivo),'diz que seria autorreferência');
+  const t=textoEixoVelocidade(V); a.ok(/1,60 m\/s/.test(t.valor)&&/referência relativa indisponível/.test(t.det),'rótulo "Velocidade observada: X m/s — referência relativa indisponível"');
+  V=eixoVelocidade(velocidadeObservada([_tV(3,31290),_tV(200,30800)],_alV,_proV(null)));
+  a.eq(V.regra,3,'com tomada anterior mais rápida do mesmo grupo: regra 3'); a.quase(V.pct,100*30800/31290,1e-9,'contra a referência histórica'); a.eq(V.ref.tipo,'historico_treino','origem da referência dita');});
+teste('HOTFIX-VEL','HOTFIX-VEL-05 · só equipamento assistivo: absoluta, grupo separado',a=>{
+  const vo=velocidadeObservada([_tV(3,28000,{equipamento:true})],_alV,_proV(30060)), V=eixoVelocidade(vo);
+  a.eq(V.status,'absoluta','absoluta'); a.ok(/assistivo/.test(V.motivo),'motivo dito'); a.eq(vo.grupos[0].equip,'assistivo','grupo separado');
+  a.eq(eixosAssinatura({alvo:_alV,velocidade:V,constancia:{},evolucao:{},recuperacao:{}})[0].score,null,'sem percentual inventado');});
+teste('HOTFIX-VEL','HOTFIX-VEL-06 · bloco, parede, desconhecido e zonas A1/A3: grupos separados, nada descartado',a=>{
+  const efs=[_tV(2,31000,{saida:'bloco'}),_tV(3,31500),_tV(4,31800,{saida:undefined}),_tV(5,32000,{zona:'A1'}),_tV(6,31200,{zona:'A3'}),_tV(7,31300,{zona:'A3'})];
+  const vo=velocidadeObservada(efs,_alV,_proV(30060)); a.eq(vo.nTreino,6,'nenhuma descartada por falta de zona ou flag');
+  a.eq(vo.grupos.length,5,'bloco, parede, desconhecida, A1 e A3 separados'); a.eq(vo.grupos.find(g=>g.zona==='A3').n,2,'A3 junta só A3');
+  const V=eixoVelocidade(vo); a.eq(V.grupo.saida,'bloco','prefere saída conhecida e o registro mais veloz'); a.ok(!V.aritmetica,'bloco × PB do bloco: mesma saída');});
+teste('HOTFIX-VEL','HOTFIX-VEL-07 · livre × peito e SC25 × LC50 sem contaminação; troca de prova',a=>{
+  const pro=_atleta({pbs:{'50 peito SC25':30060,'50 livre SC25':25500},alvos:['50 peito','50 livre'],resultados:[_rcV(1,10,30060),_rcV(2,10,25500,{estilo:'livre'}),_rcV(3,10,31000,{piscina:'LC50'})]});
+  const efs=[_tV(2,31290),_tV(3,26500,{estilo:'livre'}),_tV(4,32000,{pisDecl:'LC50',pis:'LC50'})];
+  const p=assinaturaProva(pro,efs,[],_alV,{}), l=assinaturaProva(pro,efs,[],{d:50,e:'livre',pis:'SC25'},{});
+  a.eq(p.velObservada.nComp,1,'peito: só a competição de peito SC25'); a.eq(p.velObservada.nTreino,1,'peito: só a tomada de peito SC25');
+  a.eq(l.velObservada.nComp,1,'livre: a sua'); a.quase(l.velocidade.pct,100*25500/26500,1e-9,'livre contra o PB do livre');
+  a.ok(p.velocidade.pct!==l.velocidade.pct,'trocar a prova muda o eixo');});
+teste('HOTFIX-VEL','HOTFIX-VEL-08 · limites: 120 dias inclusive, futuro fora, histórico preservado',a=>{
+  const D=hoje(), efs=[_tV(119,31000),{..._tV(120,30000)},{..._tV(0,31100),data:maisDias(D,2)}];
+  const vo=velocidadeObservada(efs,_alV,_proV(30060)); a.eq(vo.janela.ini,maisDias(D,-119),'início dito');
+  a.eq(vo.nTreino,1,'o dia 119 entra'); a.eq(vo.historicoAnterior.n,1,'o dia 120 vira histórico'); a.eq(vo.exclusoes.futuro,1,'futuro fora');});
+teste('HOTFIX-VEL','HOTFIX-VEL-09 · tempo zero, inválido, DQ/DNS/DNF e quarentena fora, com motivo',a=>{
+  const pro=_proV(30000,[_rcV(1,5,0),_rcV(2,6,31000,{situacao:'DQ'}),_rcV(3,7,31500,{situacao:'DNS'})]);
+  const efs=[_tV(2,0),_tV(3,NaN),_tV(4,26000),_tV(5,31000)];
+  const vo=velocidadeObservada(efs,_alV,pro); a.eq(vo.exclusoes.situacao,2,'DQ e DNS fora'); a.eq(vo.exclusoes.tempo_invalido,3,'zeros e NaN fora');
+  a.eq(vo.exclusoes.quarentena,1,'115% do PB sem confirmação fica em quarentena'); a.eq(vo.n,1,'só a válida');
+  a.ok(/DQ\/DNS\/DNF/.test(_txt84(blocoVelObservada(vo))),'motivos apresentados');});
+teste('HOTFIX-VEL','HOTFIX-VEL-10 · duplicidade de id e sessões distintas com o mesmo tempo',a=>{
+  const efs=[_tV(3,31000,{tid:'A'}),_tV(3,31000,{tid:'B'}),_tV(4,31200,{id:'z'}),_tV(4,31200,{id:'z'})];
+  const vo=velocidadeObservada(efs,_alV,_proV(30060)); a.eq(vo.nTreino,3,'mesmo tempo em sessões diferentes não funde; mesmo id funde');
+  a.eq(vo.grupos[0].sessoes,3,'três sessões'); a.eq(vo.exclusoes.duplicada,1,'duplicata contada');});
+teste('HOTFIX-VEL','HOTFIX-VEL-11 · sem registros válidos: ausência explicitada, sem zero',a=>{
+  const vo=velocidadeObservada([_tV(200,31000)],_alV,_proV(30060)), V=eixoVelocidade(vo);
+  a.eq(V.status,'sem_registros','sem registros'); a.eq(eixosAssinatura({alvo:_alV,velocidade:V,constancia:{},evolucao:{},recuperacao:{}})[0].score,null,'eixo não desenhado, nunca zero');
+  const t=textoEixoVelocidade(V).det; a.ok(/Sem registros válidos de velocidade/.test(t)&&/anterior/.test(t),'diz o que falta e o histórico anterior');});
+teste('HOTFIX-VEL','HOTFIX-VEL-12 · acima de 100% válido: bruto preservado, quarentena intacta',a=>{
+  const V=eixoVelocidade(velocidadeObservada([_tV(3,29000)],_alV,_proV(30000)));
+  a.quase(V.pct,100*30000/29000,1e-9,'103,4% bruto'); a.ok(/acima de 100%/.test(textoEixoVelocidade(V).det),'truncamento do desenho explicado');
+  a.eq(eixosAssinatura({alvo:_alV,velocidade:V,constancia:{},evolucao:{},recuperacao:{}})[0].score,100,'desenho em 100');
+  a.eq(velocidadeObservada([_tV(3,26000)],_alV,_proV(30000)).exclusoes.quarentena,1,'acima de 110% continua em quarentena');});
+teste('HOTFIX-VEL','HOTFIX-VEL-13 · P90 indisponível com n=9, disponível com n=10',a=>{
+  const mk=n=>Array.from({length:n},(_,i)=>_tV(2+i,31000+i*100));
+  a.eq(velocidadeObservada(mk(9),_alV,_proV(30060)).grupos[0].p90V,null,'n=9: sem P90');
+  const g=velocidadeObservada(mk(10),_alV,_proV(30060)).grupos[0]; a.ok(g.p90V>g.medianaV&&g.p90V<=g.melhorV,'n=10: P90 entre a mediana e a melhor');});
+teste('HOTFIX-VEL','HOTFIX-VEL-14 · tela e PDF com a mesma fixture: mesmos valores, contrato verificável',a=>{
+  const pro=_proV(30060,[_rcV(1,22,30060)]), efs=[_tV(3,31290),_tV(5,31600)];
+  const as=assinaturaProva(pro,efs,[],_alV,{}), html=cardFingerprint({assinatura:as,exposicao:null});
+  a.eq(verificaContratoVelocidade(as,html),[],'contrato do eixo cumprido no HTML renderizado');
+  const t=_txt84(html); a.ok(/96,1%/.test(t)&&/1,60 m\/s/.test(t),'valor e unidade na tela'); a.ok(!/Velocidade indisponível|sem teste confirmado desta prova/i.test(t),'sem mensagem legada');
+  a.ok(/clone=app\.cloneNode\(true\)/.test(imprimirRelatorio.toString()),'o PDF é o clone da mesma tela');
+  a.ok(MANIFESTO_REL.itens.some(i=>i.id==='eixo-velocidade'&&i.contrato),'contrato no MANIFESTO_REL');
+  const abs=assinaturaProva(_proV(null),[_tV(3,31290)],[],_alV,{}); a.eq(verificaContratoVelocidade(abs,cardFingerprint({assinatura:abs})),[],'absoluta também cumpre');});
+teste('HOTFIX-VEL','HOTFIX-VEL-15 · relatório inteiro: competição de dezembro reconhecida, velocidade não some',a=>{
+  const bk=[S.pro,ESF];
+  try{ const pro=_proV(30060,[_rcV(1,22,30060),_rcV(2,40,30400)]); pro.alvos=['50 peito']; S.provaPC='50|peito|SC25';
+    ESF=[_tV(3,31290),_tV(5,31600)]; ESF_ERRO=null; S.acc={};
+    const d=document.createElement('div'); d.innerHTML=telaRelatorio(); const t=d.textContent;
+    a.ok(/Velocidade observada/.test(t)&&/96,1%/.test(t),'eixo com valor no relatório'); a.ok(/competição oficial \(bloco\)/.test(t),'competição listada nos grupos');
+    a.ok(!/Velocidade indisponível/.test(t),'sem "Velocidade indisponível"');
+  } finally { [S.pro,ESF]=bk; S.provaPC=null; }});
+teste('HOTFIX-VEL','HOTFIX-VEL-16 · calibração, CSS e políticas P0 inalterados; tomada comum não vira teste máximo',a=>{
+  const efs=[_tV(3,31290),_tV(5,31600)];
+  a.eq(referenciaTreino(efs,_alV),null,'tomada comum não vira referência de teste');
+  a.eq(velocidadeVsReferencia(efs,_alV).status,'indisponivel','o teste confirmado segue com o critério antigo');
+  a.ok(POLITICA_REL.projecaoNumerica===false&&POLITICA_REL.notaPreparacao===false,'projeção e nota seguem suspensas');
+  a.ok(baseDeTeste.toString().indexOf('velocidadeObservada')<0&&referenciaTreino.toString().indexOf('velocidadeObservada')<0,'calibração e teste não leem a observada');});
+teste('HOTFIX-VEL','HOTFIX-VEL-17 · históricos 8.4 e privacidade preservados',a=>{
+  const pro=_pro84(), h=historicoCorpo(pro,hoje()); a.eq(h.exames.n,6,'histórico de exames intacto'); a.eq(h.bio.n,6,'bioimpedância intacta');
+  a.ok(MANIFESTO_REL.itens.some(i=>i.id==='c-hist-exames'),'contrato 8.4 mantido');
+  a.ok(!/"exames"|"bioimp"/.test(JSON.stringify(montarSnapshotTecnico())),'técnico sem saúde');});
+teste('HOTFIX-VEL','HOTFIX-VEL-18 · águas abertas sem regressão',a=>{
+  ESF=[];ESF_ERRO=null; _atleta({aa:{mod:'triathlon',dist:1500,exp:'iniciante',expManual:true,provas:[]}}); S.u.tipo='aguas';
+  const d=document.createElement('div'); d.innerHTML=telaRelatorio(); const t=d.textContent;
+  a.ok(/Relatório de águas abertas/.test(t)&&!/NaN|undefined|não pôde ser montada/.test(t),'abre sem erro'); a.ok(!/velocidade observada · 50m/.test(t),'sem radar de piscina');
   S.u.tipo='piscina';});
 /* ── P2.5 · ASSINATURA DE SPRINT E ESPECIFICIDADE (P25-01 a P25-20) ──────── */
 const _rep=(t,z,extra)=>({data:_dAtras(2),tid:'s1',dist:50,estilo:'peito',pis:'SC25',pisDecl:'SC25',zona:z,saida:'parede',tempo:t,tags:[],...(extra||{})});
@@ -25066,91 +25168,187 @@ function graficoBarrasHist(arr){
    Seções, gráficos e fontes obrigatórios. Cada item diz quando aparece; o
    teste confere o CONTEÚDO (pontos, datas, valores), não só o título.
    Remover um item daqui exige justificativa no registro de execução. */
-const MANIFESTO_REL={ver:'rel-manifesto-v1',itens:[
+const MANIFESTO_REL={ver:'rel-manifesto-v2',itens:[
   {id:'c-hist-exames',secao:'8.4',fonte:'pro.exames',grafico:true,quando:'dono do relatório; sempre (vazio/não carregado com estado próprio)'},
   {id:'c-hist-bio',secao:'8.4',fonte:'pro.bioimp',grafico:true,quando:'dono do relatório; sempre (vazio/não carregado com estado próprio)'},
   {id:'c-hist-seco',secao:'8.4',fonte:'pro.seco',grafico:true,quando:'dono do relatório; sempre (vazio/não carregado com estado próprio)'},
   {id:'c-evolucao',secao:'8.4',fonte:'pro.resultados',grafico:true,quando:'com resultado oficial'},
-  {id:'c-velobs',secao:'2',fonte:'ESF (tomadas)',grafico:false,quando:'com prova em foco'},
+  {id:'c-velobs',secao:'2',fonte:'velocidadeObservada (resultados + tomadas)',grafico:false,quando:'com prova em foco'},
+  {id:'eixo-velocidade',secao:'2',fonte:'eixoVelocidade',grafico:true,quando:'com prova em foco',
+    contrato:'com observação válida na janela, o eixo é relativo (%) ou absoluto (m/s); nunca "indisponível" por falta de teste máximo'},
   {id:'c-carga-concilia',secao:'8.3',fonte:'SESSOES + pro.seco + pro.garmin',grafico:false,quando:'com carga no período'}]};
-/* ══ HOTFIX-84 · H02 · VELOCIDADE OBSERVADA ≠ TESTE MÁXIMO CONFIRMADO ══════
-   CAUSA: o único indicador de velocidade da assinatura (F03) exige um TESTE
-   CONFIRMADO da prova nos últimos 120 dias. Sem teste, o eixo ficava
-   "indisponível" e o relatório não mostrava velocidade nenhuma, mesmo com 31
-   tomadas da prova em 42 dias. O teste confirmado continua igual (e é o
-   único que pode preencher o eixo do radar); ao lado dele entra a velocidade
-   OBSERVADA, descritiva:
-   · v = distância cronometrada (m) ÷ tempo (s), tempo positivo e finito;
-   · mesma distância e estilo; piscina declarada igual à da prova (piscina
-     não declarada vira grupo à parte, sem %PB);
-   · grupos por protocolo: saída (parede/bloco/desconhecida) × equipamento ×
-     zona declarada. Metadado ausente fica "desconhecido", nunca presumido;
-   · por grupo: melhor, mediana, n de tomadas, n de sessões, última data;
-   · %PB = 100 × tempo do PB ÷ tempo observado, só mesma distância, estilo e
-     piscina; protocolo diferente do PB → referência aritmética, não ritmo
-     de prova nem prontidão. Sem crédito de saída, sem polimento;
-   · contagens de exclusão por motivo, sem dado pessoal. */
+/* contrato verificável do eixo Velocidade: confere o objeto e o HTML renderizado */
+function verificaContratoVelocidade(a,html){
+  const f=[], V=a&&a.velocidade, vo=a&&a.velObservada; if(!V||!vo)return['sem contrato de velocidade'];
+  const t=String(html||'').replace(/<[^>]+>/g,' ');
+  if(vo.n>0&&V.status==='sem_registros')f.push('há observação válida e o eixo diz sem registros');
+  if(vo.n>0&&!(V.status==='relativa'||V.status==='absoluta'))f.push('estado do eixo inválido');
+  if(V.status==='relativa'&&!(V.pct>0))f.push('relativa sem %');
+  if(V.status==='absoluta'&&!/m\/s/.test(t))f.push('absoluta sem m/s na tela');
+  if(V.status==='absoluta'&&!/referência relativa indisponível/.test(t))f.push('absoluta sem o rótulo exigido');
+  if(/Velocidade indisponível|sem teste confirmado desta prova/i.test(t))f.push('mensagem legada de indisponibilidade');
+  const s=eixosAssinatura(a)[0].score; if(V.status!=='relativa'&&s!=null)f.push('eixo desenhado sem referência relativa');
+  if(V.status==='relativa'&&s!==Math.round(Math.max(0,Math.min(100,V.pct))))f.push('desenho diferente do valor');
+  return f;
+}
+/* ══ HOTFIX VELOCIDADE (25/12/2026) · VELOCIDADE OBSERVADA, CONTRATO ÚNICO ══
+   CAUSA RAIZ (v2.27.19): o eixo Velocidade da assinatura só existia com
+   "teste confirmado" (referenciaTreino), e teste era só a série com
+   "teste/CSS/máx" escrito no texto (coletarEsforcos). Competição nunca
+   entrava: assinaturaProva recebia só as tomadas de treino (ESF), nunca
+   pro.resultados. Com dezenas de tomadas e competições na janela, o eixo
+   saía "indisponível".
+   Agora a elegibilidade DESCRITIVA é separada da preditiva:
+   · competição oficial válida (tempo > 0, sem DQ/DNS/DNF) é desempenho
+     competitivo observado, sem etiqueta de teste;
+   · toda tomada com distância e tempo válidos é observação de velocidade
+     MÉDIA da distância (inclui saída e viradas), mesmo submáxima;
+   · nada aqui presume esforço máximo; o teste confirmado continua sendo
+     outro indicador (velocidadeVsReferencia), intocado, e a calibração P2.3
+     e o CSS não leem esta função.
+   Janela: 120 dias corridos até a data do relatório, inclusive
+   (maisDias(D,-119) ≤ data ≤ D). Futuro fica fora; o que é anterior à
+   janela fica como histórico, identificado. */
+const VELOBS_VER='velobs-v2', VELOBS_P90_MIN=10;   /* limiar operacional, não validação científica */
+const _velMed=a=>{const s=[...a].sort((p,q)=>p-q),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):null;};
+/* P90 por interpolação linear entre postos (tipo 7), só com n ≥ 10 */
+const _velP90=a=>{if(a.length<VELOBS_P90_MIN)return null;const s=[...a].sort((p,q)=>p-q),h=(s.length-1)*0.9,lo=Math.floor(h);return s[lo]+(h-lo)*((s[lo+1]!=null?s[lo+1]:s[lo])-s[lo]);};
 function velocidadeObservada(efs,alvo,pro,D,dias){
   D=D||hoje(); dias=dias||120; const ini=maisDias(D,-(dias-1));
-  const ex={outra_prova:0,fora_janela:0,tempo_invalido:0,quebrada:0,suspeita:0};
-  const val=[];
+  const pb=pro?pbDe(pro,alvo.d,alvo.e,alvo.pis):null;
+  const ex={outra_prova:0,outra_piscina:0,futuro:0,tempo_invalido:0,quebrada:0,quarentena:0,situacao:0,duplicada:0};
+  const reg=[], hist=[], vistos=new Set();
+  const tempoOk=t=>typeof t==='number'&&isFinite(t)&&t>0;
+  /* competições oficiais */
+  for(const r of ((pro&&pro.resultados)||[])){
+    if(!r)continue;
+    if(r.dist!==alvo.d||r.estilo!==alvo.e){ex.outra_prova++;continue;}
+    if((r.piscina||'SC25')!==alvo.pis){ex.outra_piscina++;continue;}
+    const id=r.chave||r.id||null; if(id){const k='c:'+id; if(vistos.has(k)){ex.duplicada++;continue;} vistos.add(k);}
+    if(r.situacao){ex.situacao++;continue;}
+    if(!tempoOk(r.tempo)){ex.tempo_invalido++;continue;}
+    if(!r.data||r.data>D){ex.futuro++;continue;}
+    const o={origem:'competicao',id,data:r.data,tempo:r.tempo,dist:r.dist,sessao:r.comp||r.data,fonte:r.comp?String(r.comp):'resultado oficial',
+      pisK:'mesma',saida:'bloco',equip:'sem equipamento',zona:'competição'};
+    (r.data<ini?hist:reg).push(o);
+  }
+  /* tomadas de treino */
   for(const x of (efs||[])){
     if(!x)continue;
     if(x.dist!==alvo.d||x.estilo!==alvo.e){ex.outra_prova++;continue;}
-    if(!x.data||x.data<ini||x.data>D){ex.fora_janela++;continue;}
-    if(!(typeof x.tempo==='number'&&isFinite(x.tempo)&&x.tempo>0)){ex.tempo_invalido++;continue;}
-    if(x.broken){ex.quebrada++;continue;}
-    if(x.suspeito||x.quarentena){ex.suspeita++;continue;}
-    val.push(x);
-  }
-  const pb=pro?pbDe(pro,alvo.d,alvo.e,alvo.pis):null;
-  const grupos={};
-  for(const x of val){
-    /* a mesma regra de classeExposicao/evidenciaProva: pisDecl quando o
-       registro tem o campo (null = não declarada); registro antigo sem o
-       campo usa a piscina gravada */
     const pis=x.pisDecl!==undefined?x.pisDecl:(x.pis||null);
-    const pisK=pis===alvo.pis?'mesma':(pis?'outra':'desconhecida');
-    const saida=x.saida||'desconhecida', eq=x.equipamento===true?'com equipamento':(x.equipamento===false?'sem equipamento':'equipamento não declarado');
-    const zona=x.zona||'zona não declarada';
-    const k=[pisK,saida,eq,zona,x.teste?'teste':'treino'].join('|');
-    (grupos[k]||(grupos[k]={pisK,pis,saida,equip:eq,zona,teste:!!x.teste,l:[]})).l.push(x);
+    if(pis&&pis!==alvo.pis){ex.outra_piscina++;continue;}
+    const id=x.id||x.rid||null; if(id){const k='t:'+id; if(vistos.has(k)){ex.duplicada++;continue;} vistos.add(k);}
+    if(!tempoOk(x.tempo)){ex.tempo_invalido++;continue;}
+    if(!x.data||x.data>D){ex.futuro++;continue;}
+    if(x.broken){ex.quebrada++;continue;}
+    const pBr=pb?100*pb/x.tempo:null;
+    if(x.suspeito||x.quarentena||(pBr!=null&&pBr>PCT_TIRO_MAX&&!(pro&&tiroConfirmado(pro,x)))){ex.quarentena++;continue;}
+    const o={origem:'treino',id,data:x.data,tempo:x.tempo,dist:x.dist,sessao:x.tid||x.data,fonte:'tomada de treino',
+      pisK:pis===alvo.pis?'mesma':'desconhecida',saida:x.saida==='parede'||x.saida==='bloco'?x.saida:'desconhecida',
+      equip:x.equipamento===true?'assistivo':(x.equipamento===false?'sem equipamento':'equipamento não declarado'),
+      zona:x.zona||'zona não declarada',marcadoTeste:!!x.teste};
+    (x.data<ini?hist:reg).push(o);
   }
-  const med=a=>{const s=[...a].sort((p,q)=>p-q),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):null;};
-  const out=Object.values(grupos).filter(g=>g.pisK!=='outra').map(g=>{
-    const ts=g.l.map(x=>x.tempo), vs=g.l.map(x=>x.dist/(x.tempo/1000));
-    const melhorT=Math.min(...ts), medT=med(ts);
-    const comparavelPB=g.pisK==='mesma'&&pb>0;
-    return{pisK:g.pisK,pis:g.pis,saida:g.saida,equip:g.equip,zona:g.zona,teste:g.teste,
-      n:g.l.length,sessoes:new Set(g.l.map(x=>x.tid||x.data)).size,ult:g.l.map(x=>x.data).sort().pop(),
-      melhorT,medianaT:medT,melhorV:Math.max(...vs),medianaV:med(vs),
-      pctMelhor:comparavelPB?100*pb/melhorT:null,pctMediana:comparavelPB?100*pb/medT:null,
-      protocoloPB:comparavelPB?(g.saida==='bloco'?'mesma saída do PB (bloco)':'protocolo diferente do PB: referência aritmética'):null};
-  }).sort((a,b)=>(a.pisK==='mesma'?0:1)-(b.pisK==='mesma'?0:1)||b.n-a.n);
-  ex.outra_piscina=Object.values(grupos).filter(g=>g.pisK==='outra').reduce((t,g)=>t+g.l.length,0);
-  return{ver:'velobs-v1',alvo,janela:{ini,fim:D,dias},pb,grupos:out,
-    n:out.reduce((t,g)=>t+g.n,0),nMesmaPiscina:out.filter(g=>g.pisK==='mesma').reduce((t,g)=>t+g.n,0),exclusoes:ex};
+  const chave=o=>[o.origem,o.pisK,o.saida,o.equip,o.zona].join('|');
+  const agrupa=l=>{const g={};for(const o of l)(g[chave(o)]||(g[chave(o)]={k:chave(o),origem:o.origem,pisK:o.pisK,saida:o.saida,equip:o.equip,zona:o.zona,l:[]})).l.push(o);return g;};
+  const gH=agrupa(hist);
+  const grupos=Object.values(agrupa(reg)).map(g=>{
+    const vs=g.l.map(o=>o.dist/(o.tempo/1000));
+    const mel=g.l.slice().sort((a,b)=>a.tempo-b.tempo||b.data.localeCompare(a.data)||String(a.id||'').localeCompare(String(b.id||'')))[0];
+    const h=gH[g.k], hMel=h?h.l.slice().sort((a,b)=>a.tempo-b.tempo||b.data.localeCompare(a.data))[0]:null;
+    return{k:g.k,origem:g.origem,pisK:g.pisK,saida:g.saida,equip:g.equip,zona:g.zona,
+      n:g.l.length,sessoes:new Set(g.l.map(o=>o.sessao)).size,ult:g.l.map(o=>o.data).sort().pop(),
+      melhorT:mel.tempo,melhorV:mel.dist/(mel.tempo/1000),melhorData:mel.data,melhorId:mel.id,melhorFonte:mel.fonte,
+      medianaV:_velMed(vs),p90V:_velP90(vs),nMarcadoTeste:g.l.filter(o=>o.marcadoTeste).length,
+      histAntes:h?{n:h.l.length,melhorT:hMel.tempo,melhorData:hMel.data}:null};
+  }).sort((a,b)=>(a.origem==='competicao'?0:1)-(b.origem==='competicao'?0:1)||(a.pisK==='mesma'?0:1)-(b.pisK==='mesma'?0:1)||a.melhorT-b.melhorT||a.k.localeCompare(b.k));
+  return{ver:VELOBS_VER,alvo,janela:{ini,fim:D,dias},pb,pbData:pro?refComparavel(pro,alvo.d,alvo.e,alvo.pis).pbData:null,grupos,
+    n:grupos.reduce((t,g)=>t+g.n,0),nTreino:reg.filter(o=>o.origem==='treino').length,nComp:reg.filter(o=>o.origem==='competicao').length,
+    historicoAnterior:{n:hist.length,ult:hist.map(o=>o.data).sort().pop()||null},exclusoes:ex};
 }
-function blocoVelObservada(vo,ref){
+/* EIXO VELOCIDADE = velocidade observada RELATIVA. Hierarquia determinística:
+   1 treino na piscina da prova, sem equipamento assistivo conhecido, + PB
+     oficial → melhor tomada vs PB (100 × PB ÷ tempo). Prefere saída
+     conhecida; entre os grupos da classe, o de registro mais veloz
+     (desempate: data mais recente, depois chave). Saída diferente da do PB
+     (bloco) = comparação aritmética entre protocolos, sem equivalência;
+   2 sem esse treino, competição oficial na janela + PB → melhor competição
+     vs PB (100% = igual ao PB, não prontidão);
+   3 sem PB → referência histórica do MESMO grupo de treino (melhor antes da
+     janela); se a melhor é a própria observação, seria autorreferência:
+     vira velocidade absoluta;
+   4 só assistido ou sem referência interpretável → velocidade absoluta em
+     m/s, "referência relativa indisponível";
+   5 nenhuma observação válida → "sem registros válidos", com motivos. */
+function eixoVelocidade(vo){
+  const base={versao:'velaxis-v1',alvo:vo.alvo,janela:vo.janela};
+  const gs=vo.grupos, pb=vo.pb, msv=g=>g.melhorV;
+  const pick=l=>l.slice().sort((a,b)=>a.melhorT-b.melhorT||b.melhorData.localeCompare(a.melhorData)||a.k.localeCompare(b.k))[0];
+  const treinoOk=gs.filter(g=>g.origem==='treino'&&g.pisK==='mesma'&&g.equip!=='assistivo');
+  if(pb&&treinoOk.length){
+    const conh=treinoOk.filter(g=>g.saida!=='desconhecida'), g=pick(conh.length?conh:treinoOk);
+    return{...base,status:'relativa',regra:1,fonte:'treino',grupo:g,tempo:g.melhorT,v:msv(g),data:g.melhorData,pct:100*pb/g.melhorT,
+      ref:{tipo:'pb',tempo:pb,data:vo.pbData},aritmetica:g.saida!=='bloco',saidaDesconhecida:!conh.length};
+  }
+  const comp=gs.find(g=>g.origem==='competicao');
+  if(pb&&comp)return{...base,status:'relativa',regra:2,fonte:'competicao',grupo:comp,tempo:comp.melhorT,v:msv(comp),data:comp.melhorData,
+    pct:100*pb/comp.melhorT,ref:{tipo:'pb',tempo:pb,data:vo.pbData},igualPB:comp.melhorT===pb,aritmetica:false};
+  if(!pb){
+    const cand=gs.filter(g=>g.origem==='treino'&&g.equip!=='assistivo');
+    const comRef=cand.filter(g=>g.histAntes&&g.histAntes.melhorT<g.melhorT);
+    if(comRef.length){const g=pick(comRef);
+      return{...base,status:'relativa',regra:3,fonte:'treino',grupo:g,tempo:g.melhorT,v:msv(g),data:g.melhorData,pct:100*g.histAntes.melhorT/g.melhorT,
+        ref:{tipo:'historico_treino',tempo:g.histAntes.melhorT,data:g.histAntes.melhorData},aritmetica:false};}
+  }
+  if(gs.length){
+    const naoAss=gs.filter(g=>g.equip!=='assistivo'), g=pick(naoAss.length?naoAss:gs);
+    const motivo=!naoAss.length?'só há registros com equipamento assistivo'
+      :(!pb?'sem PB oficial desta prova e piscina, e a melhor referência do grupo é a própria observação (100% seria autorreferência)'
+        :'as observações desta janela não têm piscina declarada igual à da prova');
+    return{...base,status:'absoluta',regra:4,fonte:g.origem,grupo:g,tempo:g.melhorT,v:msv(g),data:g.melhorData,pct:null,motivo};
+  }
+  const ex=vo.exclusoes, mot=Object.entries(ex).filter(([,n])=>n).map(([k,n])=>`${n} ${({outra_prova:'de outra prova',outra_piscina:'de outra piscina',futuro:'com data futura',tempo_invalido:'com tempo inválido',quebrada:'quebrada(s) em parciais',quarentena:'em quarentena',situacao:'DQ/DNS/DNF',duplicada:'duplicada(s)'})[k]}`);
+  return{...base,status:'sem_registros',regra:5,pct:null,motivo:mot.length?'excluídos: '+mot.join(' · '):'nenhum registro desta prova',historicoAnterior:vo.historicoAnterior};
+}
+const _protoVel=g=>g.origem==='competicao'?'competição oficial (bloco)'
+  :[g.pisK==='desconhecida'?'piscina não declarada':'',`treino · saída ${g.saida==='desconhecida'?'não declarada':g.saida}`,g.equip==='assistivo'?'com equipamento assistivo':g.equip,g.zona].filter(Boolean).join(' · ');
+/* linha do eixo na tabela da assinatura: a mesma estrutura no radar, na tela e no PDF */
+function textoEixoVelocidade(V){
+  const ms=v=>nBR(v,2)+' m/s', nome=`${V.alvo.d}m ${V.alvo.e} ${V.alvo.pis}`;
+  if(V.status==='relativa'){
+    const r=V.ref.tipo==='pb'?`PB oficial ${fmt(V.ref.tempo,true)}${V.ref.data?' ('+brData(V.ref.data)+')':''}`:`melhor tomada do mesmo grupo antes da janela, ${fmt(V.ref.tempo,true)} (${brData(V.ref.data)})`;
+    const qual=V.regra===1?`melhor tomada de treino: ${fmt(V.tempo,true)} = ${ms(V.v)} em ${brData(V.data)} (${esc(_protoVel(V.grupo))}; ${V.grupo.n} tomada(s))`
+      :V.regra===2?`melhor competição na janela: ${fmt(V.tempo,true)} = ${ms(V.v)} em ${brData(V.data)} (${esc(V.grupo.melhorFonte||'resultado oficial')}; ${V.grupo.n} resultado(s) em ${V.grupo.sessoes} competição(ões))`
+      :`melhor tomada na janela: ${fmt(V.tempo,true)} = ${ms(V.v)} em ${brData(V.data)} (${esc(_protoVel(V.grupo))})`;
+    return{valor:nBR(V.pct,1)+'%',det:`${qual} contra ${r} · 100 × referência ÷ observado`
+      +(V.aritmetica?' · <b>comparação aritmética entre protocolos</b> (treino da parede ou saída não declarada × PB do bloco), sem equivalência competitiva':'')
+      +(V.saidaDesconhecida?' · só há tomadas com saída não declarada':'')
+      +(V.igualPB?' · 100% = igual ao PB, não prontidão máxima':'')
+      +(V.pct>100?' · acima de 100%: o desenho do radar para em 100, o valor bruto é este':'')};
+  }
+  if(V.status==='absoluta')return{valor:ms(V.v),det:`Velocidade observada: ${ms(V.v)} (${fmt(V.tempo,true)} em ${brData(V.data)}, ${esc(_protoVel(V.grupo))}) — referência relativa indisponível: ${esc(V.motivo)}`};
+  return{valor:'—',det:`Sem registros válidos de velocidade de ${esc(nome)} nos últimos ${V.janela.dias} dias (${esc(V.motivo)})${V.historicoAnterior&&V.historicoAnterior.n?` · há ${V.historicoAnterior.n} registro(s) anterior(es) à janela, o último em ${brData(V.historicoAnterior.ult)}`:''}`};
+}
+function blocoVelObservada(vo){
   if(!vo)return'';
   const nome=`${vo.alvo.d}m ${vo.alvo.e} ${vo.alvo.pis}`, ms=v=>nBR(v,2)+' m/s';
-  const ex=vo.exclusoes, exTxt=[ex.outra_piscina?`${ex.outra_piscina} de outra piscina declarada`:'',ex.tempo_invalido?`${ex.tempo_invalido} com tempo inválido`:'',
-    ex.quebrada?`${ex.quebrada} quebrada(s) em parciais`:'',ex.suspeita?`${ex.suspeita} em quarentena`:''].filter(Boolean).join(' · ');
-  const proto=g=>[g.pisK==='desconhecida'?'piscina não declarada':'',g.teste?'teste':'',`saída ${g.saida==='desconhecida'?'não declarada':g.saida}`,g.equip,g.zona].filter(Boolean).join(' · ');
-  return`<div class="card" data-dom="prova" id="c-velobs"><div class="eyebrow">velocidade observada · ${esc(nome)}${info('Velocidade observada',
-      'Distância cronometrada ÷ tempo, das suas tomadas desta distância e estilo nos últimos 120 dias. É <b>descrição</b> do que foi registrado: não exige PB nem esforço máximo, e não é o teste confirmado.'
-      +'<br><br>Cada linha é um protocolo (piscina, saída, equipamento, zona escrita na série); protocolos diferentes não entram na mesma estatística. Dado não declarado fica como "não declarado".'
-      +'<br><br>% do PB = 100 × tempo do PB ÷ tempo observado, só na mesma piscina. Com saída diferente da do PB é conta aritmética, não ritmo de prova nem prontidão.')}</div>
-    ${ref&&ref.status!=='ok'?`<div class="small muted">O eixo Velocidade do radar segue indisponível (${esc(ref.motivo)}): ele só aceita teste confirmado. A velocidade observada abaixo é outra medida e não preenche o eixo.</div>`:''}
-    ${!vo.grupos.length?`<div class="small muted" style="margin-top:6px">Nenhuma tomada de ${esc(nome)} entre ${brData(vo.janela.ini)} e ${brData(vo.janela.fim)}${exTxt?` (excluídas: ${exTxt})`:''}.</div>`:`
-    <table style="margin-top:6px;width:100%;font-size:.9em"><thead><tr><th>protocolo</th><th class="n">tomadas</th><th class="n">sessões</th><th class="n">melhor</th><th class="n">mediana</th><th class="n">% do PB</th><th>última</th></tr></thead><tbody>
-      ${vo.grupos.map(g=>`<tr><td class="xs">${esc(proto(g))}</td><td class="n">${g.n}</td><td class="n">${g.sessoes}</td>
+  const ex=vo.exclusoes, rot={outra_piscina:'de outra piscina declarada',tempo_invalido:'com tempo inválido',quebrada:'quebrada(s) em parciais',quarentena:'em quarentena',situacao:'DQ/DNS/DNF',futuro:'com data futura',duplicada:'duplicada(s)'};
+  const exTxt=Object.entries(rot).filter(([k])=>ex[k]).map(([k,r])=>`${ex[k]} ${r}`).join(' · ');
+  return`<div class="vo-bloco" id="c-velobs" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><div class="eyebrow">velocidade observada · ${esc(nome)} · grupos${info('Velocidade observada',
+      'Distância ÷ tempo, de competições oficiais e de tomadas de treino desta distância, estilo e piscina, nos últimos 120 dias. É a velocidade <b>média</b> da distância (com saída e viradas), não velocidade de nado instantânea, e não presume esforço máximo.'
+      +'<br><br>Cada linha é um protocolo: competição (bloco), saída da parede, do bloco ou não declarada, com ou sem equipamento, zona escrita na série. Protocolos diferentes não entram na mesma estatística.'
+      +'<br><br>P90 só com 10 tomadas ou mais (limiar operacional do app, não validação científica), e não é capacidade máxima.')}</div>
+    ${!vo.grupos.length?`<div class="small muted" style="margin-top:6px">Sem registros válidos de ${esc(nome)} entre ${brData(vo.janela.ini)} e ${brData(vo.janela.fim)}${exTxt?` (excluídos: ${exTxt})`:''}${vo.historicoAnterior.n?` · ${vo.historicoAnterior.n} registro(s) anterior(es) à janela`:''}.</div>`:`
+    <table style="margin-top:6px;width:100%;font-size:.9em"><thead><tr><th>protocolo</th><th class="n">n</th><th class="n">sessões</th><th class="n">melhor</th><th class="n">mediana</th><th class="n">P90</th><th class="n">% do PB</th><th>última</th></tr></thead><tbody>
+      ${vo.grupos.map(g=>`<tr><td class="xs">${esc(_protoVel(g))}</td><td class="n">${g.n}</td><td class="n">${g.sessoes}</td>
         <td class="n">${fmt(g.melhorT,true)}<div class="xs muted">${ms(g.melhorV)}</div></td>
-        <td class="n">${fmt(Math.round(g.medianaT),true)}<div class="xs muted">${ms(g.medianaV)}</div></td>
-        <td class="n">${g.pctMediana!=null?`${nBR(g.pctMediana,1)}%<div class="xs muted">melhor ${nBR(g.pctMelhor,1)}%</div>`:'—'}</td>
+        <td class="n">${ms(g.medianaV)}</td>
+        <td class="n">${g.p90V!=null?ms(g.p90V):'<span class="xs muted">n&lt;10</span>'}</td>
+        <td class="n">${vo.pb&&g.pisK==='mesma'?nBR(100*vo.pb/g.melhorT,1)+'%':'—'}</td>
         <td class="xs muted">${brData(g.ult)}</td></tr>`).join('')}
     </tbody></table>
-    <div class="xs muted" style="margin-top:4px">${brData(vo.janela.ini)} a ${brData(vo.janela.fim)} · ${vo.n} tomada(s) válidas${exTxt?` · excluídas: ${exTxt}`:''}${vo.pb?` · PB ${fmt(vo.pb,true)} (${esc(vo.alvo.pis)})`:' · sem PB nesta piscina: sem % do PB'}. ${vo.grupos.some(g=>g.n===1)?'Linha com 1 tomada mostra o valor, não tendência. ':''}${vo.grupos.some(g=>g.protocoloPB&&/aritm/.test(g.protocoloPB))?'Saída diferente da do PB: o % é referência aritmética.':''}</div>`}
+    <div class="xs muted" style="margin-top:4px">${brData(vo.janela.ini)} a ${brData(vo.janela.fim)} (120 dias, inclusive) · ${vo.nComp} resultado(s) de competição e ${vo.nTreino} tomada(s) de treino válidas${exTxt?` · excluídos: ${exTxt}`:''}${vo.historicoAnterior.n?` · ${vo.historicoAnterior.n} registro(s) anterior(es) à janela, fora das contas`:''}${vo.pb?` · PB ${fmt(vo.pb,true)}`:' · sem PB nesta piscina'}. % do PB na linha de treino é conta aritmética entre protocolos.</div>`}
   </div>`;
 }
 function resumoExameCurto(ex){
@@ -27951,16 +28149,20 @@ function evolucaoProvaEspecifica(pro,alvo){
 /* contrato único da assinatura: o mesmo objeto alimenta tela, PDF e IA */
 function assinaturaProva(pro,efs,comPct,alvo,motor){
   if(!alvo)return null;
-  const v=velocidadeVsReferencia(efs,alvo), cs=constanciaProva(comPct&&comPct.length?comPct:efs,alvo), ev=evolucaoProvaEspecifica(pro,alvo);
+  /* HOTFIX VELOCIDADE: o eixo é a velocidade OBSERVADA relativa (competições
+     + tomadas). O teste confirmado segue calculado à parte, como indicador
+     distinto, e não decide mais se há velocidade. */
+  const vo=velocidadeObservada(efs,alvo,pro), v=eixoVelocidade(vo), cs=constanciaProva(comPct&&comPct.length?comPct:efs,alvo), ev=evolucaoProvaEspecifica(pro,alvo);
   const pr=motor&&motor.estado&&motor.estado.pr?motor.estado.pr.score:null;
-  return{versao:'assin-v3',alvo,chave:chaveProvaCanon(alvo.d,alvo.e,alvo.pis),velocidade:v,constancia:cs,evolucao:ev,
-    velObservada:velocidadeObservada(efs,alvo,pro),
+  return{versao:'assin-v4',alvo,chave:chaveProvaCanon(alvo.d,alvo.e,alvo.pis),velocidade:v,constancia:cs,evolucao:ev,
+    velObservada:vo,testeConfirmado:velocidadeVsReferencia(efs,alvo),
     recuperacao:{status:pr!=null?'ok':'indisponivel',valor:pr,escopo:'geral'}};
 }
 /* RADAR DA ASSINATURA (decisão do Bruno, 25/12: o radar fica). Cada eixo
    tem a transformação para 0–100 escrita no "i" e o valor bruto na tabela;
    eixo sem dado não fecha o polígono (só os pontos que existem).
-   · Velocidade: % contra o teste confirmado, teto 100 só no desenho;
+   · Velocidade: velocidade observada relativa (eixoVelocidade), teto 100 só
+     no desenho; sem referência relativa, o eixo não é desenhado;
    · Constância: 100 − 12 × CV (a mesma escala de antes);
    · Evolução em competição: 50 + 10 × % de melhora (50 = sem mudança; cada 1%
      = 10 pontos), só com 2 provas ou mais;
@@ -27968,7 +28170,7 @@ function assinaturaProva(pro,efs,comPct,alvo,motor){
 function eixosAssinatura(a){
   const cl=v=>Math.max(0,Math.min(100,v)), V=a.velocidade, C=a.constancia, E=a.evolucao;
   return[
-    {eixo:'Velocidade',score:V.status==='ok'?Math.round(cl(V.pct)):null},
+    {eixo:'Velocidade',score:(V.status==='relativa'&&V.pct!=null)?Math.round(cl(V.pct)):null},
     {eixo:'Constância',score:C.cv!=null?Math.round(cl(100-12*C.cv)):null},
     {eixo:'Evolução',score:E.status==='ok'?Math.round(cl(50+10*E.melhoraPct)):null},
     {eixo:'Recuperação',score:a.recuperacao.valor!=null?Math.round(cl(a.recuperacao.valor)):null}];
@@ -27992,7 +28194,10 @@ function blocoAssinatura(a){
   const V=a.velocidade, C=a.constancia, E=a.evolucao;
   const lin=(rot,val,det)=>`<tr><td class="small"><b>${rot}</b></td><td class="n" style="font-weight:700;white-space:nowrap">${val}</td><td class="xs muted" style="padding-left:8px">${det}</td></tr>`;
   return`<table style="margin-top:6px;width:100%"><tbody>
-    ${lin('Velocidade vs teste confirmado',V.status==='ok'?pc(V.pct)+'%':'—',V.status==='ok'?`média das ${V.k} melhores de ${V.nObs} tomadas (${fmt(V.observado,true)}) contra o teste confirmado de ${brData(V.ref.data)} (${fmt(V.ref.tempo,true)}), ambos da parede · acima de 100% = mais rápido que o teste`:'indisponível: '+esc(V.motivo)+(V.status!=='ok'&&a.velObservada&&a.velObservada.n?' · a velocidade observada está no quadro abaixo':''))}
+    ${(()=>{const x=textoEixoVelocidade(V);return lin('Velocidade observada',x.valor,x.det);})()}
+    ${a.testeConfirmado?lin('Teste máximo confirmado',a.testeConfirmado.status==='ok'?pc(a.testeConfirmado.pct)+'%':'—',
+      a.testeConfirmado.status==='ok'?`indicador distinto: média das ${a.testeConfirmado.k} melhores de ${a.testeConfirmado.nObs} tomadas diretas (28 dias, ${fmt(a.testeConfirmado.observado,true)}) contra a série marcada como teste em ${brData(a.testeConfirmado.ref.data)} (${fmt(a.testeConfirmado.ref.tempo,true)})`
+        :'indicador distinto, só para série marcada como teste/máximo; não decide a velocidade observada acima'):''}
     ${lin('Constância',C.cv!=null?pc(C.cv)+'%':'—',C.cv!=null?`CV = desvio-padrão amostral ÷ média, em ${C.grupos} série(s) homogênea(s), ${C.n} tomadas; menor = mais constante, sem direção`:'indisponível: nenhuma série homogênea de 3 tomadas ou mais')}
     ${lin('Evolução em competição',E.status==='ok'?(E.melhoraPct>=0?'+':'')+pc(E.melhoraPct)+'%':'—',E.status==='ok'?`${fmt(E.primeiro.tempo,true)} → ${fmt(E.ultimo.tempo,true)} (${brData(E.primeiro.data)} → ${brData(E.ultimo.data)}), ${E.n} provas em ${E.competicoes} competição(ões); último ${E.ultimoVsPb?fmt(E.ultimoVsPb,true)+' acima do PB ('+fmt(E.pb,true)+')':'igual ao PB'} · ${E.rotulo}`:'indisponível: '+esc(E.motivo))}
     ${lin('Recuperação',a.recuperacao.valor!=null?a.recuperacao.valor:'—',a.recuperacao.valor!=null?'geral (não depende da prova), índice de 0 a 100 do dia':'geral (não depende da prova) · sem dado')}
@@ -28592,15 +28797,15 @@ function cardFingerprint(m){
      juntar velocidade, constância, evolução e recuperação numa figura */
   if(m&&m.assinatura)return`<div class="card" data-dom="perf"><div class="eyebrow">assinatura de sprint${info('Assinatura de sprint',
       `Quatro leituras da prova escolhida, cada uma com a sua fonte e o seu n. O radar é só desenho: cada eixo vai de 0 a 100 pela escala abaixo, e o valor bruto está na tabela.`
-      +`<br><br><b>Escala do radar:</b> Velocidade = o % contra o teste (teto 100 só no desenho); Constância = 100 − 12 × CV; Evolução = 50 + 10 × % de melhora (50 = sem mudança); Recuperação = o índice do dia.`
-      +`<br><br><b>Velocidade</b> = 100 × tempo do teste confirmado ÷ média das melhores 20% das tomadas diretas dos últimos 28 dias. Treino contra treino, os dois da parede; o PB oficial (bloco) fica em Marcas.`
+      +`<br><br><b>Escala do radar:</b> Velocidade = velocidade observada relativa, em % (teto 100 só no desenho); Constância = 100 − 12 × CV; Evolução = 50 + 10 × % de melhora (50 = sem mudança); Recuperação = o índice do dia.`
+      +`<br><br><b>Velocidade observada</b> = distância ÷ tempo das competições oficiais e das tomadas desta prova e piscina nos últimos 120 dias. No radar: a melhor tomada de treino contra o PB oficial (100 × PB ÷ tempo); sem treino, a melhor competição; sem PB, a melhor tomada anterior do mesmo protocolo. Treino da parede contra PB do bloco é conta aritmética, sem equivalência. Sem referência, mostra a velocidade em m/s. Não presume esforço máximo nem é prontidão.`
       +`<br><br><b>Constância</b> = CV (desvio-padrão amostral ÷ média) em séries homogêneas da prova.`
       +`<br><br><b>Evolução em competição</b> = 100 × (primeiro − último) ÷ primeiro, só resultados oficiais da mesma prova e piscina.`
       +`<br><br><b>Recuperação</b> é geral, não depende da prova.`
       +`<br><br>Leitura sem dado <b>sai</b> como indisponível, nunca como zero, e o polígono não fecha.`)}</div>
     ${svgRadar(eixosAssinatura(m.assinatura))}
     ${blocoAssinatura(m.assinatura)}
-    ${blocoVelObservada(m.assinatura.velObservada,m.assinatura.velocidade)}
+    ${blocoVelObservada(m.assinatura.velObservada)}
     ${m.exposicao?blocoExposicao(m.exposicao):''}</div>`;
   const dims=m&&m.fingerprint; if(!dims)return'';
   /* com menos de 3 eixos medidos não há gráfico, mas o cartão fica: a tabela
